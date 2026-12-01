@@ -2,6 +2,7 @@ node_modules/
 .vscode/
 dist/
 /deployment/
+/output/
 /platform/uploads/
 .codex-tmp/
 .codex-logs/
