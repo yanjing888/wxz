@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:experiment-overview": "node scripts/check-experiment-overview.mjs",
+    "test:assistant-availability": "node scripts/check-assistant-availability.mjs",
     "test:photo-entry": "node scripts/check-photo-capture-entry.mjs",
     "test:simulation-adjustment": "node scripts/check-simulation-adjustment.mjs",
     "test:simulation-practice": "node scripts/check-simulation-practice.mjs",

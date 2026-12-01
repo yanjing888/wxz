@@ -7,11 +7,12 @@
       class="assistant-option"
       :class="{ 'assistant-option--active': modelValue === assistant.value }"
       :aria-pressed="modelValue === assistant.value"
-      :disabled="disabled"
+      :disabled="disabled || (assistant.value === 'octop' && !expertAvailable)"
       @click="$emit('update:modelValue', assistant.value)"
     >
       <span class="assistant-option-head">
         <span class="assistant-name">{{ assistant.name }}</span>
+        <span v-if="assistant.value === 'octop' && !expertAvailable" class="text-xs">暂不可用</span>
         <span v-if="expanded" class="assistant-status">
           <svg v-if="modelValue === assistant.value" aria-hidden="true" viewBox="0 0 16 16"><path d="m3 8 3 3 7-7" /></svg>
           {{ modelValue === assistant.value ? '使用中' : '切换使用' }}
@@ -23,7 +24,7 @@
 </template>
 
 <script setup>
-defineProps({ modelValue: { type: String, default: 'dify' }, disabled: Boolean, expanded: Boolean })
+defineProps({ modelValue: { type: String, default: 'dify' }, disabled: Boolean, expanded: Boolean, expertAvailable: { type: Boolean, default: true } })
 defineEmits(['update:modelValue'])
 const assistants = [
   { value: 'dify', name: '实验助教', description: '实验步骤与操作答疑' },

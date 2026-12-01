@@ -1,7 +1,7 @@
 <template>
   <StagePanel layout="chat" :title="title" :desc="desc">
     <template #actions>
-      <AssistantPicker v-if="octopAvailable" v-model="provider" :disabled="sending || octopSending" />
+      <AssistantPicker v-if="toolCode === 'explore'" v-model="provider" :expert-available="octopAvailable" :disabled="sending || octopSending" />
       <button v-if="!usingOctop" :disabled="sending" type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[13px] font-semibold" @click="startNewConversation">
         新对话
       </button>
@@ -77,6 +77,7 @@ onMounted(() => {
     http.get('/api/ai/octop-preview')
       .then(({ data }) => { octopAvailable.value = data?.enabled === true })
       .catch(() => {})
+      .finally(() => { if (!octopAvailable.value) provider.value = 'dify' })
   }
 })
 watch(() => props.toolCode, bootstrap)

@@ -1,6 +1,7 @@
 param(
     [string]$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
-    [string]$StagingDirectory
+    [string]$StagingDirectory,
+    [switch]$IncludeConfiguration
 )
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
@@ -26,13 +27,24 @@ try {
         $temporaryRoot = Join-Path $ProjectRoot ('.codex-tmp/platform-release-' + [Guid]::NewGuid().ToString('N'))
         $release = Join-Path $temporaryRoot 'platform'
     }
-    New-Item -ItemType Directory -Path (Join-Path $release 'config') -Force | Out-Null
+    New-Item -ItemType Directory -Path $release -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'backend/target/wuxiaozhi-backend-1.0.0.jar') -Destination (Join-Path $release 'app.jar')
+    # Code updates must never replace the server's database credentials or JWT key.
+    # Configuration templates are included only for explicitly requested fresh installs.
+    if ($IncludeConfiguration) {
+    New-Item -ItemType Directory -Path (Join-Path $release 'config') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'config/application.yml.example') -Destination (Join-Path $release 'config/application.yml')
     if (Test-Path -LiteralPath (Join-Path $ProjectRoot 'config/dify.env')) {
         Copy-Item -LiteralPath (Join-Path $ProjectRoot 'config/dify.env') -Destination (Join-Path $release 'config/dify.env')
     }
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'config/lab-schema-migration.sql') -Destination (Join-Path $release 'config/lab-schema-migration.sql')
+    }
+    New-Item -ItemType Directory -Path (Join-Path $release 'scripts') -Force | Out-Null
+    foreach ($name in @('start-expert-relay.ps1','stop-expert-relay.ps1','expert-relay.py','expert_history_proxy.py','expert-relay-requirements.txt')) {
+        Copy-Item -LiteralPath (Join-Path $ProjectRoot ('scripts/' + $name)) -Destination (Join-Path $release ('scripts/' + $name))
+    }
+    New-Item -ItemType Directory -Path (Join-Path $release 'docs') -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $ProjectRoot 'docs/expert-assistant.md') -Destination (Join-Path $release 'docs/expert-assistant.md')
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'scripts/start-lab-release.bat') -Destination (Join-Path $release 'start.bat')
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'scripts/start-lab-release.sh') -Destination (Join-Path $release 'start.sh')
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'scripts/stop-lab-release.ps1') -Destination (Join-Path $release 'stop.ps1')

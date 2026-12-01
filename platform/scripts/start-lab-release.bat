@@ -7,5 +7,11 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-expert-relay.ps1"
+if errorlevel 1 (
+  echo Expert relay failed. Check logs\expert-relay.err.
+  pause
+  exit /b 1
+)
 java -jar "%~dp0app.jar"
 if errorlevel 1 pause

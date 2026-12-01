@@ -5,3 +5,5 @@ $owned = @(Get-CimInstance Win32_Process | Where-Object {
 })
 foreach ($process in $owned) { Stop-Process -Id $process.ProcessId -ErrorAction SilentlyContinue }
 Write-Output ('Platform stopped: ' + $owned.Count + ' owned process(es).')
+$relayStop = Join-Path $PSScriptRoot 'scripts/stop-expert-relay.ps1'
+if (Test-Path -LiteralPath $relayStop) { & $relayStop }

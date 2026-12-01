@@ -111,8 +111,6 @@ function adoptReview() {
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 2px; }
 .review-error { color: #dc2626; font-size: 12px; line-height: 1.6; margin: 8px 0; overflow-wrap: anywhere; }
-.custom-scroll::-webkit-scrollbar { width: 5px; }
-.custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
 .ai-review-card { flex: 0 0 auto; }
 .teacher-grade-card { flex: 1; overflow: hidden; }
 .grade-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; margin-top: 8px; padding: 2px; }

@@ -1734,10 +1734,6 @@ watch(selectedReportId, id => {
 .bad-text { color: #ef4444 !important; font-weight: 700; }
 .ok-text { color: #047857 !important; font-weight: 700; }
 
-.custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-.custom-scroll::-webkit-scrollbar-track { background: transparent; }
-.custom-scroll::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.22); border-radius: 3px; }
-.custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.4); }
 
 .slide-fade-enter-active { transition: all 0.25s ease; }
 .slide-fade-enter-from { opacity: 0; transform: translateX(20px); }

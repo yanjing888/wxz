@@ -17,8 +17,8 @@
 
     <div class="wb-body flex-1 min-h-0 flex flex-col overflow-hidden">
       <div v-show="modelValue === 'guide'" class="flex-1 min-h-0 flex flex-col overflow-hidden">
-        <div v-if="octopAvailable" class="wb-assistant shrink-0">
-          <AssistantPicker v-model="provider" :disabled="loadingAssist || submittingData || uploadingImage || octopSending" />
+        <div class="wb-assistant shrink-0">
+          <AssistantPicker v-model="provider" :expert-available="octopAvailable" :disabled="loadingAssist || submittingData || uploadingImage || octopSending" />
         </div>
         <RightPanel
           class="flex-1 min-h-0"
@@ -144,6 +144,7 @@ onMounted(async () => {
   } catch {
     // The Octop preview endpoint is optional.
   }
+  if (!octopAvailable.value) provider.value = 'dify'
 })
 
 const tabs = [
