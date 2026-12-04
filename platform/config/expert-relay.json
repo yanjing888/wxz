@@ -3,7 +3,7 @@
   "username": "mhw",
   "password": "muh0ngwei",
   "hostKey": "AAAAC3NzaC1lZDI1NTE5AAAAIB14CM6G/9jFaRCFVxyDsNvlYi5oedeSfDCRFXbRW1Au",
-  "localPort": 18089,
+  "localPort": 18689,
   "remotePort": 18089,
   "gatewayKeyPath": "/home/mhw/octop-expert-gateway/wuxiaozhi.key"
 }

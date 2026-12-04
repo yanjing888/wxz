@@ -1,0 +1,45 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "物小智：启动全部服务",
+      "dependsOn": [
+        "物小智：启动采集服务",
+        "物小智：启动后端",
+        "物小智：启动前端"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "物小智：启动采集服务",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/acquisition-service/start.ps1"],
+      "options": { "cwd": "${workspaceFolder}/acquisition-service" },
+      "presentation": { "reveal": "silent", "focus": false, "panel": "dedicated" },
+      "problemMatcher": [],
+      "runOptions": { "instanceLimit": 1 }
+    },
+    {
+      "label": "物小智：启动后端",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "scripts\\run-backend.bat"],
+      "options": { "cwd": "${workspaceFolder}/platform" },
+      "presentation": { "reveal": "silent", "focus": false, "panel": "dedicated" },
+      "problemMatcher": [],
+      "runOptions": { "instanceLimit": 1 }
+    },
+    {
+      "label": "物小智：启动前端",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "scripts\\run-frontend.bat"],
+      "options": { "cwd": "${workspaceFolder}/platform" },
+      "presentation": { "reveal": "silent", "focus": false, "panel": "dedicated" },
+      "problemMatcher": [],
+      "runOptions": { "instanceLimit": 1 }
+    }
+  ]
+}

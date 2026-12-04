@@ -8,6 +8,11 @@ if not exist "%ROOT%\config\application.yml" (
   pause
   exit /b 1
 )
+call "%~dp0_read-ports.bat"
+if errorlevel 1 exit /b 1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\check-service-owner.ps1" -Port %BACKEND_PORT% -Role backend
+if errorlevel 2 exit /b 2
+if not errorlevel 1 exit /b 0
 if defined MAVEN_HOME (set "MVN=%MAVEN_HOME%\bin\mvn.cmd") else (set "MVN=mvn")
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\start-expert-relay.ps1"
 if errorlevel 1 exit /b 1
