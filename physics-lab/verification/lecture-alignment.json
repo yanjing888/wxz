@@ -1,0 +1,13 @@
+{
+  "testedAt": "2026-12-08T16:14:13.209Z",
+  "passed": true,
+  "results": [
+    "bidirectional rail at 5/35/42; close/overview drag; pointer/window/records; all 7x2 momentum records and table corrections",
+    "gamma resolution; Cu 29.12mm; individual/cumulative thickness; net area/time/rate and normalized absorption data"
+  ],
+  "limits": [
+    "Uniform field example is explicitly not measured B distribution",
+    "Al/Be window and plastic table direction inconsistencies disclosed",
+    "Travel is model-derived, not a measured instrument limit"
+  ]
+}

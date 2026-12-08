@@ -1,0 +1,31 @@
+{
+  "testedAt": "2026-12-08T16:13:03.798Z",
+  "results": [
+    {
+      "kind": "gamma",
+      "passed": true,
+      "checks": [
+        "scene titlebar drag",
+        "scene corner resize",
+        "direct instrument operation beside records",
+        "same canvas and saved state",
+        "minimize/restore scene",
+        "desktop split/mobile stack",
+        "finite camera aspect"
+      ]
+    },
+    {
+      "kind": "relativity",
+      "passed": true,
+      "checks": [
+        "scene titlebar drag",
+        "scene corner resize",
+        "direct instrument operation beside records",
+        "same canvas and saved state",
+        "minimize/restore scene",
+        "desktop split/mobile stack",
+        "finite camera aspect"
+      ]
+    }
+  ]
+}

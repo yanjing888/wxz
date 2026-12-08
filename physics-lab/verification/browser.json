@@ -1,0 +1,40 @@
+{
+  "testedAt": "2026-12-08T16:12:46.023Z",
+  "base": "http://127.0.0.1:8767",
+  "results": [
+    {
+      "experiment": "gamma",
+      "passed": true,
+      "checks": [
+        "real model screen",
+        "all window titlebar drags",
+        "floating instruments/tips/steps",
+        "compact and restore",
+        "minimize and taskbar restore",
+        "close/reopen layout",
+        "ordinary stacking",
+        "model manipulation",
+        "live readout",
+        "responsive bounds",
+        "no runtime exceptions"
+      ]
+    },
+    {
+      "experiment": "relativity",
+      "passed": true,
+      "checks": [
+        "real model screen",
+        "all window titlebar drags",
+        "floating instruments/tips/steps",
+        "compact and restore",
+        "minimize and taskbar restore",
+        "close/reopen layout",
+        "ordinary stacking",
+        "model manipulation",
+        "live readout",
+        "responsive bounds",
+        "no runtime exceptions"
+      ]
+    }
+  ]
+}

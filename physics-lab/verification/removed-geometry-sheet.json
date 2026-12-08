@@ -1,0 +1,34 @@
+{
+  "source": "D:\\yanjing\\06 兰州大学 物理学院\\仿真交付\\部件交互V4\\γ射线吸收_部件交互V4.blend",
+  "backup": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\authoring\\backups\\remove-geometry-sheet-20261208\\gamma-before-remove-sheet.blend",
+  "removed": [
+    "吸收片参数记录表.002",
+    "记录表标题.002",
+    "表格横线.016",
+    "表格横线.017",
+    "表格横线.018",
+    "表格横线.019",
+    "表格横线.020",
+    "表格横线.021",
+    "表格横线.022",
+    "表格横线.023",
+    "表格竖线.012",
+    "表格竖线.013",
+    "表格竖线.014",
+    "表格竖线.015",
+    "表格竖线.016",
+    "表格竖线.017"
+  ],
+  "remaining_scene_objects": 1501,
+  "relativity_sha256": "2ec02633b4192f832087befaadbd38dcd6eef34a8024b70bc46afe8448d30ac9",
+  "webVerified": true,
+  "checkedAt": "2026-12-08T15:26:55.893Z",
+  "checks": [
+    "paper interaction absent",
+    "power switch",
+    "HV dial",
+    "tweezers and plate placement",
+    "relativity asset unchanged"
+  ],
+  "gamma_sha256": "ed300d6c65d43bd3ef2b49a88d902fc911c154798a06bde18a050e16c3c0ade4"
+}

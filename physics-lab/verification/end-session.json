@@ -1,0 +1,31 @@
+{
+  "testedAt": "2026-12-08T16:13:40.375Z",
+  "results": [
+    {
+      "kind": "gamma",
+      "passed": true,
+      "checks": [
+        "clock/menu end buttons",
+        "visible ended summary",
+        "stopped acquisition/time",
+        "retained spectra and records",
+        "ended after reload",
+        "explicit resume without clearing",
+        "return to directory"
+      ]
+    },
+    {
+      "kind": "relativity",
+      "passed": true,
+      "checks": [
+        "clock/menu end buttons",
+        "visible ended summary",
+        "stopped acquisition/time",
+        "retained spectra and records",
+        "ended after reload",
+        "explicit resume without clearing",
+        "return to directory"
+      ]
+    }
+  ]
+}

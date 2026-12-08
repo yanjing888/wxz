@@ -1,0 +1,20 @@
+{
+  "source": "D:\\yanjing\\06 兰州大学 物理学院\\仿真交付\\部件交互V4\\相对论效应_部件交互V4.blend",
+  "pointer_tip_world": [
+    -0.3449999988079071,
+    0.09413650631904602,
+    0.21749627590179443
+  ],
+  "pointer_reading": 35.00000011920928,
+  "ruler_origin": -0.695,
+  "initial_cm": 35,
+  "cover_mm": 5,
+  "features": [
+    "0.5mm/1mm edge graduations",
+    "centimeter red decades",
+    "slotted metal pointer",
+    "two pointer screws",
+    "vacuum window frame fasteners/seams"
+  ],
+  "geometry_source": "user photo + multi-angle photographs; proportions, not dimensional metrology"
+}

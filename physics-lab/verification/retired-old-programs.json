@@ -1,0 +1,70 @@
+[
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\public\\modern-physics-simulation",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\public\\modern-physics-simulation"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\public\\modern-physics-direct",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\public\\modern-physics-direct"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\dist\\modern-physics-simulation",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\dist\\modern-physics-simulation"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\dist\\modern-physics-direct",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\dist\\modern-physics-direct"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\docs\\modern-physics-validation.json",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\docs\\modern-physics-validation.json"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\scripts\\build-direct-rigs.py",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\scripts\\build-direct-rigs.py"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\scripts\\export-modern-blender.py",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\scripts\\export-modern-blender.py"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\scripts\\laboratory-environment.py",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\scripts\\laboratory-environment.py"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\scripts\\check-direct-scene.mjs",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\scripts\\check-direct-scene.mjs"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\scripts\\check-modern-browser.mjs",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\scripts\\check-modern-browser.mjs"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\scripts\\check-modern-physics.mjs",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\scripts\\check-modern-physics.mjs"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\scripts\\package-modern-web.py",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\scripts\\package-modern-web.py"
+  },
+  {
+    "from": "D:\\yanjing\\97 projects\\物小智-landa\\platform\\frontend\\scripts\\lib\\modern-cdp.mjs",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\project\\platform\\frontend\\scripts\\lib\\modern-cdp.mjs"
+  },
+  {
+    "from": "D:\\yanjing\\06 兰州大学 物理学院\\仿真交付\\Web交互V1",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\delivery\\Web交互V1"
+  },
+  {
+    "from": "D:\\yanjing\\06 兰州大学 物理学院\\仿真交付\\Web交互V1.zip",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\delivery\\Web交互V1.zip"
+  },
+  {
+    "from": "D:\\yanjing\\06 兰州大学 物理学院\\仿真交付\\实验室交互V2",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\delivery\\实验室交互V2"
+  },
+  {
+    "from": "D:\\yanjing\\06 兰州大学 物理学院\\仿真交付\\实验室交互V2.zip",
+    "to": "D:\\yanjing\\已停用仿真程序_20261208\\delivery\\实验室交互V2.zip"
+  }
+]
