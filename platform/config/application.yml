@@ -1,12 +1,12 @@
 # Platform configuration. Copy this template to application.yml and fill in MySQL credentials.
 # Changes take effect after restart. Dify variables are read from the retained dify.env.
 server:
-  port: 8082
+  port: 8182
 spring:
   application:
     name: wuxiaozhi-backend
   datasource:
-    url: jdbc:mysql://127.0.0.1:3306/wuxiaozhi?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://127.0.0.1:3306/wuxiaozhi_landa?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: root
     password: root12345678
@@ -46,7 +46,7 @@ wuxiaozhi:
       microscope:
         enabled: true
         label: 牛顿环成像相机
-        base-url: http://127.0.0.1:8765
+        base-url: http://127.0.0.1:8865
         capture-path: /api/v1/devices/{deviceId}/captures
         api-token: HltMlFKjmpsLR_1Ch63Omhh1dW394ZJJhbZG18tgFrg
         device-id: microscope-01
@@ -217,7 +217,7 @@ wuxiaozhi:
     bootstrap-room-name: 牛顿环法测定平凸透镜曲率半径实验室
     bootstrap-station-code: '01'
   frontend:
-    port: 5174
+    port: 5274
   auth:
     demo-users-enabled: true
     self-registration-enabled: false
