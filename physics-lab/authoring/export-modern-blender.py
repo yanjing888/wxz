@@ -30,6 +30,17 @@ def export_model(source, kind):
         bs.inputs['Roughness'].default_value = .82
         bs.inputs['Metallic'].default_value = 0
         bs.inputs['Specular IOR Level'].default_value = .05
+        if '手套R3' in key and old and old.use_nodes:
+            glove_bs=next((n for n in old.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None)
+            if glove_bs:
+                for socket in ['Roughness','Metallic','Specular IOR Level']:
+                    bs.inputs[socket].default_value=glove_bs.inputs[socket].default_value
+        if key.startswith('ROOM5_') and old and old.use_nodes:
+            door_bs=next((n for n in old.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None)
+            if door_bs:
+                col=tuple(door_bs.inputs['Base Color'].default_value);alpha=door_bs.inputs['Alpha'].default_value
+                bs.inputs['Base Color'].default_value=(*col[:3],alpha);bs.inputs['Alpha'].default_value=alpha
+                for socket in ['Roughness','Metallic','Specular IOR Level']:bs.inputs[socket].default_value=door_bs.inputs[socket].default_value
         if alpha < 1:
             try: m.surface_render_method='BLENDED'
             except: pass
@@ -38,8 +49,10 @@ def export_model(source, kind):
         return m
     try:
         for o in source.objects:
+            if o.get('web_exclude'): continue
             if o.type not in {'MESH','CURVE','FONT'}: continue
-            if kind=='gamma' and o.name.startswith(('吸收片参数记录表','记录表标题','表格横线','表格竖线')): continue
+            if kind=='gamma' and o.name.startswith(('吸收片参数记录表','记录表标题','表格横线','表格竖线')) and not o.get('web_preserve_texture'): continue
+            if o.get('web_preserve_texture'): continue
             if o.hide_render and not o.name.startswith('库存片_'): continue
             if o.name.startswith(('V2吸收片','V3理论径迹','V3探头活动电缆','V2能谱','V3能谱')): continue
             role = o.get('v_role','')
@@ -80,10 +93,25 @@ def export_model(source, kind):
         for (role,matname),g in groups.items():
             me=bpy.data.meshes.new(role);me.from_pydata(g['v'],[],g['f']);me.materials.append(g['mat'])
             for p,sm in zip(me.polygons,g['smooth']): p.use_smooth=sm
+            if role=='gloves':
+                # The exporter builds triangle corners separately; weld the glove surface
+                # so smooth shading survives instead of drawing every triangle edge.
+                import bmesh
+                bm=bmesh.new();bm.from_mesh(me)
+                bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=1e-7)
+                bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+                bm.to_mesh(me);bm.free()
+                for polygon in me.polygons:polygon.use_smooth=True
             obj=bpy.data.objects.new(role+'_'+matname,me);target.collection.objects.link(obj)
             if role in parents:obj.parent=parents[role]
             obj['interaction']=role
             report.append({'role':role,'triangles':len(g['f'])})
+        # Keep reference-paper UVs and the original photographed writing intact.
+        for o in source.objects:
+            if not o.get('web_preserve_texture') or o.hide_render: continue
+            obj=o.copy();obj.data=o.data.copy();target.collection.objects.link(obj)
+            obj.parent=None;obj.matrix_world=o.matrix_world.copy();obj['interaction']=o.get('web_role') or o.get('v_role') or 'static'
+            report.append({'role':obj['interaction'],'triangles':sum(len(p.vertices)-2 for p in obj.data.polygons)})
         screen=next(o for o in source.objects if 'ThinkVision屏幕' in o.name)
         corners=[screen.matrix_world@Vector(v) for v in screen.bound_box]
         screen_box=[[min(v[i] for v in corners) for i in range(3)],[max(v[i] for v in corners) for i in range(3)]]

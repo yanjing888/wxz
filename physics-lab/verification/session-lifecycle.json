@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "gamma",
+    "refreshContinues": true,
+    "confirmedEnd": true,
+    "newAttemptRequiresAdmission": true,
+    "recordsBackedUp": true
+  },
+  {
+    "kind": "relativity",
+    "refreshContinues": true,
+    "confirmedEnd": true,
+    "newAttemptRequiresAdmission": true,
+    "recordsBackedUp": true
+  }
+]

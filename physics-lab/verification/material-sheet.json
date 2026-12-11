@@ -1,0 +1,11 @@
+{
+  "testedAt": "2026-12-11T04:58:59.055Z",
+  "passed": true,
+  "checks": [
+    "vector table and Al/Cu/Pb labels in exported GLB",
+    "real paper click opens window",
+    "34 reference rows including steel; clean transcribed table; uncertain Cu6 marked",
+    "zoom/fit and titlebar drag",
+    "plate click and double-click do not open thickness registration"
+  ]
+}

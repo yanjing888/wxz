@@ -1,0 +1,44 @@
+{
+  "revision": "R8",
+  "basis": "User photos, lower inset requested as approximately 7cm; not measured instrument dimensions",
+  "lowerInsetEachSide": 0.07,
+  "upperHousingX": [
+    -0.7075,
+    -0.2125
+  ],
+  "lowerHousingX": [
+    -0.6375,
+    -0.2825
+  ],
+  "rulerTransformUnchanged": true,
+  "rulerBackingLocalGap": 1e-05,
+  "holePanelX": [
+    -0.6575,
+    -0.2625
+  ],
+  "capsuleHoleCentersCm": [
+    10.5,
+    17.5,
+    20,
+    22.5,
+    25,
+    27.5,
+    30,
+    32.5,
+    35,
+    37.5,
+    40
+  ],
+  "holePanelFixed": true,
+  "probeFrontY": 0.1165,
+  "holePanelFrontY": 0.1185,
+  "noseGap": 0.002,
+  "holeCenterZ": 0.1815,
+  "probeNoseTopZ": 0.1955,
+  "verifiedThroughHoles": 11,
+  "rulerBoundsX": [
+    -0.695,
+    -0.225
+  ],
+  "geometryChecksPassed": true
+}

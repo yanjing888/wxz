@@ -1,0 +1,12 @@
+{
+  "testedAt": "2026-12-09T02:32:14.929Z",
+  "passed": true,
+  "checks": [
+    "legacy saved position resets to aligned bottom row",
+    "all six step rows visible",
+    "completion derives from acquired spectrum/actual actions",
+    "viewing does not complete steps",
+    "compact desktop toolbar and clear fullscreen button",
+    "shared scrollbars and responsive bounds"
+  ]
+}

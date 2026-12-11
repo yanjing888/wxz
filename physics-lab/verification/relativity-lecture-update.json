@@ -1,0 +1,27 @@
+{
+  "source": "D:\\yanjing\\06 兰州大学 物理学院\\相对论效应实验\\相对论效应实验.pdf",
+  "sha256": "77a3e4646938ba35a48287363de457d529cdac16348207cbe3b1fb12a40ba8c6",
+  "pages": 17,
+  "lectureOrder": [
+    "闪烁计数器能量定标",
+    "β粒子的动能与动量测量",
+    "计算β粒子的动能",
+    "计算β粒子的动量",
+    "作图"
+  ],
+  "reportRequirementsPage": 16,
+  "optionalPage": 17,
+  "checks": [
+    "source hash matches local authoring reference; original PDF is not served in web assets",
+    "physics.test.mjs",
+    "relativity-course.test.mjs desktop/mobile",
+    "lecture-alignment.test.mjs seven-position processing via test state API"
+  ],
+  "limitations": [
+    "No student rail movement until actual control is researched",
+    "Field and trajectory measurement datasets absent",
+    "Window material and plastic correction direction inconsistent in lecture; disclosed",
+    "Independent plotting confirmation is self-report, not instructor approval",
+    "Local verification only; no classroom outcome claimed"
+  ]
+}

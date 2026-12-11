@@ -1,0 +1,22 @@
+{
+  "revision": "R13",
+  "blockNarrowedEachCm": 1.5,
+  "leftBlockRangeCm": [
+    7.152557324197062e-07,
+    6.300003051757807
+  ],
+  "rightBlockRangeCm": [
+    40.700001239776604,
+    46.99999910593032
+  ],
+  "plateLeftShiftCm": 0.5,
+  "plateRangeCm": [
+    8.5,
+    12.5
+  ],
+  "screwCentersCm": [
+    10.5,
+    10.5
+  ],
+  "backup": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\authoring\\backups\\relativity-before-r13-20261209-165006.blend"
+}

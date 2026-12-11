@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node scripts/serve.mjs",
-    "test": "node tests/physics.test.mjs && node tests/browser.test.mjs && node tests/workspace.test.mjs && node tests/end-session.test.mjs && node tests/lecture-alignment.test.mjs"
+    "test": "node tests/physics.test.mjs && node tests/static-packages.test.mjs && node tests/end-session.test.mjs && node tests/offline-file.test.mjs",
+    "build:static": "node scripts/build-static-packages.mjs",
+    "build:offline": "node scripts/build-offline.mjs"
   }
 }

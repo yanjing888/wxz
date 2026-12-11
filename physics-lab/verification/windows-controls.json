@@ -1,0 +1,11 @@
+{
+  "testedAt": "2026-12-09T01:20:27.289Z",
+  "passed": true,
+  "checks": [
+    "right-aligned Windows glyphs",
+    "no traffic-light circles",
+    "compact/restore",
+    "minimize/taskbar restore",
+    "close"
+  ]
+}

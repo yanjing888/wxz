@@ -1,0 +1,33 @@
+{
+  "revision": "open-formula-room-r6",
+  "backup": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\authoring\\backups\\gamma-before-open-formula-room-20261211-230456.blend",
+  "frontOpen": true,
+  "doorRemoved": true,
+  "apparatusUnchanged": true,
+  "boardText": [
+    "γ射线吸收",
+    "单能窄束 · 良好几何条件",
+    "I = I₀ exp(−μx)",
+    "ln(I/I₀) = −μx",
+    "μ = |k|",
+    "x：累计厚度   k：对数吸收曲线的斜率",
+    "I、I₀：同一采集时间下的全能峰面积"
+  ],
+  "sources": {
+    "manual": "位建强-γ射线吸收.pdf",
+    "pages": [
+      22
+    ],
+    "formulaBasis": "exponential narrow-beam attenuation; log form derived from the lecture relation"
+  },
+  "furniture": [
+    "mobile side cabinet",
+    "wall-mounted document shelves"
+  ],
+  "palette": [
+    "warm chalk",
+    "limestone grey",
+    "graphite",
+    "walnut accents"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "inventory": {
+    "Fe": 10,
+    "Al": 7,
+    "Pb": 7,
+    "Cu": 10
+  },
+  "order": [
+    "Fe",
+    "Al",
+    "Pb",
+    "Cu"
+  ],
+  "table": "continuous original-style groups, ruled grid, no photograph",
+  "tweezerReturn": "click the selected empty tweezer again or press Escape",
+  "webAnimations": [
+    "pickup lift",
+    "smoothed carry",
+    "spring arm closing/opening",
+    "plate seating",
+    "arched return to original tool rest"
+  ],
+  "blenderAssessment": "Existing independent tool arm rigs are sufficient. Interactive paths and varying stack heights are best calculated in Three.js; Blender clips can provide reusable staged gestures but are not required for this implementation. No hand/contact dynamics are simulated.",
+  "pan": "Shift+left mouse drag",
+  "steelLimit": "Fe attenuation extension uses pure iron NIST coefficients and photo density, not verified steel alloy measurements",
+  "steelSource": "https://physics.nist.gov/PhysRefData/XrayMassCoef/ElemTab/z26.html",
+  "validated": [
+    "all 34 real plate drags and returns",
+    "all 38 processing records including four zero-plate baselines",
+    "selected empty tweezer click return and Escape return",
+    "original grid with steel first",
+    "no floating target text",
+    "Shift-left camera pan"
+  ]
+}

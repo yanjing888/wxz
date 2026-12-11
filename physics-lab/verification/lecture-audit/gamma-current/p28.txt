@@ -1,0 +1,20 @@
+实验内容
+EXPERIMENTAL CONTENT
+物
+理
+学
+国
+家
+级
+实
+验
+教
+学
+示
+范
+中
+心
+National Demonstration Center for Experimental Physics Education
+二、测量金属块对γ射线的吸收系数
+在放射源前增加金属块的厚度，测量γ射线的吸收曲线，求出三种不同金
+属块相应的线性吸收系数。

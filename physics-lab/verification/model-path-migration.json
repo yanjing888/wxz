@@ -1,0 +1,18 @@
+{
+  "models": {
+    "gamma": {
+      "path": "D:\\yanjing\\06 兰州大学 物理学院\\仿真 3D模型\\γ射线吸收_部件交互V4.blend",
+      "bytes": 13855357,
+      "sha256": "83cb527da06ff500ab210af2c6af968285f1b17eaadfd5590894ee9343ca13e1",
+      "previousSourcePath": "D:\\yanjing\\06 兰州大学 物理学院\\仿真交付\\部件交互V4\\γ射线吸收_部件交互V4.blend"
+    },
+    "relativity": {
+      "path": "D:\\yanjing\\06 兰州大学 物理学院\\仿真 3D模型\\相对论效应_部件交互V4.blend",
+      "bytes": 13074843,
+      "sha256": "489a4ba4b969f740e034d2d46b1ec602b0b0fcbe87b8a5f695f69b1744cf9e8a",
+      "previousSourcePath": "D:\\yanjing\\06 兰州大学 物理学院\\仿真交付\\部件交互V4\\相对论效应_部件交互V4.blend"
+    }
+  },
+  "sourceFilesModified": false,
+  "glbReexported": false
+}

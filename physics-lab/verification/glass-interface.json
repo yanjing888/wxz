@@ -1,0 +1,12 @@
+{
+  "testedAt": "2026-12-09T02:30:59.485Z",
+  "passed": true,
+  "checks": [
+    "no explanatory paragraphs or duplicate table heading",
+    "24 source data rows and uncertainty preserved",
+    "glass surface rendered",
+    "desktop/tablet/mobile bounds",
+    "reduced transparency fallback",
+    "reduced motion respected"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "testedAt": "2026-12-09T01:23:09.058Z",
+  "checks": [
+    {
+      "kind": "gamma",
+      "passed": true
+    },
+    {
+      "kind": "relativity",
+      "passed": true
+    }
+  ]
+}

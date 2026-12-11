@@ -1,0 +1,22 @@
+实验原理
+EXPERIMENTAL PRINCIPLE
+物
+理
+学
+国
+家
+级
+实
+验
+教
+学
+示
+范
+中
+心
+National Demonstration Center for Experimental Physics Education
+计算机数据采集系统，
+数据采集系统包括多道脉冲幅度分析器及其软件。
+多道脉冲幅度分析器的功能是将输入的脉冲按其幅度不同分别送入相对应
+的道址（即不同的存贮单元）中，通过软件可直接给出各道址（对应不同
+的脉冲幅度）中所记录的脉冲数目，因此测量能谱就非常方便。

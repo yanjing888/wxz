@@ -1,0 +1,14 @@
+{
+  "testedAt": "2026-12-11T07:34:19.773Z",
+  "passed": true,
+  "checks": [
+    "gloves/source/removal guards",
+    "warm-up gate",
+    "smoothing gate without changing raw counts",
+    "required per-plate registration",
+    "central nonmodal prerequisite notice",
+    "PDF row table with material column",
+    "preserved spectra and historical records",
+    "fixed probe inspection"
+  ]
+}

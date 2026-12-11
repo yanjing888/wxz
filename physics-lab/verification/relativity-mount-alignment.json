@@ -1,0 +1,43 @@
+{
+  "revision": "R9",
+  "basis": "Photo-estimated geometry; not measured dimensions",
+  "rulerZeroWorld": -0.695,
+  "enclosureOuterX": [
+    -0.695,
+    -0.225
+  ],
+  "leftBlockWidthCm": 7.5,
+  "rightBlockWidthCm": 7.5,
+  "leftPlateRangeCm": [
+    9,
+    13
+  ],
+  "leftScrewCenterCm": [
+    11,
+    11
+  ],
+  "fixedBlockRailGapMm": 1.5,
+  "fixedBlockRulerGapMm": 28,
+  "cable": {
+    "probeLocal": [
+      0,
+      0.137,
+      0.158
+    ],
+    "fixedWorld": [
+      -0.414,
+      0.037,
+      0.117
+    ],
+    "radius": 0.0015
+  },
+  "blockWidthRevision": "7cm; outer enclosure edges retained",
+  "leftBlockRangeCm": [
+    0,
+    7.5
+  ],
+  "rightBlockRangeCm": [
+    39.5,
+    47
+  ]
+}

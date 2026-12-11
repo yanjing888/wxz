@@ -1,8 +1,8 @@
 {
-  "testedAt": "2026-12-08T16:14:13.209Z",
+  "testedAt": "2026-12-10T03:29:37.419Z",
   "passed": true,
   "results": [
-    "bidirectional rail at 5/35/42; close/overview drag; pointer/window/records; all 7x2 momentum records and table corrections",
+    "read-only ruler; seven-position processing through test-state API only (student movement unavailable); all 7x2 momentum records and table corrections",
     "gamma resolution; Cu 29.12mm; individual/cumulative thickness; net area/time/rate and normalized absorption data"
   ],
   "limits": [

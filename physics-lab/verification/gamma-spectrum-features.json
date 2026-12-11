@@ -1,0 +1,47 @@
+{
+  "referenceKeV": {
+    "photopeak": 661.657,
+    "compton": 477.3337450938062,
+    "backscatter": 184.3232549061938,
+    "xray": 32
+  },
+  "measurements": {
+    "photopeak": {
+      "channel": 158.02159908995733,
+      "range": [
+        137,
+        178
+      ]
+    },
+    "compton": {
+      "channel": 117,
+      "range": [
+        105,
+        127
+      ]
+    },
+    "backscatter": {
+      "channel": 49.4177850545866,
+      "range": [
+        35,
+        64
+      ]
+    },
+    "xray": {
+      "channel": 14.889982191710116,
+      "range": [
+        9,
+        22
+      ]
+    }
+  },
+  "checks": [
+    "empty ROI hidden",
+    "four distinct selections",
+    "counts unchanged by feature selection/read",
+    "physical peak width",
+    "Klein–Nishina continuum and edge",
+    "exponential material attenuation"
+  ],
+  "limitation": "Illustrative response with Poisson statistics, not a calibrated spectrum of this instrument."
+}

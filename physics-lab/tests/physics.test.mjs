@@ -4,7 +4,7 @@ import {Lab} from '../src/lab-state.js';
 import {N,THICKNESS,regress,pcMeV,relEnergy,classicalEnergy,correctAl,correctPlastic,detectorEnergy,muMM,equivalentB,interpolate,analyseROI,response} from '../src/physics.js';
 const near=(a,b,t=1e-8)=>assert.ok(Math.abs(a-b)<t,`${a} != ${b}`);
 let seed=945823;const rng=()=>{seed=(1664525*seed+1013904223)>>>0;return(seed+.5)/4294967296;};
-function setup(kind){const lab=new Lab(kind);lab.rng=rng;lab.act('power');lab.change('hv',600);lab.change('speed',120);return lab;}
+function setup(kind){const lab=new Lab(kind);lab.rng=rng;if(kind==='gamma')lab.change('gloves',true);lab.act('power');if(kind==='relativity')lab.act('check-safety');lab.change('hv',600);lab.change('speed',120);return lab;}
 function acquire(lab,duration=120){lab.change('duration',duration);lab.act('start');for(let i=0;i<Math.ceil(duration/120);i++)lab.tick(1);assert.equal(lab.s.running,false);near(lab.s.elapsed,duration);}
 function roi(lab,center,width=18){lab.act('roi',[Math.round(center-width),Math.round(center+width)]);}
 near(regress([0,1,2],[2,5,8]).b,3);near(pcMeV(.079,28,8),2.3683604182);
@@ -21,7 +21,7 @@ roi(rel,(1.330+.0337)/.0044,16);rel.act('calpoint',1.330);rel.act('calfit');
 near(rel.s.calibration.b,.0044,.00005);near(rel.s.calibration.a,-.0337,.005);
 rel.act('source');rel.change('source','BETA');assert.throws(()=>rel.act('source'),/真空/);
 rel.act('pump');rel.act('vacuum');rel.act('source');
-for(const x of [15,17,19,21,23,24.5,26]){
+for(const x of [16,17,19,21,23,24.5,26]){
   rel.change('x',x);acquire(rel);const center=(detectorEnergy(relEnergy(pcMeV(.079,x)),rel.s.correction)+.0337)/.0044;roi(rel,center,20);rel.act('record');
   const r=rel.s.records.at(-1);near(r.em,relEnergy(r.pc),.015);assert.ok(r.dEm>0);near(r.es,correctPlastic(r.em,rel.s.correction));assert.ok(r.dEs>0);
 }
@@ -38,14 +38,14 @@ assert.throws(()=>new Lab('gamma',{version:1,kind:'gamma',counts:[NaN]}));
 const gamma=setup('gamma');gamma.change('gloves',true);gamma.act('source');assert.throws(()=>gamma.act('start'),/预热/);
 for(let i=0;i<10;i++)gamma.tick(1);assert.ok(gamma.s.warm>=1200);
 assert.throws(()=>gamma.act('add'),/镊子/);gamma.change('tweezers',true);
-for(const material of ['Al','Cu','Pb']){
+for(const material of ['Fe','Al','Cu','Pb']){
   gamma.change('material',material);
   for(let i=0;i<=THICKNESS[material].length;i++){
-    if(i)gamma.act('add');acquire(gamma,240);roi(gamma,(.662+.0337)/.0044,20);gamma.act('record');
+    if(i){gamma.act('thickness',{material,index:i-1,value:THICKNESS[material][i-1]});gamma.act('add');}acquire(gamma,240);roi(gamma,(.662+.0337)/.0044,20);gamma.act('record');
   }
   while(gamma.s.plates.length)gamma.act('remove');
 }
-assert.equal(gamma.s.records.length,27);
+assert.equal(gamma.s.records.length,38);
 for(const [m,f]of Object.entries(gamma.fits()))near(-f.b,muMM(m),.002);
 const raw=response({...gamma.cfg(),sourceOpen:true}).map(v=>v*100),before=analyseROI(raw,140,180,100,false),after=analyseROI(raw,140,180,100,true);near(before.net,after.net);
 gamma.change('lower',180);const threshold=response({...gamma.cfg(),sourceOpen:true});assert.equal(threshold[158],0);
@@ -55,4 +55,4 @@ for(const kind of ['gamma','relativity']){
   assert.equal(json.scenes.length,1);assert.ok(json.nodes.every(n=>n.extras?.interaction),'Every exported node must have semantic metadata, with no source scene duplicates');
   assert.ok(json.nodes.length<200);assert.ok(json.nodes.some(n=>n.extras.interaction==='scope'));assert.ok(json.nodes.some(n=>n.extras.interaction==='environment'));assert.ok(json.nodes.some(n=>n.name?.startsWith('PART_')));
 }
-console.log('PASS: physical relations, four-peak calibration, seven-position beta workflow, frozen snapshots, gain invalidation, imported field guards, all 27 gamma thickness measurements, attenuation fits, raw-area invariance, recovery, and separated GLB semantics.');
+console.log('PASS: physical relations, four-peak calibration, seven-position beta workflow, frozen snapshots, gain invalidation, imported field guards, all 38 gamma thickness measurements, attenuation fits, raw-area invariance, recovery, and separated GLB semantics.');

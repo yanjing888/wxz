@@ -1,0 +1,24 @@
+{
+  "revision": "video-reference-room-r7",
+  "backup": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\authoring\\backups\\gamma-before-reference-room-20261211-232150.blend",
+  "apparatusAndMainTableUnchanged": true,
+  "stoolsRemoved": true,
+  "sideFurnitureRemoved": true,
+  "frontOpen": true,
+  "features": [
+    "three white/grey walls",
+    "tile ceiling and flush lights",
+    "large tiled floor",
+    "single dark-framed rear window and roller shade",
+    "side-wall blackboard with handwriting and eraser traces"
+  ],
+  "chalkNotes": [
+    "137Cs  全能峰",
+    "I = I0 exp(-μx)",
+    "ln(I/I0) = -μx",
+    "斜率  k = -μ",
+    "Al / Cu / Pb",
+    "厚度 x  →"
+  ],
+  "reference": "user supplied 2026-12-11 17-33-08.mp4; architecture only; no cabinets or radiation monitor interactions"
+}

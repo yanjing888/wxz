@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "checks": [
+    "single tweezer selection for two consecutive click-pick/click-place interactions",
+    "spring opening exceeds 0.045 rad relative to source rest",
+    "empty tool follows cursor, Escape returns it",
+    "ungloved instrument power/computer/parameter/sample actions blocked",
+    "critical red dismissible warning; dismissing does not equip gloves",
+    "core physics and glove lifecycle regressions passed"
+  ],
+  "policy": "read-only viewing and stop remain available; wearing is through desk glove model"
+}

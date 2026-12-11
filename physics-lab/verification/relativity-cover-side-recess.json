@@ -1,0 +1,40 @@
+{
+  "rearEdgeWorldY": 0.255,
+  "deviceRearWorldY": 0.285,
+  "rearInsetMm": 30,
+  "rearLipWorldZ": [
+    0.234,
+    0.263
+  ],
+  "sideProfileWorldYZ": [
+    [
+      -0.255,
+      0.018
+    ],
+    [
+      -0.255,
+      0.075
+    ],
+    [
+      -0.14,
+      0.263
+    ],
+    [
+      0.255,
+      0.263
+    ],
+    [
+      0.255,
+      0.234
+    ],
+    [
+      0.115,
+      0.234
+    ],
+    [
+      0.115,
+      0.018
+    ]
+  ],
+  "basis": "estimated from supplied side/rear photos; not measured dimensions"
+}

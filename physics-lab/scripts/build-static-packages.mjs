@@ -1,0 +1,16 @@
+import {cp,mkdir,readFile,access} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+const root=new URL('../',import.meta.url),platform=new URL('../../platform/frontend/public/physics-lab/',import.meta.url),syncPlatform=process.argv.includes('--platform');
+// The two folders are independent maintained sources. Never regenerate them from the old shared runtime.
+for(const kind of ['gamma','relativity']){
+ const local=new URL(`${kind}/`,root);
+ for(const file of ['index.html','experiment.json','src/boot.js','src/experiment.js','src/offline-runtime.js','assets/offline-resources.js',`assets/models/${kind}.glb`,`assets/models/${kind}.json`])await access(new URL(file,local));
+ const manifest=JSON.parse(await readFile(new URL('experiment.json',local),'utf8'));if(manifest.id!==kind)throw Error('实验编号不匹配：'+kind);
+ if(syncPlatform){await mkdir(platform,{recursive:true});await cp(local,new URL(`${kind}/`,platform),{recursive:true});}
+ console.log(`完整静态实验包：${fileURLToPath(local)}`);
+}
+if(syncPlatform){
+ for(const name of ['index.html','experiments.json','lab.css','theme.css'])await cp(new URL(name,root),new URL(name,platform));
+ await mkdir(new URL('src/',platform),{recursive:true});await cp(new URL('src/scrollbars.css',root),new URL('src/scrollbars.css',platform));
+ console.log(`已同步物小智静态目录：${fileURLToPath(platform)}`);
+}

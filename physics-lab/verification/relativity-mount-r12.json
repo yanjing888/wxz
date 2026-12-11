@@ -1,0 +1,47 @@
+{
+  "revision": "R12",
+  "supportInwardEachCm": 0.5,
+  "blockInnerFacesAligned": true,
+  "boundsWorldX": {
+    "R8_左内收支承": [
+      -0.6349999904632568,
+      -0.6169999837875366
+    ],
+    "R8_右内收支承": [
+      -0.30300000309944153,
+      -0.2849999964237213
+    ],
+    "R6_左独立固定块": [
+      -0.6949999928474426,
+      -0.6169999837875366
+    ],
+    "R6_右独立固定块": [
+      -0.30300000309944153,
+      -0.22500000894069672
+    ]
+  },
+  "plateRangeCm": [
+    9,
+    13
+  ],
+  "platePreviousRangeCm": [
+    9.00000405311584,
+    13.000000238418574
+  ],
+  "travelConflictCount": 1,
+  "travelFirstConflicts": [
+    [
+      35.5,
+      [
+        "R6_右固定块薄盖板"
+      ]
+    ]
+  ],
+  "backup": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\authoring\\backups\\relativity-before-r12-20261209-164538.blend",
+  "minimumTravelClearanceMm": 1.5000069141387629,
+  "wholeRangeChecked": true,
+  "travelCm": [
+    16,
+    35.5
+  ]
+}

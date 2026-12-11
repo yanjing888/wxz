@@ -14,7 +14,7 @@ try{
   const p=await browser.newPage({width:1440,height:960});await p.goto(base+'/lab.html?experiment='+kind);await wait(p,()=>!!window.physicsLab);
   await p.eval(()=>{physicsLab.windows.closeAll();window.originalLabCanvas=physicsLab.scene.renderer.domElement;physicsLab.lab.change('discussion','工作区布局检查');});
   assert.equal(await p.eval(()=>physicsLab.workspace.entry.bar.getBoundingClientRect().height),0,'expanded scene has no redundant title row');
-  assert.ok(await p.eval(()=>{const a=document.getElementById('viewport').getBoundingClientRect(),b=document.querySelector('.menubar').getBoundingClientRect();return a.left===0&&a.right===innerWidth&&a.top===b.bottom;}),'expanded canvas meets toolbar and viewport edges');
+  assert.ok(await p.eval(()=>{const a=document.getElementById('viewport').getBoundingClientRect(),b=document.querySelector('.application-title').getBoundingClientRect();return a.left===0&&a.right===innerWidth&&a.top===b.bottom;}),'expanded canvas meets toolbar and viewport edges');
   await p.screenshot({path:out+kind+'-compact-workspace.png',format:'png'});
   await p.eval(()=>{for(const id of ['instruments','tips','steps'])physicsLab.open(id);});assert.equal(await p.eval(()=>['instruments','tips','steps'].every(id=>physicsLab.windows.isOpen(id))),true,'three auxiliary windows can stay open together');
   await p.screenshot({path:out+kind+'-three-independent-panels.png',format:'png'});

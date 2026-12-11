@@ -2,8 +2,9 @@
 // See coverage.json for provenance and limits. No instrument measurements are invented.
 import {AL_CORRECTION,PLASTIC_CORRECTION,CU_EXAMPLE_THICKNESS} from './lecture-tables.js';
 import {BETA_ENDPOINT} from './instrument-config.js';
+import {CS_ENERGY} from './gamma-spectrum.js';
 export const N = 512;
-export const THICKNESS = { Al: Array(7).fill(9.54), Cu:[...CU_EXAMPLE_THICKNESS], Pb: Array(7).fill(1.68) };
+export const THICKNESS = { Fe:[2.455,2.475,2.455,2.48,2.455,2.495,2.495,2.495,2.475,2.49], Al: Array(7).fill(9.54), Cu:[...CU_EXAMPLE_THICKNESS], Pb: Array(7).fill(1.68) };
 export const sum = a => a.reduce((x,y)=>x+y,0);
 export function regress(xs,ys) {
   if(xs.length<2 || xs.length!==ys.length || ![...xs,...ys].every(Number.isFinite)) throw Error('需要至少两个有效数据点');
@@ -13,9 +14,10 @@ export function regress(xs,ys) {
   const residual=sum(xs.map((x,i)=>(ys[i]-a-b*x)**2)),total=sum(ys.map(y=>(y-my)**2));
   return {a,b,R2:total?1-residual/total:1,slopeSE:xs.length>2?Math.sqrt(residual/(xs.length-2)/xx):null};
 }
+// Fe extension: pure-iron approximation, NIST z26, not measured steel composition.
 export function muMM(m,e=.662) {
-  const data={Al:[2.699,.07802,.06841],Cu:[8.960,.07625,.06605],Pb:[11.35,.1248,.08870]};
-  if(!data[m] || e<.6 || e>.8) throw Error('参考衰减模型仅支持 Al/Cu/Pb、0.6–0.8 MeV');
+  const data={Fe:[7.89,.07704,.06699],Al:[2.699,.07802,.06841],Cu:[8.960,.07625,.06605],Pb:[11.35,.1248,.08870]};
+  if(!data[m] || e<.6 || e>.8) throw Error('参考衰减模型仅支持 Fe/Al/Cu/Pb、0.6–0.8 MeV');
   const [rho,l,h]=data[m],t=Math.log(e/.6)/Math.log(.8/.6);
   return Math.exp(Math.log(l)*(1-t)+Math.log(h)*t)*rho/10;
 }
@@ -45,7 +47,7 @@ export function response(c) {
     if(ek<=0)return out.map((v,i)=>i<(c.lower??0)||i>(c.upper??511)?0:v);
     peaks=Array.from({length:9},(_,j)=>[detected(relEnergy(pcMeV(c.B,c.x+(j/8-.5)*c.slit/10,c.x0))),200/9]);
   } else {
-    peaks=c.source==='CS'?[[.662,340]]:c.source==='CO'?[[1.170,220],[1.330,210]]:[[.511,120],[1.275,110],[1.786,15]];
+    peaks=c.source==='CS'?[[CS_ENERGY,340]]:c.source==='CO'?[[1.170,220],[1.330,210]]:[[.511,120],[1.275,110],[1.786,15]];
     if(c.kind==='gamma' && c.source==='CS')atten=Math.exp(-muMM(c.material)*c.thickness);
   }
   function gauss(e,rate,w=1){
@@ -57,7 +59,16 @@ export function response(c) {
     if(c.source!=='BETA'){
       const edge=e*(2*e/.511)/(1+2*e/.511),back=e/(1+2*e/.511);
       gauss(back,rate*.12*atten,1.2);
-      for(let i=0;i<N;i++){const en=zero+slope*i;if(en>.02&&en<edge)out[i]+=rate*.20*atten*slope/edge;}
+      // Klein–Nishina single-scatter recoil-energy density, convolved with
+      // the same NaI resolution as the peaks. Relative component rates are
+      // illustrative geometry parameters, not measured source activity.
+      const recoil=[];
+      for(let i=0;i<N;i++){
+        const en=zero+slope*i;
+        if(en>0&&en<edge){const r=1-en/e,cos=1-.511*en/(e*(e-en));recoil.push([en,r+1/r-(1-cos*cos)]);}
+      }
+      const norm=sum(recoil.map(([,v])=>v));
+      for(const [en,v]of recoil)gauss(en,rate*.65*atten*v/norm);
     }
   }
   if(c.source==='CS')gauss(.032,20*atten);

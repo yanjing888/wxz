@@ -1,0 +1,35 @@
+{
+  "revision": "open-formula-room-r6",
+  "backup": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\authoring\\backups\\relativity-before-open-formula-room-20261211-230539.blend",
+  "frontOpen": true,
+  "doorRemoved": true,
+  "apparatusUnchanged": true,
+  "boardText": [
+    "相对论效应",
+    "电子动能与动量的关系",
+    "Eₖ = √[(pc)² + (m₀c²)²] − m₀c²",
+    "Eₖ = (pc)² / (2m₀c²)  [经典]",
+    "p = eBR    R = |x − x₀| / 2",
+    "磁场公式：均匀场近似",
+    "m₀c² = 0.511 MeV；pc、Eₖ 以 MeV 计"
+  ],
+  "sources": {
+    "manual": "相对论效应实验.pdf",
+    "pages": [
+      2,
+      3,
+      9
+    ],
+    "formulaBasis": "lecture equations 1.6, 1.7; uniform-field relation with limitation stated"
+  },
+  "furniture": [
+    "mobile side cabinet",
+    "wall-mounted document shelves"
+  ],
+  "palette": [
+    "warm chalk",
+    "limestone grey",
+    "graphite",
+    "walnut accents"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "checks": [
+    "checked protection before source",
+    "physical direct drag opens cover with visible movement",
+    "critical central notice and actual incident record",
+    "spectrum preserved on blocked action",
+    "live cable operation blocked",
+    "beta requires four-point calibration",
+    "unsafe old cover state recovered without deleting records",
+    "no invented score deduction",
+    "photo cover 5mm and interactive rig",
+    "pointer alignment after re-export"
+  ]
+}

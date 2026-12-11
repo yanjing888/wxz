@@ -1,0 +1,98 @@
+[
+  {
+    "width": 1440,
+    "title": "γ射线吸收 · 物小智物理实验室",
+    "overflow": false,
+    "actionsRight": 1418,
+    "menuRight": 1228,
+    "titleRight": 202,
+    "menuLeft": 224,
+    "layoutsRight": 696,
+    "color": "rgb(79, 70, 229)",
+    "headerHeight": 60
+  },
+  {
+    "width": 1100,
+    "title": "γ射线吸收 · 物小智物理实验室",
+    "overflow": false,
+    "actionsRight": 1084,
+    "menuRight": 902,
+    "titleRight": 196,
+    "menuLeft": 210,
+    "layoutsRight": 636,
+    "color": "rgb(79, 70, 229)",
+    "headerHeight": 60
+  },
+  {
+    "width": 768,
+    "title": "γ射线吸收 · 物小智物理实验室",
+    "overflow": false,
+    "actionsRight": 750,
+    "menuRight": 750,
+    "titleRight": 566,
+    "menuLeft": 18,
+    "layoutsRight": 467,
+    "color": "rgb(79, 70, 229)",
+    "headerHeight": 96
+  },
+  {
+    "width": 390,
+    "title": "γ射线吸收 · 物小智物理实验室",
+    "overflow": false,
+    "actionsRight": 374,
+    "menuRight": 374,
+    "titleRight": 286,
+    "menuLeft": 16,
+    "layoutsRight": 374,
+    "color": "rgb(79, 70, 229)",
+    "headerHeight": 94
+  },
+  {
+    "width": 1440,
+    "title": "相对论效应的实验验证 · 物小智物理实验室",
+    "overflow": false,
+    "actionsRight": 1418,
+    "menuRight": 1228,
+    "titleRight": 258.65625,
+    "menuLeft": 280.65625,
+    "layoutsRight": 752.65625,
+    "color": "rgb(79, 70, 229)",
+    "headerHeight": 60
+  },
+  {
+    "width": 1100,
+    "title": "相对论效应的实验验证 · 物小智物理实验室",
+    "overflow": false,
+    "actionsRight": 1084,
+    "menuRight": 902,
+    "titleRight": 252.65625,
+    "menuLeft": 266.65625,
+    "layoutsRight": 692.65625,
+    "color": "rgb(79, 70, 229)",
+    "headerHeight": 60
+  },
+  {
+    "width": 768,
+    "title": "相对论效应的实验验证 · 物小智物理实验室",
+    "overflow": false,
+    "actionsRight": 750,
+    "menuRight": 750,
+    "titleRight": 566,
+    "menuLeft": 18,
+    "layoutsRight": 467,
+    "color": "rgb(79, 70, 229)",
+    "headerHeight": 96
+  },
+  {
+    "width": 390,
+    "title": "相对论效应的实验验证 · 物小智物理实验室",
+    "overflow": false,
+    "actionsRight": 374,
+    "menuRight": 374,
+    "titleRight": 286,
+    "menuLeft": 16,
+    "layoutsRight": 374,
+    "color": "rgb(79, 70, 229)",
+    "headerHeight": 94
+  }
+]

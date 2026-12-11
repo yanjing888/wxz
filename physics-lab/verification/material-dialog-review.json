@@ -1,0 +1,18 @@
+{
+  "style": "Achromatic ledger",
+  "seed": 1625653150,
+  "scope": "material parameter dialog only",
+  "kept": "existing application palette, typography, window controls and real parameter data",
+  "question": "Read and compare geometry/thickness parameters for a selected material",
+  "face": "neutral laboratory blue-grey surface, continuous table and dialog background",
+  "interaction": "four material tabs; arrow/home/end navigation; text zoom/reset; export unchanged",
+  "verification": [
+    "desktop 1440, tablet 768 and mobile 390 screenshots",
+    "34 original parameter rows retained",
+    "only selected material visible; keyboard selection tested",
+    "zoom 125% and reset 100%",
+    "dialog body has no horizontal overflow; table scrolls locally",
+    "existing physical paper click opens dialog; no original photo"
+  ],
+  "lintNote": "Backdrop-filter:none flagged by lexical lint; all three explicitly disable inherited blur. No blur added."
+}

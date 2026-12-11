@@ -1,0 +1,19 @@
+{
+  "revision": "R11",
+  "outwardEachCm": 1.5,
+  "boundsWorldX": {
+    "R8_左内收支承": [
+      -0.6399999856948853,
+      -0.621999979019165
+    ],
+    "R8_右内收支承": [
+      -0.2980000078678131,
+      -0.2800000011920929
+    ],
+    "R8_内收底层": [
+      -0.6399999856948853,
+      -0.2800000309944153
+    ]
+  },
+  "backup": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\authoring\\backups\\relativity-before-r11-20261209-163717.blend"
+}

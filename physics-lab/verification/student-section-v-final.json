@@ -1,0 +1,38 @@
+{
+  "pdfPages": [
+    27,
+    28,
+    29,
+    30
+  ],
+  "source": "位建强-γ射线吸收.pdf",
+  "safetyGuards": [
+    "source opening",
+    "acquisition including background",
+    "tweezers",
+    "plate placement/return",
+    "thickness registration",
+    "features",
+    "measurement recording"
+  ],
+  "recordColumns": [
+    "材料类别",
+    "金属片数",
+    "峰值 I",
+    "单片厚度 / mm",
+    "总厚度 x / mm"
+  ],
+  "originalPdfStudentEntry": false,
+  "pdfCopies": "authoring/source-manuals (hash verified; excluded by server allowlist)",
+  "verification": [
+    "physics.test.mjs PASS",
+    "gamma-content.test.mjs PASS",
+    "workspace-polish.test.mjs PASS",
+    "lecture-alignment.test.mjs PASS",
+    "end-session.test.mjs PASS",
+    "glass-interface.test.mjs PASS",
+    "42 window/viewport checks; no document overflow, extra headings or explanatory paragraphs",
+    "design inspector: 0 FAIL / 0 WARN"
+  ],
+  "scope": "Local code and browser verification; no classroom outcome claimed"
+}

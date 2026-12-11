@@ -1,0 +1,9 @@
+{
+  "sideShiftEachMm": 7.0,
+  "outerWidthMm": 579.9999833106995,
+  "sideThicknessMm": 5,
+  "rightMotorClearanceMm": 4.0000081062316895,
+  "rearRecessPreserved": true,
+  "basis": "model adjustment, not measured equipment dimensions",
+  "driveIdentification": "Photo label 57BYGH001A Motor; manufacturer lists hybrid stepping motor. Exact controller remains unconfirmed."
+}

@@ -1,0 +1,54 @@
+{
+  "revision": "R10",
+  "basis": "Photo estimates; physical travel not measured",
+  "whiteBaseWorldX": [
+    -0.6949999928474426,
+    -0.22499999403953552
+  ],
+  "boundsWorldX": {
+    "磁谱仪奶油色底板.001": [
+      -0.6949999928474426,
+      -0.22499999403953552
+    ],
+    "钢直尺.001": [
+      -0.6949999928474426,
+      -0.22500000894069672
+    ],
+    "R6_左独立固定块": [
+      -0.6949999928474426,
+      -0.6200000047683716
+    ],
+    "R6_右独立固定块": [
+      -0.30000001192092896,
+      -0.22500000894069672
+    ],
+    "R6_左短槽侧边": [
+      -0.6049999594688416,
+      -0.6025509834289551
+    ],
+    "R6_左短槽侧边.001": [
+      -0.5674489736557007,
+      -0.5649999976158142
+    ]
+  },
+  "leftBlockRangeCm": [
+    0,
+    7.5
+  ],
+  "rightBlockRangeCm": [
+    39.5,
+    47
+  ],
+  "plateRangeCm": [
+    9,
+    13
+  ],
+  "travelCm": [
+    16,
+    35.5
+  ],
+  "scanStepCm": 0.05,
+  "clearancePaddingMm": 2,
+  "wholeRangeChecked": true,
+  "backup": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\authoring\\backups\\relativity-before-r10-20261209-162045.blend"
+}

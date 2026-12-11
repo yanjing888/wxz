@@ -1,0 +1,22 @@
+实验原理
+EXPERIMENTAL PRINCIPLE
+物
+理
+学
+国
+家
+级
+实
+验
+教
+学
+示
+范
+中
+心
+National Demonstration Center for Experimental Physics Education
+供电与信号放大模块，
+高压电源通过分压电路为光电倍增管阳极和各倍增极提供工作电压。
+由于探头输出的脉冲信号幅度很小，需要经过线性放大器将信号幅度按线
+性比例进行放大，一般输入脉冲的极性正或负均可，输出脉冲均为正极性，
+放大倍数可通过十圈电位器连续调节。

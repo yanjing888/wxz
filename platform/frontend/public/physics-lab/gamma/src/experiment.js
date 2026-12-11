@@ -1,0 +1,243 @@
+import {createSessionConfirmation} from './session-confirmation.js';
+import {restartAttempt,hasEntryAcknowledgement} from './session-lifecycle.js';
+import {createLaboratoryEntry} from './laboratory-entry.js';
+import {CS_FEATURES} from './gamma-spectrum.js';
+import {gammaFlow,GAMMA_INSTRUCTIONS} from './gamma-flow.js';
+import {RELATIVITY_PREPARATION,RELATIVITY_OPTIONAL,RELATIVITY_DISCUSSION} from './relativity-course.js';
+import {Lab} from './lab-state.js';
+import {sum,THICKNESS} from './physics.js';
+import {createOperationNotice} from './operation-notice.js';
+import {gammaRecords} from './gamma-records.js';
+import {populateMaterialSheet} from './material-sheet.js';
+import {REL_RAIL} from './instrument-config.js';
+import {createScene,partLabel} from './scene.js';
+import {drawSpectrum,drawComputerScreen,spectrumContext,drawRuler,drawAnalysis,margin,spectrumLayout} from './charts.js';
+import {WindowManager} from './window-manager.js';
+import {createWorkspace} from './workspace.js';
+import {createBottomPanels} from './bottom-panels.js';
+import {stepCompletion} from './step-progress.js';
+import {makePanels} from './panels.js';
+import {EXPERIMENTS,currentStep,instrumentSVG} from './curriculum.js';
+
+const $=id=>document.getElementById(id),kind=(document.querySelector('meta[name=physics-experiment]')?.content||new URLSearchParams(location.search).get('experiment'))==='relativity'?'relativity':'gamma',course=EXPERIMENTS[kind];
+const storageKey=`wuxiaozhi-lab-${kind}-20261208`;
+const fmt=(v,n=3)=>Number.isFinite(v)?v.toFixed(n):'—';
+const sourceName={CS:'137Cs',CO:'60Co',BETA:'β',NA:'22Na',BG:'本底'};
+$('experiment-title').textContent=course.name+' · 物小智';document.title=course.name+' · 物小智物理实验室';
+function syncWorkspaceBounds(){const app=$('application'),header=document.querySelector('.application-title'),taskbar=document.querySelector('.window-taskbar'),status=document.querySelector('.statusbar');app.style.setProperty('--workspace-top',header.offsetHeight+'px');app.style.setProperty('--workspace-bottom',(taskbar.offsetHeight+status.offsetHeight)+'px');}
+syncWorkspaceBounds();const boundsObserver=new ResizeObserver(syncWorkspaceBounds);for(const e of document.querySelectorAll('.application-title,.menubar,.window-taskbar,.statusbar'))boundsObserver.observe(e);
+const wm=new WindowManager($('window-layer'),{storageKey:storageKey+'-windows-independent',taskbar:$('window-tasks')});makePanels(wm,kind);$('menu-paper-view').hidden=kind!=='gamma';
+// Move the existing contents into the same window system as records and monitor.
+const floatingPanels=[['instruments','实验仪器','.instrument-panel',230,180],['tips','实验提示','.tips-panel',Math.min(550,Math.max(300,wm.layer.clientWidth-522)),180],['steps','实验步骤','.steps-panel',260,180]];
+let panelLeft=8;
+for(const [id,title,selector,width,height]of floatingPanels){const panel=document.querySelector(selector);panel.querySelector('header').remove();const content=document.createElement('div');content.className='floating-'+id;while(panel.firstChild)content.append(panel.firstChild);const entry=wm.create(id,title,content,{pinned:true,width,height,left:panelLeft,top:Math.max(0,$('window-layer').clientHeight-height-8),minWidth:id==='instruments'?180:220,minHeight:130});entry.el.classList.add('utility-window');wm.open(id);if(innerWidth<900&&(wm.layout[id]?.minimized||(!wm.layout[id]&&id==='steps')||(!wm.layout[id]&&innerWidth<600&&id==='tips')))wm.minimize(id);panelLeft+=width+8;}
+$('bottom-dock').remove();
+const bottomPanels=createBottomPanels(wm);$('restore-bottom-panels').onclick=()=>{bottomPanels.restore();document.querySelectorAll('.menu[open]').forEach(m=>m.open=false);};
+document.querySelector('.statusbar').prepend($('part-hint'));
+const workspace=createWorkspace(wm,{viewport:$('viewport'),clock:document.querySelector('.session-clock'),onRecord:()=>open('record')});
+$('minimize-all').onclick=()=>{wm.minimizeAll();document.querySelectorAll('.menu[open]').forEach(m=>m.open=false);};
+let lab,scene=null,entrance=null,dirty=false,noticeUntil=0,roiDraft=false,recordSignature='',selectedStep=null;
+const operationNotice=createOperationNotice($('application'),id=>{if(id==='gloves'){wm.closeAll();scene?.focus('gloves');return;}if(id==='thickness')selectThickness(lab.s.material,Math.max(0,lab.s.plates.length-1));open(id);});
+function message(text,error=false,severity=''){if(error)operationNotice.show(text,severity);$('message').textContent=text;$('message').style.color=error?'#922d20':'';noticeUntil=performance.now()+5000;}
+let saved=null;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{message('本机记录无法读取，已开始新练习。',true);}
+try{lab=new Lab(kind,saved);}catch(e){lab=new Lab(kind);message(e.message,true);}
+lab.s.sessionSeconds??=0;
+function safe(fn){if(entrance&&!entrance.inside){entrance.prompt();return false;}try{return fn();}catch(e){message(e.message,true,e.severity);render();return false;}}
+function toggleGloves(value=!lab.s.gloves){return safe(()=>{if(!value)scene?.cancelCarry();lab.change('gloves',value);if(value){operationNotice.unlock();message('手套已佩戴；在三维场景中右键可选择摘下手套。');}});}
+function act(action,arg){return safe(()=>{lab.act(action,arg);if(action==='computer'){if(!lab.s.computerOn)wm.close('monitor');}if(action==='check-safety'){operationNotice.close();message('防护检查已完成');}if(action==='record')message('本次测量已记入实验数据表格。');});}
+function open(id){if(entrance&&!entrance.inside){entrance.prompt();return;}if(kind==='relativity'&&!lab.s.cover&&id!=='setup'){message('防护罩已打开：请先合上防护罩，其他实验操作已锁定。',true);return;}if(id==='scale'&&kind!=='relativity')return;wm.open(id);if(id==='analysis'){lab.s.analysisViewed=true;lab.log('view-analysis');dirty=true;}render();}
+document.querySelectorAll('button[data-window],button[data-open]').forEach(button=>button.onclick=()=>{open(button.dataset.window||button.dataset.open);document.querySelectorAll('.menu[open]').forEach(m=>m.open=false);});
+document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>{scene?.view(button.dataset.view);document.querySelectorAll('.menu[open]').forEach(m=>m.open=false);});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu'))document.querySelectorAll('.menu[open]').forEach(m=>m.open=false);});
+document.querySelectorAll('[data-action]').forEach(button=>button.onclick=()=>{act(button.dataset.action);});
+document.querySelectorAll('[data-feature]').forEach(button=>button.onclick=()=>{roiDraft=false;act('locate-feature',button.dataset.feature);});
+$('read-feature').onclick=()=>{if(lab.s.activeFeature)act('feature',lab.s.activeFeature);};
+const numeric=['hv','coarse','fine','duration','speed','x0','B','slit'];
+for(const id of [...numeric,'source','method','correction','discussion'])$(id).addEventListener('change',()=>id==='gloves'?toggleGloves($(id).checked):safe(()=>lab.change(id,id==='gloves'?$(id).checked:numeric.includes(id)?Number($(id).value):$(id).value)));
+$('gamma-material').onchange=()=>safe(()=>{lab.change('material',$('gamma-material').value);selectThickness(lab.s.material);$('plot-material').value=lab.s.material;});
+$('locate-gloves').onclick=()=>{wm.closeAll();scene?.focus('gloves');};
+$('lecture-field').onclick=()=>safe(()=>{lab.importData({source:`讲义p6均匀场教学算例：B=${lab.s.B}T沿轨迹恒定；非实测分布`,uniformLecture:true,fieldSamples:Array.from({length:33},(_,i)=>[Math.PI*i/32,lab.s.B])});message('已配置理想均匀场算例（非实测）。请重新采谱，分别保存平均场与等效场记录。');});
+let sheetZoom=1,materialParameters=null;
+populateMaterialSheet($('material-sheet-content')).then(data=>{materialParameters=data;}).catch(e=>message(e.message,true));
+$('sheet-export').onclick=()=>{if(!materialParameters)return;const rows=[['材料','片号','长L/mm','宽W/mm','面积S/mm²','质量M/g','计算厚度D/mm','实测厚度D/mm','原表累计X/mm'],...materialParameters.rows.map(r=>[r.material,r.plate,r.length??'',r.width??'',r.area??'',r.mass??'',r.calculated??'',r.measured??'',r.cumulativeOriginal??''])];download('新样品几何参数.csv','\ufeff'+rows.map(row=>row.join(',')).join('\r\n'),'text/csv;charset=utf-8');};
+function zoomSheet(value){sheetZoom=Math.max(1,Math.min(4,value));$('material-sheet-content').style.setProperty('--sheet-font-size',`${Math.round(13*sheetZoom)}px`);$('material-sheet-content').style.setProperty('--sheet-scale',String(sheetZoom));$('sheet-zoom-level').textContent=`${Math.round(sheetZoom*100)}%`;}
+$('sheet-zoom-in').onclick=()=>zoomSheet(sheetZoom+.25);$('sheet-zoom-out').onclick=()=>zoomSheet(sheetZoom-.25);$('sheet-fit').onclick=()=>zoomSheet(1);
+$('plot-material').value=lab.s.material;
+$('plot-material').onchange=()=>renderAnalysis();
+for(const id of ['roi-lo','roi-hi'])for(const type of ['input','change'])$(id).addEventListener(type,()=>{roiDraft=true;});
+$('apply-roi').onclick=()=>safe(()=>{lab.act('roi',[Number($('roi-lo').value),Number($('roi-hi').value)]);roiDraft=false;render();});
+$('smooth').onchange=()=>safe(()=>lab.change('smooth',$('smooth').checked));$('add-calibration').onclick=()=>act('calpoint',Number($('known-energy').value));
+$('record-current').onclick=()=>act('record');$('monitor-save').hidden=kind!=='gamma';$('monitor-save').onclick=()=>runGammaFlow();$('save-resolution').onclick=()=>act('resolution');$('import-open').onclick=()=>open('import');
+$('apply-import').onclick=()=>safe(()=>{lab.importData(JSON.parse($('import-text').value));message('教师数据已导入。重新采集后用于动量处理。');});
+$('import-file').onchange=async()=>{try{const file=$('import-file').files[0];if(file){if(file.size>2_000_000)throw Error('数据文件应小于2MB');$('import-text').value=await file.text();}}catch(e){message(e.message,true);}};
+const endConfirmation=createSessionConfirmation($('application'),()=>{
+ scene?.cancelCarry();lab.endSession();dirty=true;const saved=persist();$('session-end-save').textContent=saved?'已保存至本机':'保存失败，请先导出记录';
+ message('本次实验已结束，采集与计时已停止。记录已保留，后续操作需重新开始实验。');open('session-end');render();
+});
+function endSession(){
+ if(entrance&&!entrance.inside)return;
+ if(lab.s.sessionEnded){open('session-end');return;}
+ if(kind==='relativity'&&!lab.s.cover){message('防护罩已打开：请先合上防护罩。',true);return;}
+ document.querySelectorAll('.menu[open]').forEach(m=>m.open=false);
+ endConfirmation.show(lab.s.records.length);
+}
+$('restart-session').onclick=()=>{
+ try{restartAttempt(localStorage,storageKey,lab.s,()=>new Lab(kind).s);dirty=false;location.reload();}
+ catch(e){message('无法保存本次实验备份，未重新开始。请先导出记录，再重试。',true);}
+};
+$('end-export').onclick=()=>$('json-export').click();
+$('end-session').onclick=endSession;$('clock-stop').onclick=endSession;
+document.addEventListener('fullscreenchange',()=>{$('fullscreen-label').textContent=document.fullscreenElement?'退出全屏':'全屏';$('fullscreen').setAttribute('aria-pressed',String(!!document.fullscreenElement));});
+$('fullscreen').onclick=()=>safe(async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await $('application').requestFullscreen();});
+window.addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();open('help');}});
+
+function download(filename,text,type){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+$('json-export').onclick=()=>download(course.name+'-实验记录.json',JSON.stringify(lab.result(),null,2),'application/json');
+$('csv-export').onclick=()=>{
+ const columns=kind==='gamma'?['material','plateCount','singleThickness','thickness','time','peakCount','net','rate','sigmaRate','lnRatio']:['ch','method','correction','fieldModel','fieldDataSource','x','x0','B','R','pc','dPc','ek','dEk','e0','dE0','em','dEm','es','dEs','time'];
+ const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';download(course.name+'-测量表.csv','\ufeff'+[columns,...lab.s.records.map(r=>columns.map(k=>recordValue(r,k)))].map(r=>r.map(quote).join(',')).join('\r\n'),'text/csv;charset=utf-8');
+};
+function selectThickness(material,index=0){$('thickness-material').value=material;const list=THICKNESS[material];$('thickness-index').replaceChildren(...list.map((_,i)=>{const o=document.createElement('option');o.value=i;o.textContent=`第${i+1}片`;return o;}));$('thickness-index').value=Math.min(index,list.length-1);$('thickness-input').value='';renderThickness();}
+function renderThickness(){if(kind!=='gamma')return;const material=$('thickness-material').value,index=Number($('thickness-index').value||0),reading=lab.s.thicknessReadings[`${material}_${index}`];$('sample-thickness-label').textContent=`${material} 第${index+1}片 · 标示 ${THICKNESS[material][index].toFixed(2)} mm`;$('sample-thickness-origin').textContent=material==='Fe'?'钢块为扩展示例：厚度取参数表实测列；衰减按纯铁近似，非实测钢材结果。':material==='Cu'?'来源：讲义p30铜片示例；教学配置。':'教学样品标示值；真实实验应逐片测厚。';$('thickness-registration').textContent=reading?`已登记 ${reading.value.toFixed(2)} mm · ${Object.keys(lab.s.thicknessReadings).length}/34`:'未登记';$('register-thickness').disabled=lab.s.running||lab.s.sessionEnded;}
+$('thickness-material').onchange=()=>selectThickness($('thickness-material').value);
+$('thickness-index').onchange=()=>{$('thickness-input').value='';renderThickness();};
+$('register-thickness').onclick=()=>safe(()=>{lab.act('thickness',{material:$('thickness-material').value,index:Number($('thickness-index').value),value:Number($('thickness-input').value)});message('本片厚度已登记。采集后可记录本次测量。');operationNotice.close();});
+selectThickness('Al');
+function fillHelp(){const items=[['观察','左键拖动旋转，Shift＋左键拖动平移，滚轮缩放'],['部件','点击开关；按住旋钮拖动，Shift细调'],['吸收片','先戴手套并拿起镊子，夹取顶片放到托盘；Esc取消'],['能谱','在曲线上拖出选区，平滑后读取峰位'],['窗口','拖动标题栏移动，右下角缩放；底部入口重新打开']];const dl=document.createElement('dl');dl.className='operation-help';for(const [label,text]of items.filter(([label])=>kind==='gamma'||label!=='吸收片')){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=text;dl.append(dt,dd);}$('help-content').replaceChildren(dl);}
+fillHelp();
+if(kind==='gamma'){
+ const guide=document.createElement('article');guide.id='gamma-experiment-guide';guide.className='lecture-guide';
+ for(const [i,text]of GAMMA_INSTRUCTIONS.entries()){const section=document.createElement('section');section.id='gamma-guide-'+i;const h=document.createElement('h3');h.textContent=(i+1)+'. '+course.steps[i][0];const p=document.createElement('p');p.textContent=text;section.append(h,p);guide.append(section);}const final=document.createElement('p');final.textContent='放入吸收片只改变测量条件，不会自动生成记录。每个厚度都要重新采谱、框选全能峰并点击记录。表格里的“峰值I”采用净全能峰面积，时间不同用净计数率比较。';guide.append(final);$('help-content').append(guide);
+ const actions=document.createElement('div');actions.className='gamma-flow-actions';const next=document.createElement('button');next.id='gamma-next-action';next.type='button';next.onclick=()=>runGammaFlow();const detail=document.createElement('button');detail.id='gamma-guide-action';detail.type='button';detail.textContent='完整操作说明';detail.onclick=()=>{const i=selectedStep??currentStep(lab.s);open('help');requestAnimationFrame(()=>document.getElementById('gamma-guide-'+i).scrollIntoView({block:'start'}));};actions.append(next,detail);$('experiment-tip').after(actions);
+}
+function runGammaFlow(){const action=gammaFlow(lab).action;
+ if(['gloves','power','computer'].includes(action)){wm.closeAll();wm.open('tips');scene?.focus(action);return;}
+ if(action==='samples'){wm.closeAll();wm.open('tips');scene?.view('samples');return;}
+ if(action==='source'){act('source');return;}
+ if(action==='close-source'){if(lab.s.sourceOpen)act('source');return;}
+ if(action==='power-off'){if(lab.s.power)act('power');return;}
+ if(action==='thickness'){const missing=lab.s.plates.find(p=>!lab.s.thicknessReadings[`${p.material}_${p.index}`]);if(missing)selectThickness(missing.material,missing.index);open('thickness');return;}
+ if(action==='start'){act('start');open('monitor');return;}
+ if(action==='save'){const n=lab.s.records.length;act('record');if(lab.s.records.length>n)open('record');return;}
+ if(action==='features'){open('monitor');return;}
+ if(action==='discussion'){open('record');document.querySelector('.record-discussion').open=true;$('discussion').focus();return;}
+ open(action);
+}
+if(kind==='relativity'){
+ const guide=document.createElement('article');guide.id='relativity-lecture-guide';guide.className='lecture-guide';
+ const paragraph=(parent,text)=>{const p=document.createElement('p');p.textContent=text;parent.append(p);};
+ const heading=(parent,text)=>{const h=document.createElement('h3');h.textContent=text;parent.append(h);};
+ heading(guide,'实验目的与实验前准备');paragraph(guide,course.purpose);paragraph(guide,RELATIVITY_PREPARATION);
+ course.requirements.forEach((r,i)=>{const section=document.createElement('section');section.id='lecture-step-'+i;heading(section,(i<5?`${i+1}. `:'')+course.steps[i][0]);paragraph(section,r.operate);paragraph(section,'记录：'+r.record);paragraph(section,'完成要求：'+r.result);guide.append(section);});
+ heading(guide,'实验要求');const tasks=document.createElement('ol');for(const text of RELATIVITY_DISCUSSION){const li=document.createElement('li');li.textContent=text;tasks.append(li);}guide.append(tasks);
+ heading(guide,'进一步研究（选做）');const optional=document.createElement('ol');for(const text of RELATIVITY_OPTIONAL){const li=document.createElement('li');li.textContent=text;optional.append(li);}guide.append(optional);paragraph(guide,'选做课题仅供设计与讨论：当前未实现移走真空盒后的空气输运和单能β材料吸收测量，不计入必做完成度。');
+ $('help-content').append(guide);
+ const details=document.createElement('button');details.id='lecture-step-details';details.type='button';details.textContent='查看本步完整要求';details.onclick=()=>{const i=selectedStep??currentStep(lab.s);open('help');requestAnimationFrame(()=>document.getElementById('lecture-step-'+i).scrollIntoView({block:'start'}));};$('experiment-tip').after(details);
+ const prompts=document.createElement('ol');prompts.className='lecture-discussion-prompts';for(const text of RELATIVITY_DISCUSSION){const li=document.createElement('li');li.textContent=text;prompts.append(li);}document.querySelector('.record-discussion textarea').before(prompts);
+ $('discussion').placeholder='请分别说明：误差估计及条件；独立绘图与拟合结果；理论偏差与改进设想；p与Δx关系的近似及替代方法。';
+ $('independent-plot').addEventListener('change',()=>safe(()=>lab.change('independentPlotConfirmed',$('independent-plot').checked)));
+}
+
+const instruments=kind==='gamma'?[['computer','采集电脑','overview','scope'],['mca','多道谱仪','panel'],['probe','闪烁探头','detector','inspect_probe'],['samples','吸收片/镊子','samples']]:[['computer','采集电脑','overview','scope'],['stage','磁谱仪','spectrometer'],['pump','真空泵','pump'],['relativityProbe','闪烁探测器','probe','probe']];
+for(const [icon,label,view,windowRole]of instruments){const b=document.createElement('button');b.type='button';b.innerHTML=instrumentSVG(icon)+'<span></span>';b.querySelector('span').textContent=label;b.title='单击定位仪器；双击可查看操作窗口';b.onclick=()=>{if(icon==='computer'){if(!lab.s.computerOn)scene?.focus('computer');else open('monitor');}else scene?.view(view);};b.ondblclick=()=>icon==='computer'?(lab.s.computerOn?open('monitor'):scene?.focus('computer')):windowRole?onPart(windowRole):open('help');if(icon==='computer'){b.querySelector('span').textContent='打开电脑主机';b.title='定位到机箱前面的 POWER 电源键；点击模型按钮开机';b.dataset.computerEntry='true';}$('instrument-list').append(b);}
+for(const [i,[title]]of course.steps.entries()){const li=document.createElement('li');const mark=document.createElement('span');mark.className='step-mark';mark.textContent=kind==='relativity'&&i===5?'报':i+1;const name=document.createElement('span');name.className='step-name';name.textContent=title.replace(/^[一二三四五六]、/,'');const state=document.createElement('span');state.className='step-state';li.append(mark,name,state);li.tabIndex=0;li.onclick=()=>{selectedStep=i;renderTips();};li.onkeydown=e=>{if(e.key==='Enter')li.click();};$('procedure-list').append(li);}
+function renderTips(){const active=selectedStep??currentStep(lab.s),[title,text]=course.steps[active],requirement=course.requirements[active];$('tip-records').textContent='本步记录：'+requirement.record;$('tip-results').textContent='本步结果：'+requirement.result;$('tip-title').textContent=title;$('tip-title').title=kind==='relativity'?'':requirement.reference;const compact=kind==='gamma'?['开启谱仪，设置高压。预热20分钟，佩戴手套。','采集并平滑能谱，依次标记四个谱特征。','核对片厚，采集并记录无片基准。','用镊子逐片平放；每次重新采集并记录。','查看Al、Cu、Pb吸收曲线，计算μ。','归还吸收片，高压归零并关闭仪器。']:['采集Cs、Co四个已知峰，以本次峰位拟合E=a+bCH。','抽真空后测β谱，记录峰位及狭缝右缘x；调位操作待核实。','计算Ek并修正铝膜、两次塑料膜损失，列出各级能量与误差。','分别采用平均磁场法与等效磁场法计算pc，注明数据来源。','导出数据，独立绘制实验点、两种理论曲线与三次拟合曲线。','完成误差、理论偏差、改进及近似讨论。'];$('experiment-tip').textContent=compact[active];if(kind==='gamma'){const flow=gammaFlow(lab);$('tip-title').textContent=flow.title;$('experiment-tip').textContent=flow.text;$('gamma-next-action').textContent=flow.label;$('monitor-save').textContent=flow.label;$('monitor-save').title=flow.text;$('gamma-next-action').disabled=!!(lab.s.sessionEnded&&flow.action!=='session-end');}const completed=stepCompletion(lab),current=completed.findIndex(done=>!done);[...$('procedure-list').children].forEach((li,i)=>{const status=completed[i]?'done':i===current?'current':'pending';li.dataset.state=status;li.classList.toggle('current',status==='current');li.classList.toggle('done',status==='done');li.classList.toggle('selected',i===active);li.querySelector('.step-mark').textContent=completed[i]?'✓':kind==='relativity'&&i===5?'报':String(i+1);li.querySelector('.step-state').textContent={done:'已完成',current:'进行中',pending:'未完成'}[status];if(status==='current')li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');});}
+function onPart(role){if(role?.startsWith('lab_door')){entrance?.showRules();return;}if(entrance&&!entrance.inside){entrance.prompt();return;}
+ if(role==='lecture_board'){scene.focus('lecture_board');return;}
+ if(role==='computer')act('computer');else if(role==='gloves')toggleGloves(true);else if(role==='remove_gloves')toggleGloves(false);else if(role==='scope'){if(lab.s.computerOn)open('monitor');else message('请先点击电脑主机电源开机。');}else if(role==='power_terminal')open('setup');
+ else if(['scale','screw','probe'].includes(role))open('scale');
+ else if(role==='gauge')open('record');
+ else if(role==='power'&&kind==='relativity')open('setup');
+ else if(role==='inspect_probe'){open('probe-info');}
+ else if(role==='material_sheet'){open('material-sheet');}
+ else if(['tray','inspect_tray','remove'].includes(role))message('用镊子夹取托盘最上片，拖回原片组。');
+ else if(role?.startsWith('link_')){const link=role.match(/HV|SIG|PRE/)[0];message(`${{HV:'高压',SIG:'信号',PRE:'低压'}[link]}连接：${lab.s.links[link]?'已就位':'未连接'}。`);}
+ else if(role==='cover')act('cover');
+ else if(['power','pump'].includes(role))act(role);
+ else if(role==='hv_readout')message(`教学高压：${lab.s.hv} V`);
+ else if(role)message(partLabel(role)||'可在“帮助”中查看此部件的说明。');
+}
+function paint(canvas,mini=false){
+ if(mini){drawComputerScreen(canvas,lab.s,$('smooth').checked);return;}
+ const r=canvas.getBoundingClientRect(),d=Math.max(2,window.devicePixelRatio||1);
+ if(r.width&&r.height){const w=Math.round(r.width*d),h=Math.round(r.height*d);if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;}
+ drawSpectrum(canvas,lab.s,false,$('smooth').checked);
+}
+let lastScenePaint=0;
+function render(){
+ document.querySelectorAll('[data-cover-disabled]').forEach(el=>{el.disabled=el.dataset.coverDisabled==='true';delete el.dataset.coverDisabled;});
+ $('application').dataset.running=String(lab.s.running);$('smooth').checked=lab.s.smooth;renderThickness();
+ const s=lab.s;if(kind==='gamma'){$('steel-reference-note').hidden=s.material!=='Fe';$('gamma-material').value=s.material;$('gamma-material').disabled=s.running||s.manipulating||s.plates.length>0||s.sessionEnded;}if(kind==='relativity'){$('independent-plot').checked=!!s.independentPlotConfirmed;$('independent-plot').disabled=s.running; }for(const id of [...numeric,'source','method','correction'])if(document.activeElement!==$(id))$(id).value=s[id];$('gloves').checked=s.gloves;const gloveState=$('glove-wear-state');if(gloveState)gloveState.textContent=s.gloves?'已佩戴手套 · 场景中右键可摘下':'未佩戴 · 请点击桌面手套模型';$('application').dataset.gloves=s.kind==='gamma'&&s.gloves?'worn':'off';if(document.activeElement!==$('discussion'))$('discussion').value=s.discussion;
+ for(const id of [...numeric,'source','correction'])$(id).disabled=s.running||s.sessionEnded;
+ document.querySelectorAll('[data-action="start"]').forEach(b=>b.disabled=s.running||s.sessionEnded);document.querySelectorAll('[data-action="stop"]').forEach(b=>b.disabled=!s.running);
+ for(const action of ['source','power','calfit','background'])document.querySelectorAll(`[data-action="${action}"]`).forEach(b=>b.disabled=s.running||(s.sessionEnded&&['source','power'].includes(action)));
+ document.querySelectorAll('[data-action=clear]').forEach(b=>b.disabled=!!s.sessionEnded);document.querySelectorAll('[data-action=vacuum]').forEach(b=>b.disabled=s.running||s.sessionEnded);$('apply-import').disabled=!!s.sessionEnded;$('lecture-field').disabled=s.running||s.sessionEnded;$('field-source').textContent=s.fieldModel==='lecture-uniform'?'均匀场算例 · 非实测':s.dataSource?'已载入磁场数据':'未载入磁场数据';$('field-source').title=s.dataSource||'';
+ const coverToggle=$('cover-toggle');if(coverToggle){coverToggle.textContent=s.cover?'打开防护罩（安全演示）':'合上防护罩';coverToggle.disabled=!!s.sessionEnded;}const protection=$('protection-readout');if(protection)protection.textContent=!s.cover?'安全警告：防护罩已打开，禁止启源和采集。请合罩并重新检查。':s.safetyChecked?'防护罩与接线已检查':'防护罩已合上，待检查防护罩与接线';const safetyLog=$('safety-events');if(safetyLog){const incidents=s.events.filter(e=>e.action==='safety-violation');safetyLog.hidden=!incidents.length;const summary=safetyLog.querySelector('summary');summary.textContent=`安全记录 · ${incidents.length}`;const list=safetyLog.querySelector('ul');if(list.childElementCount!==incidents.length){list.replaceChildren(...incidents.map(e=>{const li=document.createElement('li');li.textContent=new Date(e.time).toLocaleTimeString()+' · '+e.message;return li;}));}}
+ $('record-current').disabled=s.running;$('monitor-save').disabled=s.running;$('add-calibration').disabled=s.running;
+ $('source-toggle').hidden=kind==='gamma';$('source-toggle').textContent=s.sourceOpen?'关闭虚拟源':'打开虚拟源';$('terminal-power').textContent=s.power?'关闭教学主机':'开启教学主机';
+ $('warm-readout').textContent=kind==='gamma'?`预热：${fmt(Math.min(s.warm,1200)/60,1)} / 20教学分钟`:`已完成${s.calPoints.length}个定标点；${s.calibration?'已拟合':'未拟合'}`;
+ $('vacuum-readout').textContent=s.pump?(s.vacuumAssumption?'已采用理想真空教学条件':'泵已开启；真空条件尚未确认'):'泵未开启';
+ $('thickness-readout').textContent=`托盘：${s.plates.length}片 ${s.material}；累计厚度 ${fmt(sum(s.plates.map(p=>p.thickness)))} mm`;
+ $('spectrum-state').textContent=`${sourceName[s.source]}　${s.running?'采集中':'停止'}　${fmt(s.elapsed,1)} / ${s.duration} s`;$('spectrum-total').textContent=`总计数 ${sum(s.counts).toLocaleString()}`;
+ if(!roiDraft){$('roi-lo').value=s.roi[0];$('roi-hi').value=s.roi[1];}
+ let analysis=null;try{analysis=lab.analysis();$('roi-summary').textContent=`峰位 ${fmt(analysis.centroid,2)} CH；半高宽 ${fmt(analysis.fwhm,2)} CH；净峰面积 ${fmt(analysis.net,0)}；净计数率 ${fmt(analysis.rate,2)} ± ${fmt(analysis.sigmaRate,2)} s⁻¹`;}catch(e){$('roi-summary').textContent=e.message;}
+ if(kind==='gamma'&&s.activeFeature==='compton'&&s.elapsed>0)$('roi-summary').textContent=`康普顿边缘选区 ${s.roi[0]}–${s.roi[1]} CH。${s.features.compton?'已读取下降边缘：'+fmt(s.features.compton.channel,2)+' CH。':'点击“读取当前特征”估计下降边缘位置。'} 边缘不按谱峰计算半高宽或净峰面积。`;
+ $('calibration-summary').textContent=s.calPoints.length?`定标点：${s.calPoints.map(p=>`${fmt(p.energy,3)} MeV / ${fmt(p.ch,2)} CH`).join('；')}。${s.calibration?` E = ${fmt(s.calibration.a,6)} + ${fmt(s.calibration.b,7)} CH；R²=${fmt(s.calibration.R2,6)}`:'尚未拟合。'}`:'';
+ const activeFeature=CS_FEATURES[s.activeFeature];
+ $('feature-explanation').hidden=kind!=='gamma';
+ $('feature-explanation').textContent=activeFeature?`参考 ${(activeFeature.energy*1000).toFixed(1)} keV · ${activeFeature.description}${s.features[s.activeFeature]?` 已读取 ${fmt(s.features[s.activeFeature].channel,2)} CH。`:""}`:'四个特征属于同一张137Cs能谱。采集后点击名称定位选区，再读取；切换特征不会改变原始曲线。';
+ $('read-feature').disabled=s.running||!s.activeFeature||s.elapsed<=0;
+ document.querySelectorAll('[data-feature]').forEach(b=>{b.title=CS_FEATURES[b.dataset.feature]?.description||'';b.setAttribute('aria-pressed',String(b.dataset.feature===s.activeFeature));b.disabled=s.running||s.elapsed<=0;});
+ $('feature-summary').textContent=Object.entries(s.features).map(([k,v])=>`${{photopeak:'全能峰',compton:'康普顿边缘',backscatter:'反散射峰',xray:'X射线峰'}[k]}：${fmt(v.channel,2)} CH${v.energy!=null?' / '+fmt(v.energy,4)+' MeV':''}`).join('；');const resolution=s.resolutionRecords?.at(-1);$('resolution-summary').textContent=resolution?`ΔCH=${fmt(resolution.fwhmCH,2)}；ΔE=${fmt(resolution.deltaEnergy,4)} MeV；R=${fmt(resolution.resolution*100,2)}%（已保存）`:'';$('save-resolution').disabled=s.running;
+ const secs=Math.floor(s.sessionSeconds||0);$('session-time').textContent=[Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(v=>String(v).padStart(2,'0')).join(':');
+ $('run-state').textContent=s.sessionEnded?'本次实验已结束':s.running?'正在采集':'实验进行中';$('clock-label').textContent=s.sessionEnded?'本次实验已结束':'实验已进行：';$('clock-stop').textContent=s.sessionEnded?'查看结束':'结束实验';$('end-session').textContent=s.sessionEnded?'查看结束结果':'结束实验';const required=lab.checklist().filter(c=>!c.optional);$('session-end-summary').textContent=`操作用时 ${$('session-time').textContent}，保留 ${s.records.length} 次测量记录。`;$('session-end-progress').textContent=`必做环节完成 ${required.filter(c=>c.done).length} / ${required.length}。${required.some(c=>!c.done)?'尚有环节未完成；本次已结束，重新开始后可再次练习。':'可查看记录并导出数据。'}`;
+ if(performance.now()>noticeUntil)$('message').textContent=`${s.power?'主机开启':'主机关闭'}　${s.running?'采集':'停止'} ${fmt(s.elapsed,1)} s　教学仿真`;
+ $('scale-readout').textContent=`钢尺/模型/弹窗 x = ${fmt(s.x,2)} cm\nΔx = ${fmt(Math.abs(s.x-s.x0),2)} cm　R = ${fmt(Math.abs(s.x-s.x0)/2,2)} cm`;
+ const metrics=kind==='gamma'?[['材料',s.material],['总厚度',fmt(sum(s.plates.map(p=>p.thickness)),2)+' mm'],['采集时间',fmt(s.elapsed,1)+' s'],['峰值 I',s.elapsed>0&&analysis?fmt(analysis.net,0):'—']]:[['位置 x',fmt(s.x,2)+' cm'],['半径 R',fmt(Math.abs(s.x-s.x0)/2,2)+' cm'],['采集时间',fmt(s.elapsed,1)+' s'],['峰位',s.elapsed>0&&analysis?fmt(analysis.centroid,2)+' CH':'—']];
+ $('current-measurement').replaceChildren(...metrics.map(([label,value])=>{const metric=document.createElement('span'),name=document.createElement('small'),reading=document.createElement('strong');name.textContent=label;reading.textContent=value;metric.append(name,reading);return metric;}));
+
+ const signature=s.records.map(r=>r.id).join('|')+'|'+s.method+'|'+s.correction+'|'+JSON.stringify(s.calPoints)+'|'+JSON.stringify(s.calibration);if(recordSignature!==signature){recordSignature=signature;renderRecords();}
+ if(wm.isOpen('monitor'))paint($('spectrum'));if(wm.isOpen('scale'))drawRuler($('ruler-canvas'),s);if(wm.isOpen('analysis'))renderAnalysis();
+ if(kind==='relativity'&&!s.cover)document.querySelectorAll('.window-body button:not(#cover-toggle),.window-body input,.window-body select,.window-body textarea,#end-session,#clock-stop,[data-layout]').forEach(el=>{el.dataset.coverDisabled=String(el.disabled);el.disabled=true;});
+ document.querySelectorAll('[data-computer-entry]').forEach(b=>{b.querySelector('span').textContent=s.computerOn?'打开采集软件':'定位主机电源';});
+ const context=$('monitor-context');if(context){const info=spectrumContext(s);context.textContent=kind==='gamma'?info.condition:info.title+' · '+info.condition;}const computerPower=$('computer-power');if(computerPower)computerPower.textContent=s.computerOn?'关闭电脑主机':'打开电脑主机';
+ renderTips();const now=performance.now();if(scene){const repaint=now-lastScenePaint>100;scene.update(s,paint,repaint);if(repaint)lastScenePaint=now;}
+}
+function recordValue(r,key){if(key==='B')return r.config?.B;if(key==='x0')return r.x0??r.config?.x0;if(key==='ch')return r.ch??r.analysis?.centroid;if(key==='method')return{average:'平均场',equivalent:'等效场',trajectory:'径迹'}[r.method]||r.method;if(key==='fieldModel')return r.fieldModel==='lecture-uniform'?'讲义均匀场算例（非实测）':r.fieldDataSource||'平均场教学配置';if(key==='correction')return(r.correction||'formula')==='table'?'表3/4插值':'公式4.9/4.10';if(key==='plateCount')return r.plateCount??r.config?.plateCount;if(key==='singleThickness')return r.singleThickness??r.config?.thicknesses?.at(-1)??(r.thickness===0?0:null);if(key==='peakCount')return r.peakCount??r.analysis?.peakCount;if(key==='net')return r.net??r.analysis?.net;if(key==='lnRatio'){const baseline=lab.s.records.find(v=>v.material===r.material&&v.thickness===0);return baseline&&r.rate>0?Math.log(r.rate/baseline.rate):null;}return r[key];}
+function calibrationRecord(){
+ const s=lab.s,details=document.createElement('details');details.className='record-calibration';details.open=!s.calibration;const summary=document.createElement('summary');summary.textContent=s.calibration?`能量定标 · a=${fmt(s.calibration.a,5)} · b=${fmt(s.calibration.b,6)}`:'能量定标';details.append(summary);
+ const table=document.createElement('table');table.className='record-table';const energies=[.184,.662,1.170,1.330];for(const [label,values,tag]of [['能量 / MeV',energies.map(e=>e.toFixed(3)),'th'],['道址 CH',energies.map(e=>fmt(s.calPoints.find(p=>p.energy===e)?.ch,2)),'td']]){const tr=document.createElement('tr');for(const text of [label,...values]){const cell=document.createElement(tag);cell.textContent=text;tr.append(cell);}table.append(tr);}details.append(table);return details;
+}
+function renderRecords(){
+ if(kind==='gamma'){const rows=lab.s.records;$('record-table').replaceChildren(gammaRecords(rows,recordValue));$('record-count').textContent=`${rows.length} 条记录`;$('record-introduction').textContent='第五部分实验内容：一、读出137Cs谱特征；二、测量Al、Cu、Pb吸收系数。表格对应p30，增加材料类别，片厚须先核对登记。';return;}
+ const rows=kind==='relativity'?lab.s.records.filter(r=>r.method===lab.s.method&&(r.correction||'formula')===lab.s.correction):lab.s.records,table=document.createElement('table');table.className='record-table';
+ const labels=kind==='gamma'?[['材料','material'],['金属片数','plateCount'],['本次单片厚度 / mm','singleThickness'],['累计厚度 x / mm','thickness'],['采集时间 / s','time'],['峰顶单道计数','peakCount'],['净峰面积','net'],['净峰计数率 I / s⁻¹','rate'],['统计误差 / s⁻¹','sigmaRate'],['ln(I / I₀)','lnRatio']]:[['Ch','ch'],['处理方法','method'],['修正依据','correction'],['磁场数据来源','fieldModel'],['x / cm','x'],['x₀ / cm','x0'],['平均磁场 B / T','B'],['R / cm','R'],['pc / MeV','pc'],['Δpc / MeV','dPc'],['Ek / MeV','ek'],['ΔEk / MeV','dEk'],['E₀ / MeV','e0'],['ΔE₀ / MeV','dE0'],['Em / MeV','em'],['ΔEm / MeV','dEm'],['Es / MeV','es'],['ΔEs / MeV','dEs']];
+ const header=document.createElement('tr');for(const t of ['测量次数',...rows.map((r,i)=>String(i+1))]){const th=document.createElement('th');th.textContent=t;header.append(th);}table.append(header);
+ for(const [label,key]of labels){const tr=document.createElement('tr'),title=document.createElement('td');title.textContent=label;tr.append(title);for(const r of rows){const td=document.createElement('td');const value=recordValue(r,key);td.textContent=typeof value==='string'?value:fmt(value,['time','x','R','ch'].includes(key)?2:4);tr.append(td);}table.append(tr);}
+ $('record-table').replaceChildren(calibrationRecord(),table);$('record-count').textContent=rows.length?`${rows.length} / ${lab.s.records.length} 条记录${rows.some(r=>r.statisticsWarning)?' · 统计量不足':''}`:'暂无记录';
+ if(kind==='relativity'){$('relativity-record-quality').textContent=rows.length?'同一处理方法应有7组位置；当前 '+new Set(rows.map(r=>r.x)).size+' 组。'+(rows.some(r=>r.statisticsWarning)?'峰顶单道计数不足2000的记录，其±0.5道误差估计仅为条件假设。':'')+(rows.some(r=>r.correctionWarnings?.length)?'含塑料膜公式超范围记录，请核对修正依据。':''):'第16页测量表：请记录7组不同位置。调位方式暂未开放，不将该流程标为完整可做。';}
+ $('record-introduction').textContent=kind==='gamma'?'测量Al、Cu、Pb金属片对γ射线的吸收。取放使用镊子，吸收片应平放；记录片数、单片与累计厚度、净峰面积、时间、I和ln(I/I₀)，对应讲义p22、30。':'对应讲义p16：记录Ch、x、R、pc、Ek、E₀、Em、Es及各自误差。B与x₀保存在每次测量条件中；表3/4插值与公式修正分开标记。';
+}
+renderRecords();
+function renderAnalysis(){
+ let target=lab;if(kind==='gamma'){target=Object.create(lab);target.s={...lab.s,material:$('plot-material').value};}
+ drawAnalysis($('analysis-chart'),target);const fit=lab.fits();$('analysis-method').textContent=kind==='gamma'?'ln(I/I₀) — x / mm':'pc — 修正动能';
+ $('fit-results').textContent=kind==='gamma'?Object.entries(fit).map(([m,f])=>`${m}：μ = ${fmt(-f.b,6)} mm⁻¹；μ = ${fmt(-f.b*10,6)} cm⁻¹；R² = ${fmt(f.R2,6)}；斜率标准误 ${fmt(f.slopeSE,6)}`).join('\n')||'待记录至少两个厚度':fit?`三次拟合系数（常数项至三次项）：\n${fit.map(v=>fmt(v,8)).join(', ')}`:'待记录至少4个动量点';
+}
+let roiStart=null;
+function channel(e){const c=$('spectrum'),r=c.getBoundingClientRect(),m=spectrumLayout(c),x=(e.clientX-r.left)*c.width/r.width;return Math.round(Math.max(0,Math.min(511,(x-m.l)/(c.width-m.l-m.r)*511)));}
+$('spectrum').onpointerdown=e=>{roiStart=channel(e);$('spectrum').setPointerCapture(e.pointerId);};
+$('spectrum').onpointermove=e=>{const c=channel(e);$('cursor-readout').textContent=`道址 ${c} CH；计数 ${lab.s.counts[c]}${lab.s.calibration?`；能量 ${fmt(lab.s.calibration.a+lab.s.calibration.b*c,4)} MeV`:''}`;};
+$('spectrum').onpointerup=e=>{if(roiStart!==null){roiDraft=false;act('roi',[roiStart,channel(e)]);}roiStart=null;};$('spectrum').onpointercancel=()=>roiStart=null;
+function persist(){if(!dirty)return true;try{localStorage.setItem(storageKey,JSON.stringify({...lab.s,running:false,manipulating:false}));$('save-state').textContent=`本机已保存 ${lab.s.records.length} 次测量`;dirty=false;return true;}catch{$('save-state').textContent='保存失败，请导出记录';return false;}}
+lab.on(()=>{dirty=true;render();});setInterval(persist,1500);window.addEventListener('beforeunload',persist);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(lab.s.running)act('stop');persist();}});
+let lastTime=performance.now();const timer=setInterval(()=>{const now=performance.now(),dt=Math.min(1,(now-lastTime)/1000);lastTime=now;if(!document.hidden&&!lab.s.sessionEnded&&(!entrance||entrance.inside)){lab.s.sessionSeconds+=dt;dirty=true;safe(()=>lab.tick(dt));}},200);
+try{
+ scene=await createScene($('viewport'),kind,onPart,x=>lab.change('x',x),{get:()=>lab.s,set:(k,v)=>lab.change(k,v),act:(a,v)=>lab.act(a,v),notice:text=>message(text,true),requireGloves:()=>lab.requireGloves(),notify:render});
+ $('loading').hidden=true;scene.update(lab.s,paint);
+ entrance=createLaboratoryEntry({application:$('application'),kind,scene,windows:wm,resume:lab.s.sessionEnded||hasEntryAcknowledgement(lab.s),onPause:()=>{lab.act('stop');scene.cancelCarry();},onAcknowledge:data=>{lab.s.entryAcknowledgement={...data,attemptId:lab.s.attemptId};lab.log('entry-rules-acknowledged',data);dirty=true;persist();},onEnter:()=>{bottomPanels.restore();render();if(lab.s.sessionEnded)open('session-end');}});
+ window.physicsLab={lab,scene,entrance,workspace,windows:wm,open,exportResult:()=>lab.result()};
+}catch(e){$('loading').textContent='实验室加载失败：'+e.message+'。请刷新重试。';message(e.message,true);clearInterval(timer);}
+render();if(lab.s.sessionEnded&&entrance?.inside){$('session-end-save').textContent='已恢复本机记录';open('session-end');}
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent)return;if(e.data?.type==='wxz-request-physics-lab-result')e.source.postMessage({type:'wxz-physics-lab-result',result:lab.result()},e.origin);});

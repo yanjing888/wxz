@@ -1,0 +1,1303 @@
+{
+ "url": "http://127.0.0.1:8767/lab.html?experiment=gamma",
+ "at": "2026-12-09T01:16:34.754Z",
+ "allow": [
+  "glass",
+  "gradient",
+  "palette",
+  "heavy-shadow"
+ ],
+ "viewports": [
+  {
+   "width": 1440,
+   "height": 900,
+   "load": "load",
+   "screens": 1,
+   "filled": [
+    1
+   ],
+   "motion": {
+    "elements": 0,
+    "css": 0,
+    "transitions": 0,
+    "scripted": 0,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "page": {
+     "height": 900,
+     "screens": 1,
+     "words": 62,
+     "img": 0,
+     "video": 0,
+     "canvas": 4,
+     "svg": 4,
+     "sections": 20,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 0,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "γ射线吸收 · 物小智",
+     "words": 3,
+     "chars": 11,
+     "lines": 1,
+     "size": 14,
+     "vw": 1,
+     "font": "-apple-system",
+     "weight": 600,
+     "tracking": 0,
+     "leading": 1.57,
+     "top": 11,
+     "tag": "h1",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "h1": {
+     "text": "γ射线吸收 · 物小智",
+     "words": 3,
+     "lines": 1,
+     "size": 14,
+     "font": "-apple-system"
+    },
+    "headings": [],
+    "headingSummary": {
+     "count": 0,
+     "maxLines": 0,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 0,
+     "medianWords": null,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "-apple-system",
+       "share": 1,
+       "mono": false
+      }
+     ],
+     "familyCount": 1,
+     "sizes": [
+      11,
+      12,
+      13,
+      14,
+      24
+     ],
+     "sizeCount": 5,
+     "notLoaded": [],
+     "body": null,
+     "measureChars": null,
+     "max": {
+      "size": 24,
+      "vw": 1.7,
+      "font": "-apple-system",
+      "text": "00:00:02"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0,
+     "centerShare": 0.47,
+     "smallText": 2
+    },
+    "eyebrows": [],
+    "numbered": [],
+    "color": {
+     "bodyBg": "#e9edf5",
+     "bodyBgHsl": {
+      "h": 220,
+      "s": 0.38,
+      "l": 0.94
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#eef1f8",
+       "top": 0,
+       "hsl": {
+        "h": 222,
+        "s": 0.42,
+        "l": 0.95
+       }
+      },
+      {
+       "color": "#edf1f7",
+       "top": 84,
+       "hsl": {
+        "h": 216,
+        "s": 0.38,
+        "l": 0.95
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#273247",
+       "share": 0.33
+      },
+      {
+       "color": "#465365",
+       "share": 0.22
+      },
+      {
+       "color": "#485262",
+       "share": 0.11
+      },
+      {
+       "color": "#263145",
+       "share": 0.1
+      },
+      {
+       "color": "#202a39",
+       "share": 0.07
+      }
+     ],
+     "button": {
+      "bg": "#ffffff",
+      "hsl": {
+       "h": 0,
+       "s": 0,
+       "l": 1
+      },
+      "fg": "#273354"
+     },
+     "lowContrast": []
+    },
+    "buttons": {
+     "count": 2,
+     "inHero": 2,
+     "radius": 8,
+     "height": 28,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "铺满场景",
+      "实验步骤"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 7,
+     "shadowOverlay": 0,
+     "shadowSamples": [
+      "div → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p",
+      "div → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p",
+      "div → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p",
+      "section.lab-window.utility-window → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p"
+     ],
+     "gradients": 0,
+     "scrims": 0,
+     "gradientSamples": [],
+     "gradientText": 0,
+     "hairlines": 2,
+     "hairlineSamples": [
+      "nav.menubar 1440px",
+      "nav.window-taskbar 1440px"
+     ],
+     "outlinedBoxes": 7,
+     "dashed": 0,
+     "blurred": 11,
+     "roundedBoxes": 7,
+     "boxRadius": 13,
+     "squareMedia": 1,
+     "roundedMedia": 0,
+     "mediaRadius": 0,
+     "textShadow": 0,
+     "cardRows": []
+    },
+    "heroMedia": [
+     {
+      "type": "canvas",
+      "ratio": 0.84
+     }
+    ],
+    "nav": {
+     "links": 1,
+     "fixed": false,
+     "height": 44,
+     "floatingPill": false,
+     "blur": true
+    },
+    "fontsLoaded": []
+   },
+   "layout": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "pageH": 900,
+    "margins": {
+     "left": 18,
+     "right": 22
+    },
+    "sections": [
+     {
+      "sel": "div#work-area.work-area",
+      "tag": "div",
+      "top": 84,
+      "height": 754,
+      "words": 0,
+      "media": 0,
+      "middle": 0,
+      "heading": null,
+      "left": null,
+      "right": null,
+      "textLeft": null,
+      "textRight": null,
+      "fullBleed": false,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "div#window-layer.window-layer",
+      "tag": "div",
+      "top": 84,
+      "height": 754,
+      "words": 26,
+      "media": 1,
+      "middle": 323,
+      "heading": {
+       "text": "00:00:02",
+       "size": 24,
+       "tag": "output"
+      },
+      "left": 18,
+      "right": 23,
+      "textLeft": 27,
+      "textRight": 35,
+      "fullBleed": true,
+      "footer": true,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [],
+    "h1s": [
+     {
+      "text": "γ射线吸收 · 物小智",
+      "size": 14,
+      "top": 11,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 18,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 1,
+    "bodySize": 16,
+    "stage": false,
+    "explains": false,
+    "slivers": [],
+    "voidShare": 0.04,
+    "voidBox": {
+     "x": 360,
+     "y": 840,
+     "w": 780,
+     "h": 60
+    }
+   },
+   "app": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "dark": false,
+    "ground": "#e9edf5",
+    "sidebar": null,
+    "topbar": {
+     "h": 44
+    },
+    "canvas": {
+     "left": 16,
+     "right": 16
+    },
+    "hero": {
+     "text": "γ射线吸收 · 物小智",
+     "words": 3,
+     "chars": 11,
+     "lines": 1,
+     "size": 14,
+     "vw": 1,
+     "font": "-apple-system",
+     "weight": 600,
+     "tracking": 0,
+     "leading": 1.57,
+     "top": 11,
+     "tag": "h1",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "charts": 0,
+    "layout": {
+     "panels": 4,
+     "firstScreen": 4,
+     "ragged": [],
+     "voids": []
+    },
+    "tiles": 0,
+    "panels": {
+     "count": 4,
+     "radii": [
+      [
+       18,
+       3
+      ],
+      [
+       16,
+       1
+      ]
+     ],
+     "heavyBorders": 0,
+     "borderSamples": [],
+     "heavyShadows": 3,
+     "softShadows": 4,
+     "shadowSamples": [
+      "rgba(18, 34, 52, 0.14) 0px 16px 48px 0px",
+      "rgba(18, 34, 52, 0.14) 0px 16px 48px 0px",
+      "rgba(20, 38, 64, 0.17) 0px 22px 56px 0px"
+     ],
+     "glass": 4
+    },
+    "chips": {
+     "count": 0,
+     "hues": 0,
+     "samples": []
+    },
+    "numbers": {
+     "cells": 139,
+     "leftAligned": 11,
+     "figures": 0,
+     "tabularShare": null,
+     "kpiMax": null
+    },
+    "rows": null,
+    "chartHues": 0,
+    "placeholders": [],
+    "type": {
+     "under13": 0.13,
+     "tiny": 0,
+     "tinySamples": [],
+     "sizes": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      19,
+      24
+     ]
+    },
+    "title": {
+     "text": "γ射线吸收 · 物小智",
+     "size": 14,
+     "top": 11
+    },
+    "colourShare": 0.001
+   },
+   "consoleErrors": []
+  },
+  {
+   "width": 768,
+   "height": 1024,
+   "load": "load",
+   "screens": 1,
+   "filled": [
+    1
+   ],
+   "motion": {
+    "elements": 0,
+    "css": 0,
+    "transitions": 0,
+    "scripted": 0,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "page": {
+     "height": 1024,
+     "screens": 1,
+     "words": 41,
+     "img": 0,
+     "video": 0,
+     "canvas": 4,
+     "svg": 4,
+     "sections": 20,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 0,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "γ射线吸收 · 物小智",
+     "words": 3,
+     "chars": 11,
+     "lines": 1,
+     "size": 14,
+     "vw": 1.8,
+     "font": "-apple-system",
+     "weight": 600,
+     "tracking": 0,
+     "leading": 1.57,
+     "top": 11,
+     "tag": "h1",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "h1": {
+     "text": "γ射线吸收 · 物小智",
+     "words": 3,
+     "lines": 1,
+     "size": 14,
+     "font": "-apple-system"
+    },
+    "headings": [],
+    "headingSummary": {
+     "count": 0,
+     "maxLines": 0,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 0,
+     "medianWords": null,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "-apple-system",
+       "share": 1,
+       "mono": false
+      }
+     ],
+     "familyCount": 1,
+     "sizes": [
+      11,
+      12,
+      13,
+      14,
+      24
+     ],
+     "sizeCount": 5,
+     "notLoaded": [],
+     "body": null,
+     "measureChars": null,
+     "max": {
+      "size": 24,
+      "vw": 3.1,
+      "font": "-apple-system",
+      "text": "00:00:05"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0,
+     "centerShare": 0.63,
+     "smallText": 1
+    },
+    "eyebrows": [],
+    "numbered": [],
+    "color": {
+     "bodyBg": "#e9edf5",
+     "bodyBgHsl": {
+      "h": 220,
+      "s": 0.38,
+      "l": 0.94
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#eef1f8",
+       "top": 0,
+       "hsl": {
+        "h": 222,
+        "s": 0.42,
+        "l": 0.95
+       }
+      },
+      {
+       "color": "#edf1f7",
+       "top": 84,
+       "hsl": {
+        "h": 216,
+        "s": 0.38,
+        "l": 0.95
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#273247",
+       "share": 0.4
+      },
+      {
+       "color": "#263145",
+       "share": 0.14
+      },
+      {
+       "color": "#485262",
+       "share": 0.12
+      },
+      {
+       "color": "#202a39",
+       "share": 0.1
+      },
+      {
+       "color": "#465365",
+       "share": 0.08
+      }
+     ],
+     "button": {
+      "bg": "#ffffff",
+      "hsl": {
+       "h": 0,
+       "s": 0,
+       "l": 1
+      },
+      "fg": "#273354"
+     },
+     "lowContrast": []
+    },
+    "buttons": {
+     "count": 2,
+     "inHero": 2,
+     "radius": 8,
+     "height": 28,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "铺满场景",
+      "实验提示"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 6,
+     "shadowOverlay": 0,
+     "shadowSamples": [
+      "div → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p",
+      "div → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p",
+      "div → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p",
+      "section.lab-window.utility-window → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p"
+     ],
+     "gradients": 0,
+     "scrims": 0,
+     "gradientSamples": [],
+     "gradientText": 0,
+     "hairlines": 2,
+     "hairlineSamples": [
+      "nav.menubar 768px",
+      "nav.window-taskbar 768px"
+     ],
+     "outlinedBoxes": 6,
+     "dashed": 0,
+     "blurred": 10,
+     "roundedBoxes": 6,
+     "boxRadius": 13,
+     "squareMedia": 1,
+     "roundedMedia": 0,
+     "mediaRadius": 0,
+     "textShadow": 0,
+     "cardRows": []
+    },
+    "heroMedia": [
+     {
+      "type": "canvas",
+      "ratio": 0.86
+     }
+    ],
+    "nav": {
+     "links": 0,
+     "fixed": false,
+     "height": 44,
+     "floatingPill": false,
+     "blur": true
+    },
+    "fontsLoaded": []
+   },
+   "layout": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "pageH": 1024,
+    "margins": {
+     "left": 16,
+     "right": 23
+    },
+    "sections": [
+     {
+      "sel": "div#work-area.work-area",
+      "tag": "div",
+      "top": 84,
+      "height": 878,
+      "words": 0,
+      "media": 0,
+      "middle": 0,
+      "heading": null,
+      "left": null,
+      "right": null,
+      "textLeft": null,
+      "textRight": null,
+      "fullBleed": false,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "div#window-layer.window-layer",
+      "tag": "div",
+      "top": 84,
+      "height": 878,
+      "words": 13,
+      "media": 1,
+      "middle": 84,
+      "heading": {
+       "text": "00:00:05",
+       "size": 24,
+       "tag": "output"
+      },
+      "left": 16,
+      "right": 23,
+      "textLeft": 27,
+      "textRight": 35,
+      "fullBleed": true,
+      "footer": true,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [],
+    "h1s": [
+     {
+      "text": "γ射线吸收 · 物小智",
+      "size": 14,
+      "top": 11,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 18,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 1,
+    "bodySize": 16,
+    "stage": false,
+    "explains": false,
+    "slivers": [],
+    "voidShare": 0,
+    "voidBox": null
+   },
+   "app": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "dark": false,
+    "ground": "#e9edf5",
+    "sidebar": null,
+    "topbar": {
+     "h": 44
+    },
+    "canvas": {
+     "left": 12,
+     "right": 16
+    },
+    "hero": {
+     "text": "γ射线吸收 · 物小智",
+     "words": 3,
+     "chars": 11,
+     "lines": 1,
+     "size": 14,
+     "vw": 1.8,
+     "font": "-apple-system",
+     "weight": 600,
+     "tracking": 0,
+     "leading": 1.57,
+     "top": 11,
+     "tag": "h1",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "charts": 0,
+    "layout": {
+     "panels": 3,
+     "firstScreen": 3,
+     "ragged": [],
+     "voids": []
+    },
+    "tiles": 0,
+    "panels": {
+     "count": 3,
+     "radii": [
+      [
+       18,
+       2
+      ],
+      [
+       16,
+       1
+      ]
+     ],
+     "heavyBorders": 0,
+     "borderSamples": [],
+     "heavyShadows": 2,
+     "softShadows": 3,
+     "shadowSamples": [
+      "rgba(18, 34, 52, 0.14) 0px 16px 48px 0px",
+      "rgba(20, 38, 64, 0.17) 0px 22px 56px 0px"
+     ],
+     "glass": 3
+    },
+    "chips": {
+     "count": 0,
+     "hues": 0,
+     "samples": []
+    },
+    "numbers": {
+     "cells": 139,
+     "leftAligned": 11,
+     "figures": 0,
+     "tabularShare": null,
+     "kpiMax": null
+    },
+    "rows": null,
+    "chartHues": 0,
+    "placeholders": [],
+    "type": {
+     "under13": 0.13,
+     "tiny": 0,
+     "tinySamples": [],
+     "sizes": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      19,
+      24
+     ]
+    },
+    "title": {
+     "text": "γ射线吸收 · 物小智",
+     "size": 14,
+     "top": 11
+    },
+    "colourShare": 0.001
+   },
+   "consoleErrors": []
+  },
+  {
+   "width": 390,
+   "height": 844,
+   "load": "load",
+   "screens": 1,
+   "filled": [
+    1
+   ],
+   "motion": {
+    "elements": 0,
+    "css": 0,
+    "transitions": 0,
+    "scripted": 0,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "page": {
+     "height": 844,
+     "screens": 1,
+     "words": 26,
+     "img": 0,
+     "video": 0,
+     "canvas": 4,
+     "svg": 4,
+     "sections": 20,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 0,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "γ射线吸收 · 物小智",
+     "words": 3,
+     "chars": 11,
+     "lines": 1,
+     "size": 12,
+     "vw": 3.1,
+     "font": "-apple-system",
+     "weight": 600,
+     "tracking": 0,
+     "leading": 1.83,
+     "top": 10,
+     "tag": "h1",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "h1": {
+     "text": "γ射线吸收 · 物小智",
+     "words": 3,
+     "lines": 1,
+     "size": 12,
+     "font": "-apple-system"
+    },
+    "headings": [
+     {
+      "text": "00:00:07",
+      "words": 1,
+      "chars": 8,
+      "lines": 1,
+      "size": 24,
+      "vw": 6.2,
+      "font": "-apple-system",
+      "weight": 400,
+      "tracking": 0.025,
+      "leading": 1.33,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "center",
+      "position": "right",
+      "widthRatio": 0.32,
+      "top": 119,
+      "tag": "output",
+      "kind": "heading"
+     }
+    ],
+    "headingSummary": {
+     "count": 1,
+     "maxLines": 1,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 1,
+     "medianWords": null,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "-apple-system",
+       "share": 1,
+       "mono": false
+      }
+     ],
+     "familyCount": 1,
+     "sizes": [
+      11,
+      12,
+      13,
+      24
+     ],
+     "sizeCount": 4,
+     "notLoaded": [],
+     "body": null,
+     "measureChars": null,
+     "max": {
+      "size": 24,
+      "vw": 6.2,
+      "font": "-apple-system",
+      "text": "00:00:07"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0,
+     "centerShare": 0.78,
+     "smallText": 0
+    },
+    "eyebrows": [
+     {
+      "text": "实验已进行：",
+      "above": "00:00:07",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": false,
+      "size": 11,
+      "top": 101
+     }
+    ],
+    "numbered": [],
+    "color": {
+     "bodyBg": "#e9edf5",
+     "bodyBgHsl": {
+      "h": 220,
+      "s": 0.38,
+      "l": 0.94
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#eef1f8",
+       "top": 0,
+       "hsl": {
+        "h": 222,
+        "s": 0.42,
+        "l": 0.95
+       }
+      },
+      {
+       "color": "#edf1f7",
+       "top": 82,
+       "hsl": {
+        "h": 216,
+        "s": 0.38,
+        "l": 0.95
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#273247",
+       "share": 0.53
+      },
+      {
+       "color": "#202a39",
+       "share": 0.14
+      },
+      {
+       "color": "#465365",
+       "share": 0.09
+      },
+      {
+       "color": "#131d2c",
+       "share": 0.06
+      },
+      {
+       "color": "#586272",
+       "share": 0.05
+      }
+     ],
+     "button": null,
+     "lowContrast": []
+    },
+    "buttons": {
+     "count": 0,
+     "inHero": 0,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": []
+    },
+    "surfaces": {
+     "shadowStatic": 5,
+     "shadowOverlay": 0,
+     "shadowSamples": [
+      "div → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p",
+      "div → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p",
+      "div → rgba(18, 34, 52, 0.14) 0px 16px 48px 0px, rgba(18, 34, 52, 0.047) 0px 3px 9px 0p",
+      "section.lab-window.utility-window → rgba(20, 38, 64, 0.17) 0px 22px 56px 0px, rgba(20, 38, 64, 0.07) 0px 5px 15px 0p"
+     ],
+     "gradients": 0,
+     "scrims": 1,
+     "gradientSamples": [],
+     "gradientText": 0,
+     "hairlines": 2,
+     "hairlineSamples": [
+      "nav.menubar 390px",
+      "nav.window-taskbar 390px"
+     ],
+     "outlinedBoxes": 4,
+     "dashed": 0,
+     "blurred": 9,
+     "roundedBoxes": 4,
+     "boxRadius": 13,
+     "squareMedia": 1,
+     "roundedMedia": 0,
+     "mediaRadius": 0,
+     "textShadow": 0,
+     "cardRows": []
+    },
+    "heroMedia": [
+     {
+      "type": "canvas",
+      "ratio": 0.83
+     }
+    ],
+    "nav": {
+     "links": 0,
+     "fixed": false,
+     "height": 42,
+     "floatingPill": false,
+     "blur": true
+    },
+    "fontsLoaded": []
+   },
+   "layout": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "pageH": 844,
+    "margins": {
+     "left": 13,
+     "right": 19
+    },
+    "sections": [
+     {
+      "sel": "div#work-area.work-area",
+      "tag": "div",
+      "top": 82,
+      "height": 700,
+      "words": 0,
+      "media": 0,
+      "middle": 0,
+      "heading": null,
+      "left": null,
+      "right": null,
+      "textLeft": null,
+      "textRight": null,
+      "fullBleed": false,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "div#window-layer.window-layer",
+      "tag": "div",
+      "top": 82,
+      "height": 700,
+      "words": 9,
+      "media": 1,
+      "middle": 18,
+      "heading": {
+       "text": "00:00:07",
+       "size": 24,
+       "tag": "output"
+      },
+      "left": 19,
+      "right": 19,
+      "textLeft": 23,
+      "textRight": 27,
+      "fullBleed": true,
+      "footer": true,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [],
+    "h1s": [
+     {
+      "text": "γ射线吸收 · 物小智",
+      "size": 12,
+      "top": 10,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [],
+    "leftBlocks": 0,
+    "bodySize": 16,
+    "stage": false,
+    "explains": false,
+    "slivers": [],
+    "voidShare": 0,
+    "voidBox": null
+   },
+   "app": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "dark": false,
+    "ground": "#e9edf5",
+    "sidebar": null,
+    "topbar": {
+     "h": 42
+    },
+    "canvas": {
+     "left": 8,
+     "right": 16
+    },
+    "hero": {
+     "text": "γ射线吸收 · 物小智",
+     "words": 3,
+     "chars": 11,
+     "lines": 1,
+     "size": 12,
+     "vw": 3.1,
+     "font": "-apple-system",
+     "weight": 600,
+     "tracking": 0,
+     "leading": 1.83,
+     "top": 10,
+     "tag": "h1",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "charts": 0,
+    "layout": {
+     "panels": 2,
+     "firstScreen": 2,
+     "ragged": [],
+     "voids": []
+    },
+    "tiles": 0,
+    "panels": {
+     "count": 2,
+     "radii": [
+      [
+       14,
+       1
+      ],
+      [
+       16,
+       1
+      ]
+     ],
+     "heavyBorders": 0,
+     "borderSamples": [],
+     "heavyShadows": 1,
+     "softShadows": 2,
+     "shadowSamples": [
+      "rgba(20, 38, 64, 0.17) 0px 22px 56px 0px"
+     ],
+     "glass": 2
+    },
+    "chips": {
+     "count": 0,
+     "hues": 0,
+     "samples": []
+    },
+    "numbers": {
+     "cells": 139,
+     "leftAligned": 11,
+     "figures": 0,
+     "tabularShare": null,
+     "kpiMax": null
+    },
+    "rows": null,
+    "chartHues": 0,
+    "placeholders": [],
+    "type": {
+     "under13": 0.15,
+     "tiny": 0,
+     "tinySamples": [],
+     "sizes": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      19,
+      24
+     ]
+    },
+    "title": {
+     "text": "γ射线吸收 · 物小智",
+     "size": 12,
+     "top": 10
+    },
+    "colourShare": 0.001
+   },
+   "consoleErrors": []
+  }
+ ],
+ "findings": [],
+ "images": [
+  {
+   "viewport": "desktop",
+   "width": 1440,
+   "fold": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\verification\\glass-inspection\\desktop-fold.jpg",
+   "pages": [
+    "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\verification\\glass-inspection\\desktop-page-01.jpg"
+   ],
+   "film": []
+  },
+  {
+   "viewport": "tablet",
+   "width": 768,
+   "fold": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\verification\\glass-inspection\\tablet-fold.jpg",
+   "pages": [
+    "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\verification\\glass-inspection\\tablet-page-01.jpg"
+   ],
+   "film": []
+  },
+  {
+   "viewport": "mobile",
+   "width": 390,
+   "fold": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\verification\\glass-inspection\\mobile-fold.jpg",
+   "pages": [
+    "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\verification\\glass-inspection\\mobile-page-01.jpg"
+   ],
+   "film": []
+  }
+ ]
+}

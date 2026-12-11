@@ -1,0 +1,17 @@
+{
+  "revision": "R3",
+  "description": "thin relaxed nitrile-like gloves; tapered fingers, curved thumb/web, open flared cuff, shallow joint/wrist creases, asymmetric placement",
+  "location": [
+    0.10999999940395355,
+    -0.26499998569488525,
+    0.003000000026077032
+  ],
+  "visibleMeshes": [
+    "R3_手套右_柔软开口袖口",
+    "R3_手套右_薄壁掌指",
+    "R3_手套左_柔软开口袖口",
+    "R3_手套左_薄壁掌指"
+  ],
+  "triangles": 54428,
+  "backup": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\authoring\\backups\\gamma-before-gloves-r3-20261210-162029.blend"
+}

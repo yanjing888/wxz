@@ -1,0 +1,25 @@
+{
+  "activeFile": "D:\\yanjing\\06 兰州大学 物理学院\\仿真 3D模型\\γ射线吸收_部件交互V4.blend",
+  "cameras": [
+    {
+      "name": "总览.002",
+      "hidden": true,
+      "displaySize": 0.05999999865889549,
+      "renderEnabled": true
+    }
+  ],
+  "extras": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "bothFilesSaved": true,
+  "reason": "Camera viewport orientation glyph, not a device mesh; display_size reduced 1.0 to 0.06; hide_set and extras disabled; no equipment mesh changes."
+}

@@ -1,0 +1,20 @@
+{
+  "testedAt": "2026-12-11T03:58:48.453Z",
+  "passed": true,
+  "order": [
+    "Al",
+    "Pb",
+    "Cu"
+  ],
+  "positions": {
+    "Al": -0.6200000047683716,
+    "Pb": -0.5299999713897705,
+    "Cu": -0.4399999976158142
+  },
+  "checks": [
+    "source/GLB order",
+    "real Cu placement and return",
+    "real Pb placement and return",
+    "material identity retained"
+  ]
+}

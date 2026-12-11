@@ -71,6 +71,7 @@ try{
    await drag(p,await p.eval(()=>physicsLab.scene.projected('plate_Al_00')),await p.eval(()=>physicsLab.scene.projectWorld(physicsLab.scene.tray.clone().setY(.25))));
    assert.equal(await p.eval(()=>physicsLab.lab.s.plates.length),1,'physical tweezers place sample on tray');
    assert.equal(await p.eval(()=>physicsLab.scene.manipulation().held),null);
+   await p.eval(()=>physicsLab.lab.act('thickness',{material:'Al',index:0,value:9.54}));
    await p.eval(()=>{physicsLab.open('monitor');document.querySelector('#window-layer [data-action="start"]').click();});await wait(p,()=>!physicsLab.lab.s.running&&physicsLab.lab.s.elapsed>=30);
    await p.eval(()=>{physicsLab.open('record');document.getElementById('record-current').click();});assert.equal(await p.eval(()=>physicsLab.lab.s.records.length),2);
    assert.ok(await p.eval(()=>physicsLab.lab.s.records[1].rate<physicsLab.lab.s.records[0].rate),'sample attenuates measured peak');

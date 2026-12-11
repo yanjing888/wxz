@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "experiments": [
+    {"id":"gamma","name":"γ射线吸收实验","entry":"gamma/index.html","manifest":"gamma/experiment.json"},
+    {"id":"relativity","name":"相对论效应实验","entry":"relativity/index.html","manifest":"relativity/experiment.json"}
+  ]
+}

@@ -1,0 +1,383 @@
+{
+  "checks": [
+    {
+      "id": "record",
+      "width": 1440,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "setup",
+      "width": 1440,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "monitor",
+      "width": 1440,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "analysis",
+      "width": 1440,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "help",
+      "width": 1440,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "probe-info",
+      "width": 1440,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "session-end",
+      "width": 1440,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "record",
+      "width": 768,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "setup",
+      "width": 768,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "monitor",
+      "width": 768,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "analysis",
+      "width": 768,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "help",
+      "width": 768,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "probe-info",
+      "width": 768,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "session-end",
+      "width": 768,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "record",
+      "width": 390,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "setup",
+      "width": 390,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "monitor",
+      "width": 390,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "analysis",
+      "width": 390,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "help",
+      "width": 390,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "probe-info",
+      "width": 390,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "session-end",
+      "width": 390,
+      "kind": "gamma",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "record",
+      "width": 1440,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "setup",
+      "width": 1440,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "monitor",
+      "width": 1440,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "analysis",
+      "width": 1440,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "help",
+      "width": 1440,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "probe-info",
+      "width": 1440,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "session-end",
+      "width": 1440,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "record",
+      "width": 768,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "setup",
+      "width": 768,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "monitor",
+      "width": 768,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "analysis",
+      "width": 768,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "help",
+      "width": 768,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "probe-info",
+      "width": 768,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "session-end",
+      "width": 768,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "record",
+      "width": 390,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "setup",
+      "width": 390,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "monitor",
+      "width": 390,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "analysis",
+      "width": 390,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "help",
+      "width": 390,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "probe-info",
+      "width": 390,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    },
+    {
+      "id": "session-end",
+      "width": 390,
+      "kind": "relativity",
+      "pageOverflow": false,
+      "outside": false,
+      "headers": 0,
+      "explainerParagraphs": 0
+    }
+  ],
+  "consoleErrors": []
+}

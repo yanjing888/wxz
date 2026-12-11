@@ -1,0 +1,9 @@
+{
+  "id": "gamma",
+  "name": "γ射线吸收实验",
+  "entry": "index.html",
+  "model": "assets/models/gamma.glb",
+  "modelMetadata": "assets/models/gamma.json",
+  "resultRequestType": "wxz-request-physics-lab-result",
+  "resultResponseType": "wxz-physics-lab-result"
+}

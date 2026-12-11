@@ -1,0 +1,139 @@
+{
+  "scope": "Gamma lecture section V update; local software verification only",
+  "evidence": {
+    "browser": {
+      "testedAt": "2026-12-08T16:44:22.938Z",
+      "base": "http://127.0.0.1:8767",
+      "results": [
+        {
+          "experiment": "gamma",
+          "passed": true,
+          "checks": [
+            "real model screen",
+            "all window titlebar drags",
+            "floating instruments/tips/steps",
+            "compact and restore",
+            "minimize and taskbar restore",
+            "close/reopen layout",
+            "ordinary stacking",
+            "model manipulation",
+            "live readout",
+            "responsive bounds",
+            "no runtime exceptions"
+          ]
+        },
+        {
+          "experiment": "relativity",
+          "passed": true,
+          "checks": [
+            "real model screen",
+            "all window titlebar drags",
+            "floating instruments/tips/steps",
+            "compact and restore",
+            "minimize and taskbar restore",
+            "close/reopen layout",
+            "ordinary stacking",
+            "model manipulation",
+            "live readout",
+            "responsive bounds",
+            "no runtime exceptions"
+          ]
+        }
+      ]
+    },
+    "workspace": {
+      "testedAt": "2026-12-08T16:44:40.488Z",
+      "results": [
+        {
+          "kind": "gamma",
+          "passed": true,
+          "checks": [
+            "scene titlebar drag",
+            "scene corner resize",
+            "direct instrument operation beside records",
+            "same canvas and saved state",
+            "minimize/restore scene",
+            "desktop split/mobile stack",
+            "finite camera aspect"
+          ]
+        },
+        {
+          "kind": "relativity",
+          "passed": true,
+          "checks": [
+            "scene titlebar drag",
+            "scene corner resize",
+            "direct instrument operation beside records",
+            "same canvas and saved state",
+            "minimize/restore scene",
+            "desktop split/mobile stack",
+            "finite camera aspect"
+          ]
+        }
+      ]
+    },
+    "end-session": {
+      "testedAt": "2026-12-08T16:45:16.998Z",
+      "results": [
+        {
+          "kind": "gamma",
+          "passed": true,
+          "checks": [
+            "clock/menu end buttons",
+            "visible ended summary",
+            "stopped acquisition/time",
+            "retained spectra and records",
+            "ended after reload",
+            "explicit resume without clearing",
+            "return to directory"
+          ]
+        },
+        {
+          "kind": "relativity",
+          "passed": true,
+          "checks": [
+            "clock/menu end buttons",
+            "visible ended summary",
+            "stopped acquisition/time",
+            "retained spectra and records",
+            "ended after reload",
+            "explicit resume without clearing",
+            "return to directory"
+          ]
+        }
+      ]
+    },
+    "lecture-alignment": {
+      "testedAt": "2026-12-08T16:47:57.559Z",
+      "passed": true,
+      "results": [
+        "bidirectional rail at 5/35/42; close/overview drag; pointer/window/records; all 7x2 momentum records and table corrections",
+        "gamma resolution; Cu 29.12mm; individual/cumulative thickness; net area/time/rate and normalized absorption data"
+      ],
+      "limits": [
+        "Uniform field example is explicitly not measured B distribution",
+        "Al/Be window and plastic table direction inconsistencies disclosed",
+        "Travel is model-derived, not a measured instrument limit"
+      ]
+    },
+    "gamma-content": {
+      "testedAt": "2026-12-08T16:50:00.626Z",
+      "passed": true,
+      "checks": [
+        "gloves/source/removal guards",
+        "warm-up gate",
+        "smoothing gate without changing raw counts",
+        "required per-plate registration",
+        "central nonmodal prerequisite notice",
+        "PDF row table with material column",
+        "preserved spectra and historical records",
+        "fixed probe inspection"
+      ]
+    }
+  },
+  "notVerified": [
+    "Actual knob total turns and voltage/gain hardware calibration",
+    "Real specimen thicknesses",
+    "Teacher and classroom acceptance"
+  ]
+}
