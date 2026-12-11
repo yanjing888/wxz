@@ -46,7 +46,7 @@ wuxiaozhi:
       microscope:
         enabled: true
         label: 牛顿环成像相机
-        base-url: http://127.0.0.1:8665
+        base-url: http://127.0.0.1:8765
         capture-path: /api/v1/devices/{deviceId}/captures
         api-token: HltMlFKjmpsLR_1Ch63Omhh1dW394ZJJhbZG18tgFrg
         device-id: microscope-01
