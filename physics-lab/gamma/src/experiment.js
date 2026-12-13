@@ -20,6 +20,7 @@ import {makePanels} from './panels.js';
 import {EXPERIMENTS,currentStep,instrumentSVG} from './curriculum.js';
 
 const $=id=>document.getElementById(id),kind=(document.querySelector('meta[name=physics-experiment]')?.content||new URLSearchParams(location.search).get('experiment'))==='relativity'?'relativity':'gamma',course=EXPERIMENTS[kind];
+const channel=window.wxzPhysicsLabChannel;
 const storageKey=`wuxiaozhi-lab-${kind}-20261208`;
 const fmt=(v,n=3)=>Number.isFinite(v)?v.toFixed(n):'—';
 const sourceName={CS:'137Cs',CO:'60Co',BETA:'β',NA:'22Na',BG:'本底'};
@@ -39,8 +40,9 @@ $('minimize-all').onclick=()=>{wm.minimizeAll();document.querySelectorAll('.menu
 let lab,scene=null,entrance=null,dirty=false,noticeUntil=0,roiDraft=false,recordSignature='',selectedStep=null;
 const operationNotice=createOperationNotice($('application'),id=>{if(id==='gloves'){wm.closeAll();scene?.focus('gloves');return;}if(id==='thickness')selectThickness(lab.s.material,Math.max(0,lab.s.plates.length-1));open(id);});
 function message(text,error=false,severity=''){if(error)operationNotice.show(text,severity);$('message').textContent=text;$('message').style.color=error?'#922d20':'';noticeUntil=performance.now()+5000;}
-let saved=null;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{message('本机记录无法读取，已开始新练习。',true);}
-try{lab=new Lab(kind,saved);}catch(e){lab=new Lab(kind);message(e.message,true);}
+let saved=channel?.state;
+if(!channel)try{saved=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{message('本机记录无法读取，已开始新练习。',true);}
+try{lab=new Lab(kind,saved);}catch(e){if(channel){channel.fail(e.message);throw e;}lab=new Lab(kind);message(e.message,true);}
 lab.s.sessionSeconds??=0;
 function safe(fn){if(entrance&&!entrance.inside){entrance.prompt();return false;}try{return fn();}catch(e){message(e.message,true,e.severity);render();return false;}}
 function toggleGloves(value=!lab.s.gloves){return safe(()=>{if(!value)scene?.cancelCarry();lab.change('gloves',value);if(value){operationNotice.unlock();message('手套已佩戴；在三维场景中右键可选择摘下手套。');}});}
@@ -54,6 +56,25 @@ document.querySelectorAll('[data-feature]').forEach(button=>button.onclick=()=>{
 $('read-feature').onclick=()=>{if(lab.s.activeFeature)act('feature',lab.s.activeFeature);};
 const numeric=['hv','coarse','fine','duration','speed','x0','B','slit'];
 for(const id of [...numeric,'source','method','correction','discussion'])$(id).addEventListener('change',()=>id==='gloves'?toggleGloves($(id).checked):safe(()=>lab.change(id,id==='gloves'?$(id).checked:numeric.includes(id)?Number($(id).value):$(id).value)));
+// An active textarea may never blur before refresh. Commit at the regular
+// checkpoint and on exit, without logging one copy of the essay per keystroke.
+let discussionEdited=false;
+function commitDiscussion(){
+ if(!discussionEdited)return;
+ const text=$('discussion').value;
+ if(text!==lab.s.discussion)safe(()=>lab.change('discussion',text));
+ discussionEdited=lab.s.discussion!==text;
+}
+if(channel){
+ // The shared form places both controls inside the hidden relativity panel.
+ $('gamma-preparation').prepend($('terminal-power'),$('hv').closest('label'));
+ $('discussion').addEventListener('input',()=>{discussionEdited=true;dirty=true;});
+ window.addEventListener('pagehide',commitDiscussion);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)commitDiscussion();});
+ window.addEventListener('message',event=>{
+  if(event.source===parent&&event.origin===location.origin&&event.data?.type==='wxz-physics-lab-flush')commitDiscussion();
+ });
+}
 $('gamma-material').onchange=()=>safe(()=>{lab.change('material',$('gamma-material').value);selectThickness(lab.s.material);$('plot-material').value=lab.s.material;});
 $('locate-gloves').onclick=()=>{wm.closeAll();scene?.focus('gloves');};
 $('lecture-field').onclick=()=>safe(()=>{lab.importData({source:`讲义p6均匀场教学算例：B=${lab.s.B}T沿轨迹恒定；非实测分布`,uniformLecture:true,fieldSamples:Array.from({length:33},(_,i)=>[Math.PI*i/32,lab.s.B])});message('已配置理想均匀场算例（非实测）。请重新采谱，分别保存平均场与等效场记录。');});
@@ -165,6 +186,7 @@ function paint(canvas,mini=false){
 }
 let lastScenePaint=0;
 function render(){
+ if(channel)$('discussion').readOnly=lab.s.running;
  document.querySelectorAll('[data-cover-disabled]').forEach(el=>{el.disabled=el.dataset.coverDisabled==='true';delete el.dataset.coverDisabled;});
  $('application').dataset.running=String(lab.s.running);$('smooth').checked=lab.s.smooth;renderThickness();
  const s=lab.s;if(kind==='gamma'){$('steel-reference-note').hidden=s.material!=='Fe';$('gamma-material').value=s.material;$('gamma-material').disabled=s.running||s.manipulating||s.plates.length>0||s.sessionEnded;}if(kind==='relativity'){$('independent-plot').checked=!!s.independentPlotConfirmed;$('independent-plot').disabled=s.running; }for(const id of [...numeric,'source','method','correction'])if(document.activeElement!==$(id))$(id).value=s[id];$('gloves').checked=s.gloves;const gloveState=$('glove-wear-state');if(gloveState)gloveState.textContent=s.gloves?'已佩戴手套 · 场景中右键可摘下':'未佩戴 · 请点击桌面手套模型';$('application').dataset.gloves=s.kind==='gamma'&&s.gloves?'worn':'off';if(document.activeElement!==$('discussion'))$('discussion').value=s.discussion;
@@ -225,19 +247,29 @@ function renderAnalysis(){
  $('fit-results').textContent=kind==='gamma'?Object.entries(fit).map(([m,f])=>`${m}：μ = ${fmt(-f.b,6)} mm⁻¹；μ = ${fmt(-f.b*10,6)} cm⁻¹；R² = ${fmt(f.R2,6)}；斜率标准误 ${fmt(f.slopeSE,6)}`).join('\n')||'待记录至少两个厚度':fit?`三次拟合系数（常数项至三次项）：\n${fit.map(v=>fmt(v,8)).join(', ')}`:'待记录至少4个动量点';
 }
 let roiStart=null;
-function channel(e){const c=$('spectrum'),r=c.getBoundingClientRect(),m=spectrumLayout(c),x=(e.clientX-r.left)*c.width/r.width;return Math.round(Math.max(0,Math.min(511,(x-m.l)/(c.width-m.l-m.r)*511)));}
-$('spectrum').onpointerdown=e=>{roiStart=channel(e);$('spectrum').setPointerCapture(e.pointerId);};
-$('spectrum').onpointermove=e=>{const c=channel(e);$('cursor-readout').textContent=`道址 ${c} CH；计数 ${lab.s.counts[c]}${lab.s.calibration?`；能量 ${fmt(lab.s.calibration.a+lab.s.calibration.b*c,4)} MeV`:''}`;};
-$('spectrum').onpointerup=e=>{if(roiStart!==null){roiDraft=false;act('roi',[roiStart,channel(e)]);}roiStart=null;};$('spectrum').onpointercancel=()=>roiStart=null;
-function persist(){if(!dirty)return true;try{localStorage.setItem(storageKey,JSON.stringify({...lab.s,running:false,manipulating:false}));$('save-state').textContent=`本机已保存 ${lab.s.records.length} 次测量`;dirty=false;return true;}catch{$('save-state').textContent='保存失败，请导出记录';return false;}}
+function spectrumChannel(e){const c=$('spectrum'),r=c.getBoundingClientRect(),m=spectrumLayout(c),x=(e.clientX-r.left)*c.width/r.width;return Math.round(Math.max(0,Math.min(511,(x-m.l)/(c.width-m.l-m.r)*511)));}
+$('spectrum').onpointerdown=e=>{roiStart=spectrumChannel(e);$('spectrum').setPointerCapture(e.pointerId);};
+$('spectrum').onpointermove=e=>{const c=spectrumChannel(e);$('cursor-readout').textContent=`道址 ${c} CH；计数 ${lab.s.counts[c]}${lab.s.calibration?`；能量 ${fmt(lab.s.calibration.a+lab.s.calibration.b*c,4)} MeV`:''}`;};
+$('spectrum').onpointerup=e=>{if(roiStart!==null){roiDraft=false;act('roi',[roiStart,spectrumChannel(e)]);}roiStart=null;};$('spectrum').onpointercancel=()=>roiStart=null;
+function persist(){
+ if(!dirty)return true;
+ if(channel){
+  commitDiscussion();
+  channel.checkpoint();
+  $('save-state').textContent=lab.s.records.length+' 次测量';
+  dirty=false;return true;
+ }
+ try{localStorage.setItem(storageKey,JSON.stringify({...lab.s,running:false,manipulating:false}));$('save-state').textContent=`本机已保存 ${lab.s.records.length} 次测量`;dirty=false;return true;}catch{$('save-state').textContent='保存失败，请导出记录';return false;}}
+channel?.attach(lab);
 lab.on(()=>{dirty=true;render();});setInterval(persist,1500);window.addEventListener('beforeunload',persist);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(lab.s.running)act('stop');persist();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(lab.s.running)act('stop');if(channel)channel.checkpoint(false,true);else persist();}});
 let lastTime=performance.now();const timer=setInterval(()=>{const now=performance.now(),dt=Math.min(1,(now-lastTime)/1000);lastTime=now;if(!document.hidden&&!lab.s.sessionEnded&&(!entrance||entrance.inside)){lab.s.sessionSeconds+=dt;dirty=true;safe(()=>lab.tick(dt));}},200);
 try{
  scene=await createScene($('viewport'),kind,onPart,x=>lab.change('x',x),{get:()=>lab.s,set:(k,v)=>lab.change(k,v),act:(a,v)=>lab.act(a,v),notice:text=>message(text,true),requireGloves:()=>lab.requireGloves(),notify:render});
  $('loading').hidden=true;scene.update(lab.s,paint);
  entrance=createLaboratoryEntry({application:$('application'),kind,scene,windows:wm,resume:lab.s.sessionEnded||hasEntryAcknowledgement(lab.s),onPause:()=>{lab.act('stop');scene.cancelCarry();},onAcknowledge:data=>{lab.s.entryAcknowledgement={...data,attemptId:lab.s.attemptId};lab.log('entry-rules-acknowledged',data);dirty=true;persist();},onEnter:()=>{bottomPanels.restore();render();if(lab.s.sessionEnded)open('session-end');}});
  window.physicsLab={lab,scene,entrance,workspace,windows:wm,open,exportResult:()=>lab.result()};
-}catch(e){$('loading').textContent='实验室加载失败：'+e.message+'。请刷新重试。';message(e.message,true);clearInterval(timer);}
+ channel?.started();
+}catch(e){channel?.fail('实验模型加载失败');$('loading').textContent='实验室加载失败：'+e.message+'。请刷新重试。';message(e.message,true);clearInterval(timer);}
 render();if(lab.s.sessionEnded&&entrance?.inside){$('session-end-save').textContent='已恢复本机记录';open('session-end');}
-window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent)return;if(e.data?.type==='wxz-request-physics-lab-result')e.source.postMessage({type:'wxz-physics-lab-result',result:lab.result()},e.origin);});
+if(!channel)window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent)return;if(e.data?.type==='wxz-request-physics-lab-result')e.source.postMessage({type:'wxz-physics-lab-result',result:lab.result()},e.origin);});

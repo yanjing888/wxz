@@ -463,7 +463,7 @@ var RELATIVITY_STEPS = [
 ];
 var RELATIVITY_REQUIREMENTS = [
   { page: 6, reference: "\xA73.1 \u7B2C1\u6B65\uFF1Bp6\u20138\uFF1B\xA74.4 p15", record: "137Cs\u76840.184\u30010.662 MeV\u53CA60Co\u76841.170\u30011.330 MeV\u5BF9\u5E94\u5CF0\u4F4DCH\uFF1B\u62DF\u5408\u622A\u8DDDa\u548C\u659C\u7387b\u3002", result: "\u5F97\u5230\u672C\u6B21\u91C7\u96C6\u7684E=a+bCH\u5B9A\u6807\u66F2\u7EBF\uFF0C\u4E0D\u6284\u7528\u88681\u793A\u4F8B\u9053\u5740\u3002", operate: "\u5148\u68C0\u67E5\u9632\u62A4\u7F69\u4E0E\u63A5\u7EBF\uFF0C\u5728\u5B9E\u9A8C\u51C6\u5907\u4E2D\u5F00\u542F\u6559\u5B66\u4E3B\u673A\u5E76\u8BBE\u7F6E\u9AD8\u538B\u3001\u7C97\u8C03\u548C\u7EC6\u8C03\uFF1B\u5B9E\u673A\u9AD8\u538B\u6309\u5B9E\u9A8C\u5BA4\u63A8\u8350\u503C\uFF0C\u8BB2\u4E49\u672A\u7ED9\u56FA\u5B9A\u5DE5\u4F5C\u7535\u538B\u3002\u70B9\u51FB\u7535\u8111\u4E3B\u673A\u7535\u6E90\u5F00\u673A\uFF0C\u518D\u70B9\u51FB\u663E\u793A\u5668\u8FDB\u5165512\u9053\u8109\u51B2\u5E45\u5EA6\u5206\u6790\uFF08PHA\uFF09\u91C7\u96C6\u3002\u91C7\u96C6137Cs\u8C31\uFF0C\u5206\u522B\u6846\u90090.184 MeV\u53CD\u6563\u5C04\u5CF0\u548C0.662 MeV\u5149\u7535\u5CF0\uFF0C\u9010\u4E00\u6DFB\u52A0\u5B9A\u6807\u70B9\uFF1B\u505C\u6B62\u5E76\u5173\u95ED\u5F53\u524D\u865A\u62DF\u6E90\u540E\u5207\u636260Co\uFF0C\u91C7\u96C6\u5E76\u9009\u53D61.170\u30011.330 MeV\u4E24\u4E2A\u5149\u7535\u5CF0\u3002\u56DB\u70B9\u7528\u6700\u5C0F\u4E8C\u4E58\u6CD5\u62DF\u5408E=a+bCH\u3002\u88681\u53CAa=\u22120.0337\u3001b\u22480.0044\u4EC5\u4E3A\u8BB2\u4E49\u793A\u4F8B\uFF1B\u9AD8\u538B\u6216\u589E\u76CA\u53D8\u5316\u540E\u987B\u91CD\u65B0\u5B9A\u6807\u3002" },
-  { page: 8, reference: "\xA73.1 \u7B2C2\u6B65 p8\uFF1B\xA74.1 p9\u201310\uFF1B\xA74.4 p16", record: "B\uFF08T\uFF09\u3001\u6E90\u5750\u6807x\u2080\uFF08cm\uFF09\u3001\u5CF0\u4F4DCH\u3001\u63A2\u6D4B\u5668\u72ED\u7F1D\u53F3\u7F18\u5750\u6807x\uFF08cm\uFF09\u4E0E\u95F4\u8DDD\u0394x=x\u2212x\u2080=2R\uFF1B\u8BB0\u5F557\u7EC4\u6D4B\u91CF\u3002", result: "\u5728\u4E0D\u540C\u4F4D\u7F6E\u83B7\u5F97\u03B2\u8C31\u53CA\u5BF9\u5E94\u5750\u6807\uFF0C\u6A21\u578B\u6307\u9488\u3001\u8BFB\u6570\u7A97\u53E3\u548C\u8BB0\u5F55\u4E00\u81F4\u3002", operate: "\u5B9A\u6807\u5B8C\u6210\u540E\uFF0C\u505C\u6B62\u91C7\u96C6\u5E76\u5173\u95ED\u5F53\u524D\u865A\u62DF\u6E90\uFF0C\u518D\u5207\u636290Sr\u201390Y \u03B2\u6E90\u3002\u6309\u8BB2\u4E49\u5C06\u771F\u7A7A\u76D2\u7F6E\u4E8E\u78C1\u573A\u533A\u57DF\u5E76\u62BD\u771F\u7A7A\uFF1B\u672C\u7248\u771F\u7A7A\u76D2\u5DF2\u5B89\u88C5\uFF0C\u64CD\u4F5C\u6CF5\u5F00\u5173\u540E\u663E\u5F0F\u786E\u8BA4\u7406\u60F3\u771F\u7A7A\u6559\u5B66\u6761\u4EF6\uFF0C\u4E0D\u663E\u793A\u865A\u6784\u538B\u529B\u3002\u68C0\u67E5\u9632\u62A4\u7F69\u5C31\u4F4D\uFF0C\u6E90\u4E0E\u8BA1\u6570\u5668\u72ED\u7F1D\u90E8\u5E94\u5782\u76F4\u5E95\u677F\uFF0C\u72ED\u7F1D\u63A8\u83503\u20134 mm\u3002\u5404\u9009\u5B9A\u4F4D\u7F6E\u91C7\u8C31\u5E76\u8BB0\u5F55\u5CF0\u4F4D\u4E0Ex\uFF1Bx\u6309\u72ED\u7F1D\u53F3\u7F18\u5B9A\u4E49\uFF0C\u4E0D\u80FD\u628Ax\u76F4\u63A5\u5F53\u4F5C\u6E90\u2014\u63A2\u5934\u95F4\u8DDD\u3002\u8BB2\u4E49\u53EA\u5199\u4E1D\u6746\u4F20\u52A8\u548C\u79FB\u52A8\u63A2\u6D4B\u5668\uFF0C\u672A\u5199\u63A7\u5236\u5165\u53E3\uFF0C\u4F9D\u7528\u6237\u8981\u6C42\u6682\u4E0D\u5F00\u653E\u8C03\u4F4D\u4EA4\u4E92\uFF1B\u70B9\u51FB\u6A21\u578B\u6807\u5C3A\u4EC5\u770B\u8BFB\u6570\uFF0C\u591A\u4F4D\u7F6E\u6D4B\u91CF\u76EE\u524D\u5F85\u8BE5\u64CD\u4F5C\u6838\u5B9E\uFF0C\u4E0D\u80FD\u6807\u4E3A\u5B8C\u6574\u53EF\u505A\u3002" },
+  { page: 8, reference: "\xA73.1 \u7B2C2\u6B65 p8\uFF1B\xA74.1 p9\u201310\uFF1B\xA74.4 p16", record: "B\uFF08T\uFF09\u3001\u6E90\u5750\u6807x\u2080\uFF08cm\uFF09\u3001\u5CF0\u4F4DCH\u3001\u63A2\u6D4B\u5668\u72ED\u7F1D\u53F3\u7F18\u5750\u6807x\uFF08cm\uFF09\u4E0E\u95F4\u8DDD\u0394x=x\u2212x\u2080=2R\uFF1B\u8BB0\u5F557\u7EC4\u6D4B\u91CF\u3002", result: "\u5728\u4E0D\u540C\u4F4D\u7F6E\u83B7\u5F97\u03B2\u8C31\u53CA\u5BF9\u5E94\u5750\u6807\uFF0C\u6A21\u578B\u6307\u9488\u3001\u8BFB\u6570\u7A97\u53E3\u548C\u8BB0\u5F55\u4E00\u81F4\u3002", operate: "\u5B9A\u6807\u5B8C\u6210\u540E\uFF0C\u505C\u6B62\u91C7\u96C6\u5E76\u5173\u95ED\u5F53\u524D\u865A\u62DF\u6E90\uFF0C\u518D\u5207\u636290Sr\u201390Y \u03B2\u6E90\u3002\u6309\u8BB2\u4E49\u5C06\u771F\u7A7A\u76D2\u7F6E\u4E8E\u78C1\u573A\u533A\u57DF\u5E76\u62BD\u771F\u7A7A\uFF1B\u672C\u7248\u771F\u7A7A\u76D2\u5DF2\u5B89\u88C5\uFF0C\u64CD\u4F5C\u6CF5\u5F00\u5173\u540E\u663E\u5F0F\u786E\u8BA4\u7406\u60F3\u771F\u7A7A\u6559\u5B66\u6761\u4EF6\uFF0C\u4E0D\u663E\u793A\u865A\u6784\u538B\u529B\u3002\u68C0\u67E5\u9632\u62A4\u7F69\u5C31\u4F4D\uFF0C\u6E90\u4E0E\u8BA1\u6570\u5668\u72ED\u7F1D\u90E8\u5E94\u5782\u76F4\u5E95\u677F\uFF0C\u72ED\u7F1D\u63A8\u83503\u20134 mm\u3002\u5404\u9009\u5B9A\u4F4D\u7F6E\u91C7\u8C31\u5E76\u8BB0\u5F55\u5CF0\u4F4D\u4E0Ex\uFF1Bx\u6309\u72ED\u7F1D\u53F3\u7F18\u5B9A\u4E49\uFF0C\u4E0D\u80FD\u628Ax\u76F4\u63A5\u5F53\u4F5C\u6E90\u2014\u63A2\u5934\u95F4\u8DDD\u3002" + (globalThis.wxzPhysicsLabChannel ? "\u5728\u5B9E\u9A8C\u51C6\u5907\u4E2D\u9009\u62E9\u4EFF\u771F\u6D4B\u91CF\u70B9\uFF0C\u91C7\u7528\u5747\u5300\u573A\u6559\u5B66\u7B97\u4F8B\u6216\u5BFC\u5165\u8BE5\u4F4D\u7F6E\u7684\u78C1\u573A\u6570\u636E\u3002\u6BCF\u6B21\u6362\u70B9\u540E\u91CD\u65B0\u91C7\u96C6\uFF0C\u6846\u9009\u5CF0\u4F4D\uFF0C\u5728\u8BB0\u5F55\u7A97\u53E3\u5207\u6362\u5E73\u5747\u573A\u548C\u7B49\u6548\u573A\u5206\u522B\u4FDD\u5B58\u3002\u5B9E\u673A\u8C03\u4F4D\u65B9\u5F0F\u5F85\u6838\u5B9E\u3002" : "\u8BB2\u4E49\u53EA\u5199\u4E1D\u6746\u4F20\u52A8\u548C\u79FB\u52A8\u63A2\u6D4B\u5668\uFF0C\u672A\u5199\u63A7\u5236\u5165\u53E3\uFF0C\u4F9D\u7528\u6237\u8981\u6C42\u6682\u4E0D\u5F00\u653E\u8C03\u4F4D\u4EA4\u4E92\uFF1B\u70B9\u51FB\u6A21\u578B\u6807\u5C3A\u4EC5\u770B\u8BFB\u6570\uFF0C\u591A\u4F4D\u7F6E\u6D4B\u91CF\u76EE\u524D\u5F85\u8BE5\u64CD\u4F5C\u6838\u5B9E\uFF0C\u4E0D\u80FD\u6807\u4E3A\u5B8C\u6574\u53EF\u505A\u3002") },
   { page: 8, reference: "\xA73.1 \u7B2C3\u6B65 p8\uFF1B\xA74.2 p12\u201314\uFF1B\xA74.3 p15", record: "Ek\u3001E\u2080\u3001Em\u3001Es\u53CA\u0394Ek\u3001\u0394E\u2080\u3001\u0394Em\u3001\u0394Es\uFF0C\u5355\u4F4D\u5747\u4E3AMeV\uFF1B\u6CE8\u660E\u4FEE\u6B63\u4F9D\u636E\u3002", result: "\u628A\u63A2\u6D4B\u5668\u6D4B\u5F97\u52A8\u80FD\u4E0E\u94DD\u819C\u3001\u5851\u6599\u819C\u4FEE\u6B63\u540E\u7684\u5404\u7EA7\u80FD\u91CF\u5206\u522B\u4FDD\u5B58\u3002", operate: "\u7531\u5B9A\u6807\u8BA1\u7B97\u63A2\u6D4B\u52A8\u80FDEk=a+bCH\u3002\u6309220 \u03BCm\u94DD\u819C\u6559\u5B66\u6761\u4EF6\uFF0C\u7531\u88683\u5206\u6BB5\u63D2\u503C\u5F97E\u2080\uFF0C\u6216\u7528\u5F0F4.9\uFF1AE\u2080=0.1165+0.9519Ek+0.0180Ek\xB2\u3002\u5851\u6599\u819C\u5728\u5165\u76D2\u3001\u51FA\u76D2\u5404\u7A7F\u8D8A\u4E00\u6B21\uFF0C\u5206\u522B\u6062\u590D\u78C1\u573A\u4E2D\u52A8\u80FDEm\u548C\u6E90\u4E2D\u52A8\u80FDEs\uFF1B\u88684\u53CD\u67E5\u4E0E\u6309\u5F0F4.10\u6B63\u6587\u987A\u5E8F\u8BA1\u7B97\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u6DF7\u7528\u3002\u8BB2\u4E49\u5BF9\u7A97\u819C\u6750\u6599\u7684\u63CF\u8FF0\u4E0D\u4E00\u81F4\uFF0C\u5206\u522B\u63D0\u5230Be\u7A97\u548C\u94DD\u819C\uFF1B\u88684\u5165\u5C04/\u51FA\u5C04\u5B9A\u4E49\u4E0E\u5F0F4.10\u5E94\u7528\u65B9\u5411\u4E5F\u6709\u77DB\u76FE\uFF0C\u89C1\u8BB2\u4E49\u6570\u636E\u8868\uFF0C\u9700\u6559\u5E08\u786E\u8BA4\u3002\u8868\u683C\u6A21\u5F0F\u4E0D\u5916\u63A8\u3002\u0394Ek=|b|\u0394CH\uFF1B\u5728\u6BCF\u70B9\u8BA1\u6570\u7EA62000\u4EE5\u4E0A\u7684\u6761\u4EF6\u4E0B\u53D6\u0394CH=0.5\u9053\uFF0C\u4F4E\u7EDF\u8BA1\u91CF\u8BB0\u5F55\u5E94\u6CE8\u660E\u6761\u4EF6\u672A\u6EE1\u8DB3\uFF0C\u4E0D\u80FD\u5F53\u4F5C\u5DF2\u8FBE\u8BE5\u7CBE\u5EA6\u3002" },
   { page: 8, reference: "\xA73.1 \u7B2C4\u6B65 p8\uFF1B\xA74.1 p9\u201312\uFF1B\xA74.3 p14\u201315", record: "\u5E73\u5747\u573A\u3001\u7B49\u6548\u573A\u5206\u522B\u8BA1\u7B97pc\uFF08MeV\uFF09\u53CA\u5DF2\u6709\u7684\u0394pc\uFF1B\u4FDD\u7559B\u6216\u6CBF\u8F68\u8FF9\u78C1\u573A\u6570\u636E\u6765\u6E90\u3002", result: "\u540C\u4E00\u7EC4\u4F4D\u7F6E\u4E0E\u539F\u59CB\u8C31\u5206\u522B\u5F97\u5230\u4E24\u79CD\u52A8\u91CF\u5904\u7406\u7ED3\u679C\uFF1B\u7F3A\u5C11\u5B9E\u6D4B\u78C1\u573A\u8D44\u6599\u65F6\u660E\u786E\u6807\u6CE8\u3002", operate: "\u5148\u7528R=|x\u2212x\u2080|/2\u3001p=eBR\u8BA1\u7B97\u5E73\u5747\u573A\u8FD1\u4F3C\uFF1BB\u4EE5T\u3001R\u4EE5m\u4EE3\u5165\uFF0Cpc\u7528MeV\u8868\u793A\u3002\u7B49\u6548\u573A\u63091/B_eff=(1/2)\u222B\u2080^\u03C0 sin\u03B8/B(\u03B8)d\u03B8\uFF0C\u518D\u7528p=eB_eff\u0394x/2\uFF1B\u8BB2\u4E49\u5EFA\u8BAE\u6CBF\u534A\u5706\u7EA6\u6BCF10 mm\u53D6\u6837\u3002\u9010\u4F4D\u7F6E\u5BFC\u5165\u6559\u5E08\u7684\u6CBF\u8F68\u8FF9\u78C1\u573A\u6570\u636E\u540E\u91CD\u65B0\u91C7\u96C6\uFF0C\u6216\u663E\u5F0F\u91C7\u7528\u6807\u660E\u975E\u5B9E\u6D4B\u7684\u5747\u5300\u573A\u6559\u5B66\u7B97\u4F8B\uFF0C\u4E0D\u80FD\u628A\u88683\u3001\u88684\u5F53\u6210\u78C1\u573A\u8868\u3002\u4E24\u79CD\u65B9\u6CD5\u5206\u522B\u4FDD\u5B587\u7EC4\u4F4D\u7F6E\u3002\u5E73\u5747\u573A\u6309\u5F0F4.11\u4F30\u8BA1\u0394pc/pc=\u0394B/B+\u0394R/R\uFF0C\u8BB2\u4E49\u53D6\u0394B/B=0.5%\u3001\u0394R=0.5 mm\uFF1B\u5BFC\u5165\u6CD5\u6CA1\u6709\u539F\u59CB\u8BEF\u5DEE\u65F6\u4E0D\u8865\u9020\u0394pc\u3002\u5F84\u8FF9\u6CD5\u53EF\u4F5C\u4E3A\u65B9\u6CD5\u6BD4\u8F83\uFF0C\u53EF\u5BFC\u5165x\u2013pc\u8868\u7EBF\u6027\u63D2\u503C\uFF0C\u5C1A\u672A\u590D\u73B0\u5B9E\u9645\u78C1\u573A\u5F84\u8FF9\u6C42\u89E3\uFF1B\u975E\u771F\u7A7A\u52A8\u91CF\u5904\u7406\u4E0D\u80FD\u76F4\u63A5\u5957\u7528\u771F\u7A7A\u7684\u5E73\u5747\u573A/\u7B49\u6548\u573A\u6CD5\u3002" },
   { page: 8, reference: "\xA73.1 \u7B2C5\u6B65 p8\uFF1B\xA74.5 \u7B2C2\u9879 p16\uFF1B\u5F0F1.6\u30011.7", record: "\u540C\u56FE\u7684\u5B9E\u9A8C\u70B9\u3001\u7ECF\u5178\u7406\u8BBA\u66F2\u7EBF\u3001\u76F8\u5BF9\u8BBA\u7406\u8BBA\u66F2\u7EBF\u3001\u4E09\u6B21\u591A\u9879\u5F0F\u7ECF\u9A8C\u66F2\u7EBF\u3001\u5750\u6807\u5355\u4F4D\u53CA\u8BEF\u5DEE\u68D2\u3002", result: "\u5B66\u751F\u4F7F\u7528\u76F8\u5173\u8F6F\u4EF6\u72EC\u7ACB\u5B8C\u6210\u7ED8\u56FE\u4E0E\u62DF\u5408\uFF1B\u7F51\u9875\u9884\u89C8\u53EA\u7528\u4E8E\u6838\u5BF9\u3002", operate: "\u5BFC\u51FA\u81EA\u5DF1\u7684\u6D4B\u91CFCSV\uFF0C\u5728\u76F8\u5173\u8BA1\u7B97\u673A\u8F6F\u4EF6\u4E2D\u4EE5pc\uFF08MeV\uFF09\u4E3A\u6A2A\u8F74\u3001\u52A8\u80FD\uFF08MeV\uFF09\u4E3A\u7EB5\u8F74\uFF0C\u5C06\u5B9E\u9A8C\u70B9\u4E0E\u7ECF\u5178Ek=(pc)\xB2/(2\xD70.511)\u3001\u76F8\u5BF9\u8BBAEk=\u221A[(pc)\xB2+0.511\xB2]\u22120.511\u753B\u5728\u540C\u56FE\uFF0C\u5E76\u7528\u4E09\u6B21\u591A\u9879\u5F0F\u62DF\u5408\u5B9E\u9A8C\u70B9\u8FDB\u884C\u6BD4\u8F83\u3002\u7F51\u9875\u6BD4\u8F83\u7684\u662F\u78C1\u573A\u4E2D\u4FEE\u6B63\u52A8\u80FDEm\uFF0C\u8BB0\u5F55\u4E2D\u7684Ek\u662F\u63A2\u6D4B\u5668\u8BFB\u51FA\u7684\u672A\u4FEE\u6B63\u503C\uFF0C\u4F5C\u62A5\u544A\u65F6\u5E94\u6CE8\u660E\u4E24\u8005\u533A\u522B\u53CA\u4FEE\u6B63\u65B9\u5F0F\u3002\u56DB\u4E2A\u4E0D\u540C\u52A8\u91CF\u70B9\u53EF\u8BA1\u7B97\u4E09\u6B21\u62DF\u5408\uFF0C\u4E0D\u80FD\u56E0\u6B64\u4EE3\u66FF\u8BB2\u4E497\u7EC4\u6570\u636E\u8981\u6C42\u3002\u5B8C\u6210\u72EC\u7ACB\u7ED8\u56FE\u540E\u5728\u6570\u636E\u5904\u7406\u7A97\u53E3\u81EA\u884C\u786E\u8BA4\uFF1B\u8BE5\u786E\u8BA4\u4EC5\u4E3A\u5B66\u751F\u58F0\u660E\uFF0C\u4E0D\u4EE3\u8868\u6559\u5E08\u5BA1\u6838\u3002" },
@@ -976,7 +976,13 @@ var Lab = class {
     if (s.kind === "relativity") {
       const rows = s.records.filter((r) => r.method === s.method && (r.correction || "formula") === s.correction);
       if (new Set(rows.map((r) => r.pc)).size < 4) return null;
-      return cubicFit(rows.map((r) => r.pc), rows.map((r) => r.em));
+      try {
+        const coefficients = cubicFit(rows.map((r) => r.pc), rows.map((r) => r.em));
+        return coefficients.every(Number.isFinite) ? coefficients : null;
+      } catch (error) {
+        if (error.message === "\u62DF\u5408\u77E9\u9635\u5947\u5F02") return null;
+        throw error;
+      }
     }
     const fits = {};
     for (const m of Object.keys(THICKNESS)) {
@@ -36380,6 +36386,7 @@ function instrumentSVG(name) {
 var $ = (id) => document.getElementById(id);
 var kind = (document.querySelector("meta[name=physics-experiment]")?.content || new URLSearchParams(location.search).get("experiment")) === "relativity" ? "relativity" : "gamma";
 var course = EXPERIMENTS[kind];
+var channel = window.wxzPhysicsLabChannel;
 var storageKey = `wuxiaozhi-lab-${kind}-20261208`;
 var fmt = (v, n = 3) => Number.isFinite(v) ? v.toFixed(n) : "\u2014";
 var sourceName = { CS: "137Cs", CO: "60Co", BETA: "\u03B2", NA: "22Na", BG: "\u672C\u5E95" };
@@ -36445,8 +36452,8 @@ function message(text, error = false, severity = "") {
   $("message").style.color = error ? "#922d20" : "";
   noticeUntil = performance.now() + 5e3;
 }
-var saved = null;
-try {
+var saved = channel?.state;
+if (!channel) try {
   saved = JSON.parse(localStorage.getItem(storageKey) || "null");
 } catch {
   message("\u672C\u673A\u8BB0\u5F55\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u5DF2\u5F00\u59CB\u65B0\u7EC3\u4E60\u3002", true);
@@ -36454,6 +36461,10 @@ try {
 try {
   lab = new Lab(kind, saved);
 } catch (e) {
+  if (channel) {
+    channel.fail(e.message);
+    throw e;
+  }
   lab = new Lab(kind);
   message(e.message, true);
 }
@@ -36482,6 +36493,12 @@ function toggleGloves(value = !lab.s.gloves) {
   });
 }
 function act(action, arg) {
+  if (action === "start" && channel && lab.s.source === "BETA" && !simulationPoints.includes(lab.s.x)) {
+    open("setup");
+    $("simulation-position").focus();
+    message("\u8BF7\u5148\u9009\u62E9\u4EFF\u771F\u6D4B\u91CF\u70B9\u3002", true);
+    return;
+  }
   return safe(() => {
     lab.act(action, arg);
     if (action === "computer") {
@@ -36520,6 +36537,31 @@ document.querySelectorAll("[data-view]").forEach((button) => button.onclick = ()
   scene?.view(button.dataset.view);
   document.querySelectorAll(".menu[open]").forEach((m) => m.open = false);
 });
+var simulationPoints = [16, 17, 19, 21, 23, 24.5, 26];
+var pointControls = [];
+if (channel) {
+  let pointSelector = function(id) {
+    const label = document.createElement("label"), select = document.createElement("select");
+    label.append("\u4EFF\u771F\u4F4D\u7F6E x (cm)", select);
+    select.id = id;
+    const prompt = new Option("\u9009\u62E9\u6D4B\u91CF\u70B9", "");
+    prompt.disabled = true;
+    select.add(prompt);
+    for (const x of simulationPoints) select.add(new Option(x.toFixed(2), String(x)));
+    select.onchange = () => safe(() => lab.change("x", Number(select.value)));
+    pointControls.push(select);
+    return label;
+  };
+  $("lecture-field").before(pointSelector("simulation-position"));
+  $("rail-operation-pending").replaceWith(pointSelector("scale-position"));
+  $("monitor-context").before(pointSelector("monitor-position"));
+  const pump = document.createElement("button");
+  pump.type = "button";
+  pump.id = "simulation-pump";
+  pump.dataset.action = "pump";
+  $("relativity-vacuum-note").before(pump);
+  $("relativity-vacuum-note").textContent = "\u4EFF\u771F\u53EA\u8BB0\u5F55\u771F\u7A7A\u6761\u4EF6\u3002\u5B9E\u673A\u6CF5\u9600\u548C\u6ED1\u53F0\u64CD\u4F5C\u5F85\u6838\u5B9E\u3002";
+}
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest(".menu")) document.querySelectorAll(".menu[open]").forEach((m) => m.open = false);
 });
@@ -36535,6 +36577,26 @@ $("read-feature").onclick = () => {
 };
 var numeric = ["hv", "coarse", "fine", "duration", "speed", "x0", "B", "slit"];
 for (const id of [...numeric, "source", "method", "correction", "discussion"]) $(id).addEventListener("change", () => id === "gloves" ? toggleGloves($(id).checked) : safe(() => lab.change(id, id === "gloves" ? $(id).checked : numeric.includes(id) ? Number($(id).value) : $(id).value)));
+var discussionEdited = false;
+function commitDiscussion() {
+  if (!discussionEdited) return;
+  const text = $("discussion").value;
+  if (text !== lab.s.discussion) safe(() => lab.change("discussion", text));
+  discussionEdited = lab.s.discussion !== text;
+}
+if (channel) {
+  $("discussion").addEventListener("input", () => {
+    discussionEdited = true;
+    dirty = true;
+  });
+  window.addEventListener("pagehide", commitDiscussion);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) commitDiscussion();
+  });
+  window.addEventListener("message", (event) => {
+    if (event.source === parent && event.origin === location.origin && event.data?.type === "wxz-physics-lab-flush") commitDiscussion();
+  });
+}
 $("gamma-material").onchange = () => safe(() => {
   lab.change("material", $("gamma-material").value);
   selectThickness(lab.s.material);
@@ -36910,7 +36972,7 @@ function renderTips() {
   $("tip-results").textContent = "\u672C\u6B65\u7ED3\u679C\uFF1A" + requirement.result;
   $("tip-title").textContent = title;
   $("tip-title").title = kind === "relativity" ? "" : requirement.reference;
-  const compact = kind === "gamma" ? ["\u5F00\u542F\u8C31\u4EEA\uFF0C\u8BBE\u7F6E\u9AD8\u538B\u3002\u9884\u70ED20\u5206\u949F\uFF0C\u4F69\u6234\u624B\u5957\u3002", "\u91C7\u96C6\u5E76\u5E73\u6ED1\u80FD\u8C31\uFF0C\u4F9D\u6B21\u6807\u8BB0\u56DB\u4E2A\u8C31\u7279\u5F81\u3002", "\u6838\u5BF9\u7247\u539A\uFF0C\u91C7\u96C6\u5E76\u8BB0\u5F55\u65E0\u7247\u57FA\u51C6\u3002", "\u7528\u954A\u5B50\u9010\u7247\u5E73\u653E\uFF1B\u6BCF\u6B21\u91CD\u65B0\u91C7\u96C6\u5E76\u8BB0\u5F55\u3002", "\u67E5\u770BAl\u3001Cu\u3001Pb\u5438\u6536\u66F2\u7EBF\uFF0C\u8BA1\u7B97\u03BC\u3002", "\u5F52\u8FD8\u5438\u6536\u7247\uFF0C\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u95ED\u4EEA\u5668\u3002"] : ["\u91C7\u96C6Cs\u3001Co\u56DB\u4E2A\u5DF2\u77E5\u5CF0\uFF0C\u4EE5\u672C\u6B21\u5CF0\u4F4D\u62DF\u5408E=a+bCH\u3002", "\u62BD\u771F\u7A7A\u540E\u6D4B\u03B2\u8C31\uFF0C\u8BB0\u5F55\u5CF0\u4F4D\u53CA\u72ED\u7F1D\u53F3\u7F18x\uFF1B\u8C03\u4F4D\u64CD\u4F5C\u5F85\u6838\u5B9E\u3002", "\u8BA1\u7B97Ek\u5E76\u4FEE\u6B63\u94DD\u819C\u3001\u4E24\u6B21\u5851\u6599\u819C\u635F\u5931\uFF0C\u5217\u51FA\u5404\u7EA7\u80FD\u91CF\u4E0E\u8BEF\u5DEE\u3002", "\u5206\u522B\u91C7\u7528\u5E73\u5747\u78C1\u573A\u6CD5\u4E0E\u7B49\u6548\u78C1\u573A\u6CD5\u8BA1\u7B97pc\uFF0C\u6CE8\u660E\u6570\u636E\u6765\u6E90\u3002", "\u5BFC\u51FA\u6570\u636E\uFF0C\u72EC\u7ACB\u7ED8\u5236\u5B9E\u9A8C\u70B9\u3001\u4E24\u79CD\u7406\u8BBA\u66F2\u7EBF\u4E0E\u4E09\u6B21\u62DF\u5408\u66F2\u7EBF\u3002", "\u5B8C\u6210\u8BEF\u5DEE\u3001\u7406\u8BBA\u504F\u5DEE\u3001\u6539\u8FDB\u53CA\u8FD1\u4F3C\u8BA8\u8BBA\u3002"];
+  const compact = kind === "gamma" ? ["\u5F00\u542F\u8C31\u4EEA\uFF0C\u8BBE\u7F6E\u9AD8\u538B\u3002\u9884\u70ED20\u5206\u949F\uFF0C\u4F69\u6234\u624B\u5957\u3002", "\u91C7\u96C6\u5E76\u5E73\u6ED1\u80FD\u8C31\uFF0C\u4F9D\u6B21\u6807\u8BB0\u56DB\u4E2A\u8C31\u7279\u5F81\u3002", "\u6838\u5BF9\u7247\u539A\uFF0C\u91C7\u96C6\u5E76\u8BB0\u5F55\u65E0\u7247\u57FA\u51C6\u3002", "\u7528\u954A\u5B50\u9010\u7247\u5E73\u653E\uFF1B\u6BCF\u6B21\u91CD\u65B0\u91C7\u96C6\u5E76\u8BB0\u5F55\u3002", "\u67E5\u770BAl\u3001Cu\u3001Pb\u5438\u6536\u66F2\u7EBF\uFF0C\u8BA1\u7B97\u03BC\u3002", "\u5F52\u8FD8\u5438\u6536\u7247\uFF0C\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u95ED\u4EEA\u5668\u3002"] : ["\u91C7\u96C6Cs\u3001Co\u56DB\u4E2A\u5DF2\u77E5\u5CF0\uFF0C\u4EE5\u672C\u6B21\u5CF0\u4F4D\u62DF\u5408E=a+bCH\u3002", channel ? "\u5728\u5B9E\u9A8C\u51C6\u5907\u4E2D\u9009\u62E9\u4EFF\u771F\u4F4D\u7F6E\uFF0C\u6D4B\u91CF 7 \u7EC4 \u03B2 \u8C31\u3002\u6BCF\u4E2A\u4F4D\u7F6E\u5206\u522B\u8BB0\u5F55\u5E73\u5747\u573A\u548C\u7B49\u6548\u573A\u7ED3\u679C\u3002" : "\u62BD\u771F\u7A7A\u540E\u6D4B\u03B2\u8C31\uFF0C\u8BB0\u5F55\u5CF0\u4F4D\u53CA\u72ED\u7F1D\u53F3\u7F18x\uFF1B\u8C03\u4F4D\u64CD\u4F5C\u5F85\u6838\u5B9E\u3002", "\u8BA1\u7B97Ek\u5E76\u4FEE\u6B63\u94DD\u819C\u3001\u4E24\u6B21\u5851\u6599\u819C\u635F\u5931\uFF0C\u5217\u51FA\u5404\u7EA7\u80FD\u91CF\u4E0E\u8BEF\u5DEE\u3002", "\u5206\u522B\u91C7\u7528\u5E73\u5747\u78C1\u573A\u6CD5\u4E0E\u7B49\u6548\u78C1\u573A\u6CD5\u8BA1\u7B97pc\uFF0C\u6CE8\u660E\u6570\u636E\u6765\u6E90\u3002", "\u5BFC\u51FA\u6570\u636E\uFF0C\u72EC\u7ACB\u7ED8\u5236\u5B9E\u9A8C\u70B9\u3001\u4E24\u79CD\u7406\u8BBA\u66F2\u7EBF\u4E0E\u4E09\u6B21\u62DF\u5408\u66F2\u7EBF\u3002", "\u5B8C\u6210\u8BEF\u5DEE\u3001\u7406\u8BBA\u504F\u5DEE\u3001\u6539\u8FDB\u53CA\u8FD1\u4F3C\u8BA8\u8BBA\u3002"];
   $("experiment-tip").textContent = compact[active];
   if (kind === "gamma") {
     const flow = gammaFlow(lab);
@@ -36985,10 +37047,21 @@ function paint(canvas, mini = false) {
 }
 var lastScenePaint = 0;
 function render() {
+  if (channel) $("discussion").readOnly = lab.s.running;
   document.querySelectorAll("[data-cover-disabled]").forEach((el) => {
     el.disabled = el.dataset.coverDisabled === "true";
     delete el.dataset.coverDisabled;
   });
+  if (channel) {
+    const { running, sessionEnded, x, pump, source } = lab.s;
+    for (const control of pointControls) {
+      control.value = simulationPoints.includes(x) ? String(x) : "";
+      control.disabled = running || sessionEnded;
+    }
+    $("monitor-position").parentElement.hidden = source !== "BETA";
+    $("simulation-pump").disabled = running || sessionEnded;
+    $("simulation-pump").textContent = pump ? "\u5173\u95ED\u4EFF\u771F\u6CF5" : "\u5F00\u542F\u4EFF\u771F\u6CF5";
+  }
   $("application").dataset.running = String(lab.s.running);
   $("smooth").checked = lab.s.smooth;
   renderThickness();
@@ -37198,9 +37271,9 @@ function renderRecords() {
   }
   $("record-table").replaceChildren(calibrationRecord(), table);
   $("record-count").textContent = rows.length ? `${rows.length} / ${lab.s.records.length} \u6761\u8BB0\u5F55${rows.some((r) => r.statisticsWarning) ? " \xB7 \u7EDF\u8BA1\u91CF\u4E0D\u8DB3" : ""}` : "\u6682\u65E0\u8BB0\u5F55";
-  if (kind === "relativity") {
-    $("relativity-record-quality").textContent = rows.length ? "\u540C\u4E00\u5904\u7406\u65B9\u6CD5\u5E94\u67097\u7EC4\u4F4D\u7F6E\uFF1B\u5F53\u524D " + new Set(rows.map((r) => r.x)).size + " \u7EC4\u3002" + (rows.some((r) => r.statisticsWarning) ? "\u5CF0\u9876\u5355\u9053\u8BA1\u6570\u4E0D\u8DB32000\u7684\u8BB0\u5F55\uFF0C\u5176\xB10.5\u9053\u8BEF\u5DEE\u4F30\u8BA1\u4EC5\u4E3A\u6761\u4EF6\u5047\u8BBE\u3002" : "") + (rows.some((r) => r.correctionWarnings?.length) ? "\u542B\u5851\u6599\u819C\u516C\u5F0F\u8D85\u8303\u56F4\u8BB0\u5F55\uFF0C\u8BF7\u6838\u5BF9\u4FEE\u6B63\u4F9D\u636E\u3002" : "") : "\u7B2C16\u9875\u6D4B\u91CF\u8868\uFF1A\u8BF7\u8BB0\u5F557\u7EC4\u4E0D\u540C\u4F4D\u7F6E\u3002\u8C03\u4F4D\u65B9\u5F0F\u6682\u672A\u5F00\u653E\uFF0C\u4E0D\u5C06\u8BE5\u6D41\u7A0B\u6807\u4E3A\u5B8C\u6574\u53EF\u505A\u3002";
-  }
+  const count = (method) => new Set(lab.s.records.filter((r) => r.method === method).map((r) => r.x)).size;
+  const progress = channel ? "\u5E73\u5747\u573A " + count("average") + " / 7\u3000\u7B49\u6548\u573A " + count("equivalent") + " / 7" : rows.length ? "\u540C\u4E00\u5904\u7406\u65B9\u6CD5\u5E94\u67097\u7EC4\u4F4D\u7F6E\uFF1B\u5F53\u524D " + new Set(rows.map((r) => r.x)).size + " \u7EC4\u3002" : "\u7B2C16\u9875\u6D4B\u91CF\u8868\uFF1A\u8BF7\u8BB0\u5F557\u7EC4\u4E0D\u540C\u4F4D\u7F6E\u3002\u8C03\u4F4D\u65B9\u5F0F\u6682\u672A\u5F00\u653E\uFF0C\u4E0D\u5C06\u8BE5\u6D41\u7A0B\u6807\u4E3A\u5B8C\u6574\u53EF\u505A\u3002";
+  $("relativity-record-quality").textContent = progress + (rows.some((r) => r.statisticsWarning) ? "\u3000\u5CF0\u9876\u5355\u9053\u8BA1\u6570\u4E0D\u8DB32000\u7684\u8BB0\u5F55\uFF0C\u5176\xB10.5\u9053\u8BEF\u5DEE\u4F30\u8BA1\u4EC5\u4E3A\u6761\u4EF6\u5047\u8BBE\u3002" : "") + (rows.some((r) => r.correctionWarnings?.length) ? "\u3000\u542B\u5851\u6599\u819C\u516C\u5F0F\u8D85\u8303\u56F4\u8BB0\u5F55\uFF0C\u8BF7\u6838\u5BF9\u4FEE\u6B63\u4F9D\u636E\u3002" : "");
   $("record-introduction").textContent = kind === "gamma" ? "\u6D4B\u91CFAl\u3001Cu\u3001Pb\u91D1\u5C5E\u7247\u5BF9\u03B3\u5C04\u7EBF\u7684\u5438\u6536\u3002\u53D6\u653E\u4F7F\u7528\u954A\u5B50\uFF0C\u5438\u6536\u7247\u5E94\u5E73\u653E\uFF1B\u8BB0\u5F55\u7247\u6570\u3001\u5355\u7247\u4E0E\u7D2F\u8BA1\u539A\u5EA6\u3001\u51C0\u5CF0\u9762\u79EF\u3001\u65F6\u95F4\u3001I\u548Cln(I/I\u2080)\uFF0C\u5BF9\u5E94\u8BB2\u4E49p22\u300130\u3002" : "\u5BF9\u5E94\u8BB2\u4E49p16\uFF1A\u8BB0\u5F55Ch\u3001x\u3001R\u3001pc\u3001Ek\u3001E\u2080\u3001Em\u3001Es\u53CA\u5404\u81EA\u8BEF\u5DEE\u3002B\u4E0Ex\u2080\u4FDD\u5B58\u5728\u6BCF\u6B21\u6D4B\u91CF\u6761\u4EF6\u4E2D\uFF1B\u88683/4\u63D2\u503C\u4E0E\u516C\u5F0F\u4FEE\u6B63\u5206\u5F00\u6807\u8BB0\u3002";
 }
 renderRecords();
@@ -37217,28 +37290,35 @@ function renderAnalysis() {
 ${fit.map((v) => fmt(v, 8)).join(", ")}` : "\u5F85\u8BB0\u5F55\u81F3\u5C114\u4E2A\u52A8\u91CF\u70B9";
 }
 var roiStart = null;
-function channel(e) {
+function spectrumChannel(e) {
   const c = $("spectrum"), r = c.getBoundingClientRect(), m = spectrumLayout(c), x = (e.clientX - r.left) * c.width / r.width;
   return Math.round(Math.max(0, Math.min(511, (x - m.l) / (c.width - m.l - m.r) * 511)));
 }
 $("spectrum").onpointerdown = (e) => {
-  roiStart = channel(e);
+  roiStart = spectrumChannel(e);
   $("spectrum").setPointerCapture(e.pointerId);
 };
 $("spectrum").onpointermove = (e) => {
-  const c = channel(e);
+  const c = spectrumChannel(e);
   $("cursor-readout").textContent = `\u9053\u5740 ${c} CH\uFF1B\u8BA1\u6570 ${lab.s.counts[c]}${lab.s.calibration ? `\uFF1B\u80FD\u91CF ${fmt(lab.s.calibration.a + lab.s.calibration.b * c, 4)} MeV` : ""}`;
 };
 $("spectrum").onpointerup = (e) => {
   if (roiStart !== null) {
     roiDraft = false;
-    act("roi", [roiStart, channel(e)]);
+    act("roi", [roiStart, spectrumChannel(e)]);
   }
   roiStart = null;
 };
 $("spectrum").onpointercancel = () => roiStart = null;
 function persist() {
   if (!dirty) return true;
+  if (channel) {
+    commitDiscussion();
+    channel.checkpoint();
+    $("save-state").textContent = lab.s.records.length + " \u6B21\u6D4B\u91CF";
+    dirty = false;
+    return true;
+  }
   try {
     localStorage.setItem(storageKey, JSON.stringify({ ...lab.s, running: false, manipulating: false }));
     $("save-state").textContent = `\u672C\u673A\u5DF2\u4FDD\u5B58 ${lab.s.records.length} \u6B21\u6D4B\u91CF`;
@@ -37249,6 +37329,7 @@ function persist() {
     return false;
   }
 }
+channel?.attach(lab);
 lab.on(() => {
   dirty = true;
   render();
@@ -37258,7 +37339,8 @@ window.addEventListener("beforeunload", persist);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     if (lab.s.running) act("stop");
-    persist();
+    if (channel) channel.checkpoint(false, true);
+    else persist();
   }
 });
 var lastTime = performance.now();
@@ -37289,7 +37371,9 @@ try {
     if (lab.s.sessionEnded) open("session-end");
   } });
   window.physicsLab = { lab, scene, entrance, workspace, windows: wm, open, exportResult: () => lab.result() };
+  channel?.started();
 } catch (e) {
+  channel?.fail("\u5B9E\u9A8C\u6A21\u578B\u52A0\u8F7D\u5931\u8D25");
   $("loading").textContent = "\u5B9E\u9A8C\u5BA4\u52A0\u8F7D\u5931\u8D25\uFF1A" + e.message + "\u3002\u8BF7\u5237\u65B0\u91CD\u8BD5\u3002";
   message(e.message, true);
   clearInterval(timer);
@@ -37299,7 +37383,7 @@ if (lab.s.sessionEnded && entrance?.inside) {
   $("session-end-save").textContent = "\u5DF2\u6062\u590D\u672C\u673A\u8BB0\u5F55";
   open("session-end");
 }
-window.addEventListener("message", (e) => {
+if (!channel) window.addEventListener("message", (e) => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if (e.data?.type === "wxz-request-physics-lab-result") e.source.postMessage({ type: "wxz-physics-lab-result", result: lab.result() }, e.origin);
 });

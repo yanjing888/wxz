@@ -40,6 +40,7 @@ public class TeacherService {
     private final MessageFeedbackRepository feedbackRepository;
     private final StudentExperimentAssignmentRepository assignmentRepository;
     private final StudentExperimentProgressRepository progressRepository;
+    private final PhysicsLabAttemptRepository physicsLabAttempts;
     private final CorrectionLogRepository correctionLogRepository;
     private final SessionDataLogRepository sessionDataLogRepository;
     private final EnvCheckLogRepository envCheckLogRepository;
@@ -69,7 +70,7 @@ public class TeacherService {
                           DifyService difyService,
                           ObjectMapper objectMapper,
                           PasswordEncoder passwordEncoder, ClassRosterService roster, ProcessAssessmentService processAssessment,
-                          ReportAttachmentService reportAttachments) {
+                          ReportAttachmentService reportAttachments, PhysicsLabAttemptRepository physicsLabAttempts) {
         this.userRepository = userRepository;
         this.roster=roster;
         this.processAssessment = processAssessment;
@@ -89,6 +90,7 @@ public class TeacherService {
         this.objectMapper = objectMapper;
         this.passwordEncoder = passwordEncoder;
         this.reportAttachments = reportAttachments;
+        this.physicsLabAttempts = physicsLabAttempts;
     }
 
     public User requireTeacher(Long userId) {
@@ -656,6 +658,11 @@ public class TeacherService {
         return cls;
     }
     private void requireUnstarted(StudentExperimentAssignment assignment){
+        // Serialize removal with creation of the first simulation attempt.
+        userRepository.lockById(assignment.getUserId());
+        if (physicsLabAttempts.findFirstByAssignmentIdOrderByAttemptNoDesc(assignment.getId()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该实验已有仿真记录，不能移除");
+        }
         if(!sessionRepository.findByUserIdAndExperimentCodeOrderByStartTimeDesc(assignment.getUserId(),assignment.getExperimentCode()).isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"该实验已有实操记录，不能移除；其报告和历史记录需要保留");
     }
     @Transactional

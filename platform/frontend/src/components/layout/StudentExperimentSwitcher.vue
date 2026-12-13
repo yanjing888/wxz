@@ -21,7 +21,7 @@ const route = useRoute()
 const lab = useLabStore()
 const tasks = useTaskStore()
 const availableExperiments = computed(() => tasks.loaded
-  ? lab.experiments.filter(experiment => tasks.items.some(item => item.experimentCode === experiment.code && (item.currentTask || item.labCompleted)))
+  ? lab.experiments.filter(experiment => tasks.items.some(item => item.experimentCode === experiment.code && (item.currentTask || item.labCompleted || (item.simulationOnly && item.simulationPassed))))
   : lab.experiments)
 const switching = ref(false)
 
@@ -44,8 +44,8 @@ async function onSwitch(code) {
   if (!code || code === currentCode.value) return
   switching.value = true
   try {
-    await lab.loadExperiment(code)
     const { data: progress } = await studentExperimentApi.getProgress(code)
+    if (!progress?.simulationOnly) await lab.loadExperiment(code)
     const block = labEntryBlockedRoute(progress, code)
     if (block) {
       await router.replace(block)

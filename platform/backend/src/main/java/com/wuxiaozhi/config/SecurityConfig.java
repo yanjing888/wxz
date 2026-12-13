@@ -50,7 +50,7 @@ public class SecurityConfig {
                                 "/ai/**", "/experiment/**", "/experiments/**", "/data/**", "/after/**",
                                 "/agents/**", "/prep/**", "/monitor", "/files", "/profile", "/learning").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/newton-rings-prelab/**", "/newton-rings-simulation/**").permitAll()
+                        .requestMatchers("/newton-rings-prelab/**", "/newton-rings-simulation/**", "/physics-lab/**").permitAll()
                         .requestMatchers("/api/student/**").hasRole("STUDENT")
                         .requestMatchers("/api/auth/login", "/api/auth/register",
                                 "/api/workstation-agent/*/frame",

@@ -240,7 +240,14 @@ export class Lab {
   }
   fits(){const s=this.s;if(s.kind==='relativity'){
     const rows=s.records.filter(r=>r.method===s.method&&(r.correction||'formula')===s.correction);if(new Set(rows.map(r=>r.pc)).size<4)return null;
-    return cubicFit(rows.map(r=>r.pc),rows.map(r=>r.em));
+    // A singular intermediate fit must not prevent exporting or saving the measurements.
+    try {
+      const coefficients=cubicFit(rows.map(r=>r.pc),rows.map(r=>r.em));
+      return coefficients.every(Number.isFinite)?coefficients:null;
+    } catch(error) {
+      if(error.message==='拟合矩阵奇异')return null;
+      throw error;
+    }
   }const fits={};for(const m of Object.keys(THICKNESS)){
     const rows=s.records.filter(r=>r.material===m&&r.rate>0);if(new Set(rows.map(r=>r.thickness)).size>=2)fits[m]=regress(rows.map(r=>r.thickness),rows.map(r=>Math.log(r.rate)));
   }return fits;}

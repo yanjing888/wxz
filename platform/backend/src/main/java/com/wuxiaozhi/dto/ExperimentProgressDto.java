@@ -16,7 +16,7 @@ public class ExperimentProgressDto {
     private java.time.LocalDateTime reportDueAt;
     private java.time.LocalDateTime assignedAt;
     private boolean currentTask;
-    /** CURRENT | QUEUED | REPORT_PENDING | SUBMITTED | GRADED */
+    /** CURRENT | QUEUED | REPORT_PENDING | SUBMITTED | GRADED | SIMULATION_PASSED */
     private String taskState;
     private Double teacherScore;
     private Map<String, Object> processAssessment;
@@ -34,6 +34,11 @@ public class ExperimentProgressDto {
     private boolean preLabCompleted;
     /** 虚拟仿真预习已完成 */
     private boolean simulationCompleted;
+    private boolean simulationOnly;
+    private boolean simulationPassed;
+    private Integer simulationScore;
+    public record AttemptProgress(int attemptNo, String status, int completedSteps, int totalSteps) {}
+    private AttemptProgress latestSimulation;
     /** 该实验是否配置为必须完成仿真后才能进实验台 */
     private boolean simulationRequired;
     /** 仿真页面 URL（相对前端 public 根路径） */

@@ -12,9 +12,13 @@ export async function createScene(host,kind,onPart,onMove,api){
   const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=.008;controls.zoomToCursor=true;controls.maxDistance=4.5;controls.maxPolarAngle=Math.PI*.53;
   scene.add(new THREE.HemisphereLight(0xfffcf5,0x778594,1.8));
   for(const[x,y,z,p]of [[-3,5,3,2],[3,3,1,1]]){const l=new THREE.DirectionalLight(0xffffff,p);l.position.set(x,y,z);if(x<0){l.castShadow=true;l.shadow.mapSize.set(2048,2048);Object.assign(l.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:.1,far:14});l.shadow.radius=3;l.shadow.normalBias=.002;l.shadow.bias=-.0001;}scene.add(l);}
-  const draco=new DRACOLoader().setDecoderPath('./vendor/draco/');
-  const meta=await fetch(`./assets/models/${kind}.json`,{cache:'no-store'}).then(r=>r.json());
-  const gltf=await new GLTFLoader().setDRACOLoader(draco).loadAsync(`./assets/models/${kind}.glb${meta.assetRevision?'?v='+encodeURIComponent(meta.assetRevision):''}`);draco.dispose();
+  const embedded=globalThis.__PHYSICS_LAB_OFFLINE__;
+  const manager=new THREE.LoadingManager();
+  if(embedded)manager.setURLModifier(url=>{const name=url.split('/').pop(),data=embedded.decoders?.[name];return data?'data:'+(name.endsWith('.wasm')?'application/wasm':'text/javascript')+';base64,'+data:url;});
+  const draco=new DRACOLoader(manager).setDecoderPath('./vendor/draco/');
+  const meta=embedded?.metadata||await fetch(`./assets/models/${kind}.json`,{cache:'no-store'}).then(r=>r.json());
+  const loader=new GLTFLoader().setDRACOLoader(draco);
+  const gltf=embedded?await loader.parseAsync(Uint8Array.from(atob(embedded.model),c=>c.charCodeAt(0)).buffer,''):await loader.loadAsync(`./assets/models/${kind}.glb${meta.assetRevision?'?v='+encodeURIComponent(meta.assetRevision):''}`);draco.dispose();
   const rail=meta.ruler||{...REL_RAIL,reference:meta.probeX||22};
   const root=gltf.scene;scene.add(root);root.updateMatrixWorld(true);
   const roles=new Map(),parts=new Map(),rest=new Map(),initialBoxes=new Map();

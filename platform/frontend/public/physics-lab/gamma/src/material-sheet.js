@@ -1,6 +1,6 @@
 const labelForMaterial=m=>({Fe:'钢块',Al:'Al块',Pb:'Pb块',Cu:'铜块'}[m]);
 export async function populateMaterialSheet(host){
- const res=await fetch('assets/reference/material-parameters.json');if(!res.ok)throw Error('材料参数表加载失败');const data=await res.json();
+ const data=globalThis.__PHYSICS_LAB_OFFLINE__?.materials||await fetch('assets/reference/material-parameters.json').then(res=>{if(!res.ok)throw Error('材料参数表加载失败');return res.json();});
  document.getElementById('sheet-document-title').textContent=data.title;
  document.getElementById('sheet-document-date').textContent=data.date+' · 样品参数记录';
  const columns=[['片号','','plate'],['长 L','mm','length'],['宽 W','mm','width'],['面积 S','mm²','area'],['质量 M','g','mass'],['计算 D','mm','calculated'],['实测 D','mm','measured'],['累计 X','mm','cumulativeOriginal']];

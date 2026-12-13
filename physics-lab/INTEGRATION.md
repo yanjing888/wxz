@@ -32,7 +32,7 @@ physics-lab/
 
 将两个目录放到物小智网站静态资源路径，通过 `/physics-lab/gamma/index.html` 或 `/physics-lab/relativity/index.html` 打开，可直接跳转，也可放在 iframe 中。物小智已有网站提供 HTML、JS 和模型文件，不需另外启动8767端口的仿真服务。
 
-当前物小智前端静态目录为 platform/frontend/public。需要准备接入资源时，可在 physics-lab 运行 `node scripts/build-static-packages.mjs --platform`，复制现有两个独立实验包到其 public/physics-lab。不会改动实验选择页面，不代表已经完成课程、身份和成绩接入。
+当前物小智前端静态目录为 platform/frontend/public。更新资源后在 physics-lab 运行 `node scripts/build-static-packages.mjs --platform`，将两个实验的在线资源与平台通信模块同步到 public/physics-lab。仅双击打开时使用的两个离线打包文件留在独立实验目录。平台有独立的课程配置、身份和成绩接口，详见[独立仿真实验](../platform/docs/physics-lab.md)。
 
 每个实验 experiment.json 中路径相对于自己的文件夹。index.html 固定对应实验类型，不会因其他实验查询参数加载另一个模型。
 
@@ -44,4 +44,6 @@ physics-lab/
 
 新实验需阅读注意事项15秒后确认。右上角“注意事项”仅供随时查看，不显示倒计时和已读确认，可用关闭按钮或 Esc 返回。未结束且已确认阅读的实验刷新后恢复，采集保持停止，需主动重新开始采集。结束前先确认数据；结束后可查看/导出，再操作需重新开始。重新开始先备份本次完整状态，备份写入失败会阻止重置。
 
-草稿、已读状态和备份目前只保存在同一浏览器与站点，不跨设备。同源 iframe 支持父页面发送 wxz-request-physics-lab-result，接收 wxz-physics-lab-result 及 result。父页面需校验来源、实验编号与 attemptId，并经服务端校验保存。当前不自动提交成绩，课程任务、学生身份和服务端存储仍待接入。
+独立练习的草稿、已读状态和备份只保存在同一浏览器与站点，不跨设备。旧同源 iframe 查询 wxz-request-physics-lab-result 仍可获取独立练习快照。
+
+从物小智分配任务打开时，子页携带 `?embedded=1`，在读取练习状态前等待同源父页下发服务器分配的尝试编号和最新快照。双方按窗口、来源、实验和尝试编号核验消息。通信模块为 `src/platform-bridge.js`，消息前缀为 `wxz-physics-lab-`，依次使用 ready、init、started、save、ack。结束操作只保存记录，学生点击「提交成绩」并收到后端确认后才显示评分。冲突时可先导出本机记录，重新加载后以服务器记录为准。

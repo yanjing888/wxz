@@ -36380,6 +36380,7 @@ function instrumentSVG(name) {
 var $ = (id) => document.getElementById(id);
 var kind = (document.querySelector("meta[name=physics-experiment]")?.content || new URLSearchParams(location.search).get("experiment")) === "relativity" ? "relativity" : "gamma";
 var course = EXPERIMENTS[kind];
+var channel = window.wxzPhysicsLabChannel;
 var storageKey = `wuxiaozhi-lab-${kind}-20261208`;
 var fmt = (v, n = 3) => Number.isFinite(v) ? v.toFixed(n) : "\u2014";
 var sourceName = { CS: "137Cs", CO: "60Co", BETA: "\u03B2", NA: "22Na", BG: "\u672C\u5E95" };
@@ -36445,8 +36446,8 @@ function message(text, error = false, severity = "") {
   $("message").style.color = error ? "#922d20" : "";
   noticeUntil = performance.now() + 5e3;
 }
-var saved = null;
-try {
+var saved = channel?.state;
+if (!channel) try {
   saved = JSON.parse(localStorage.getItem(storageKey) || "null");
 } catch {
   message("\u672C\u673A\u8BB0\u5F55\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u5DF2\u5F00\u59CB\u65B0\u7EC3\u4E60\u3002", true);
@@ -36454,6 +36455,10 @@ try {
 try {
   lab = new Lab(kind, saved);
 } catch (e) {
+  if (channel) {
+    channel.fail(e.message);
+    throw e;
+  }
   lab = new Lab(kind);
   message(e.message, true);
 }
@@ -36535,6 +36540,27 @@ $("read-feature").onclick = () => {
 };
 var numeric = ["hv", "coarse", "fine", "duration", "speed", "x0", "B", "slit"];
 for (const id of [...numeric, "source", "method", "correction", "discussion"]) $(id).addEventListener("change", () => id === "gloves" ? toggleGloves($(id).checked) : safe(() => lab.change(id, id === "gloves" ? $(id).checked : numeric.includes(id) ? Number($(id).value) : $(id).value)));
+var discussionEdited = false;
+function commitDiscussion() {
+  if (!discussionEdited) return;
+  const text = $("discussion").value;
+  if (text !== lab.s.discussion) safe(() => lab.change("discussion", text));
+  discussionEdited = lab.s.discussion !== text;
+}
+if (channel) {
+  $("gamma-preparation").prepend($("terminal-power"), $("hv").closest("label"));
+  $("discussion").addEventListener("input", () => {
+    discussionEdited = true;
+    dirty = true;
+  });
+  window.addEventListener("pagehide", commitDiscussion);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) commitDiscussion();
+  });
+  window.addEventListener("message", (event) => {
+    if (event.source === parent && event.origin === location.origin && event.data?.type === "wxz-physics-lab-flush") commitDiscussion();
+  });
+}
 $("gamma-material").onchange = () => safe(() => {
   lab.change("material", $("gamma-material").value);
   selectThickness(lab.s.material);
@@ -36985,6 +37011,7 @@ function paint(canvas, mini = false) {
 }
 var lastScenePaint = 0;
 function render() {
+  if (channel) $("discussion").readOnly = lab.s.running;
   document.querySelectorAll("[data-cover-disabled]").forEach((el) => {
     el.disabled = el.dataset.coverDisabled === "true";
     delete el.dataset.coverDisabled;
@@ -37217,28 +37244,35 @@ function renderAnalysis() {
 ${fit.map((v) => fmt(v, 8)).join(", ")}` : "\u5F85\u8BB0\u5F55\u81F3\u5C114\u4E2A\u52A8\u91CF\u70B9";
 }
 var roiStart = null;
-function channel(e) {
+function spectrumChannel(e) {
   const c = $("spectrum"), r = c.getBoundingClientRect(), m = spectrumLayout(c), x = (e.clientX - r.left) * c.width / r.width;
   return Math.round(Math.max(0, Math.min(511, (x - m.l) / (c.width - m.l - m.r) * 511)));
 }
 $("spectrum").onpointerdown = (e) => {
-  roiStart = channel(e);
+  roiStart = spectrumChannel(e);
   $("spectrum").setPointerCapture(e.pointerId);
 };
 $("spectrum").onpointermove = (e) => {
-  const c = channel(e);
+  const c = spectrumChannel(e);
   $("cursor-readout").textContent = `\u9053\u5740 ${c} CH\uFF1B\u8BA1\u6570 ${lab.s.counts[c]}${lab.s.calibration ? `\uFF1B\u80FD\u91CF ${fmt(lab.s.calibration.a + lab.s.calibration.b * c, 4)} MeV` : ""}`;
 };
 $("spectrum").onpointerup = (e) => {
   if (roiStart !== null) {
     roiDraft = false;
-    act("roi", [roiStart, channel(e)]);
+    act("roi", [roiStart, spectrumChannel(e)]);
   }
   roiStart = null;
 };
 $("spectrum").onpointercancel = () => roiStart = null;
 function persist() {
   if (!dirty) return true;
+  if (channel) {
+    commitDiscussion();
+    channel.checkpoint();
+    $("save-state").textContent = lab.s.records.length + " \u6B21\u6D4B\u91CF";
+    dirty = false;
+    return true;
+  }
   try {
     localStorage.setItem(storageKey, JSON.stringify({ ...lab.s, running: false, manipulating: false }));
     $("save-state").textContent = `\u672C\u673A\u5DF2\u4FDD\u5B58 ${lab.s.records.length} \u6B21\u6D4B\u91CF`;
@@ -37249,6 +37283,7 @@ function persist() {
     return false;
   }
 }
+channel?.attach(lab);
 lab.on(() => {
   dirty = true;
   render();
@@ -37258,7 +37293,8 @@ window.addEventListener("beforeunload", persist);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     if (lab.s.running) act("stop");
-    persist();
+    if (channel) channel.checkpoint(false, true);
+    else persist();
   }
 });
 var lastTime = performance.now();
@@ -37289,7 +37325,9 @@ try {
     if (lab.s.sessionEnded) open("session-end");
   } });
   window.physicsLab = { lab, scene, entrance, workspace, windows: wm, open, exportResult: () => lab.result() };
+  channel?.started();
 } catch (e) {
+  channel?.fail("\u5B9E\u9A8C\u6A21\u578B\u52A0\u8F7D\u5931\u8D25");
   $("loading").textContent = "\u5B9E\u9A8C\u5BA4\u52A0\u8F7D\u5931\u8D25\uFF1A" + e.message + "\u3002\u8BF7\u5237\u65B0\u91CD\u8BD5\u3002";
   message(e.message, true);
   clearInterval(timer);
@@ -37299,7 +37337,7 @@ if (lab.s.sessionEnded && entrance?.inside) {
   $("session-end-save").textContent = "\u5DF2\u6062\u590D\u672C\u673A\u8BB0\u5F55";
   open("session-end");
 }
-window.addEventListener("message", (e) => {
+if (!channel) window.addEventListener("message", (e) => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if (e.data?.type === "wxz-request-physics-lab-result") e.source.postMessage({ type: "wxz-physics-lab-result", result: lab.result() }, e.origin);
 });

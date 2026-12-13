@@ -30,6 +30,13 @@ public class StudentExperimentProgress {
     @Column(nullable = false)
     private boolean simulationCompleted;
 
+    /** 独立仿真优先取已通过的最高分；未提交时为空。 */
+    private Integer simulationScore;
+
+    public boolean standalonePassed() {
+        return simulationCompleted && simulationScore != null;
+    }
+
     /** 最新一次已提交的仿真预习结果；旧记录为空，不据完成标记推算成绩。 */
     @Column(columnDefinition = "LONGTEXT")
     private String simulationResultJson;

@@ -1,0 +1,29 @@
+{
+  "code": "relativity",
+  "name": "相对论效应实验",
+  "category": "近代物理",
+  "description": "完成能量定标和不同位置的测量，比较经典与相对论理论曲线并分析误差。",
+  "menuLabels": [
+    "仿真实验"
+  ],
+  "commonDataFields": [],
+  "reportKnowledge": [],
+  "reportPath": [],
+  "steps": {
+    "1": {
+      "title": "仿真实验",
+      "desc": "从仿真任务进入，按页面指引完成各项操作，结束后提交本次记录。",
+      "assessmentRequired": false,
+      "imageRequired": false
+    }
+  },
+  "dataCollection": {
+    "enabled": false
+  },
+  "simulation": {
+    "url": "/physics-lab/relativity/index.html",
+    "required": true,
+    "standalone": true,
+    "title": "相对论效应实验"
+  }
+}
