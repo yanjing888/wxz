@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { studentExperimentApi } from "../api";
+import { experimentApi, studentExperimentApi } from "../api";
 let pending = null;
 export const useTaskStore = defineStore("tasks", {
   state: () => ({
@@ -33,7 +33,19 @@ export const useTaskStore = defineStore("tasks", {
       this.error = "";
       const promise = studentExperimentApi
         .listProgress()
-        .then(({ data }) => {
+        .then(async ({ data }) => {
+          // Earlier servers provide category and simulation links only in the assigned catalog.
+          if (data?.some(item => !('category' in item))) {
+            try {
+              const response = await experimentApi.list()
+              const byCode = new Map(response.data.map(item => [item.code, item]))
+              data = data.map(item => {
+                const config = byCode.get(item.experimentCode)
+                return { ...item, category: item.category ?? config?.category,
+                  simulationUrl: item.simulationUrl ?? config?.simulation?.url }
+              })
+            } catch { /* Keep tasks usable when only the catalog request fails. */ }
+          }
           if (token === localStorage.getItem("wxz_token")) {
             this.items = data || [];
             this.loaded = true;

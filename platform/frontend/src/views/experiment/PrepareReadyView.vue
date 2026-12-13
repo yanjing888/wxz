@@ -1,33 +1,26 @@
 <template>
-  <div class="prep-page flex-1 min-h-0 flex flex-col bg-surface-soft/40">
+  <div class="prep-page flex-1 min-h-0 flex flex-col bg-white">
     <header class="prep-head shrink-0">
       <div class="prep-head-inner">
-        <div class="min-w-0">
-          <p class="eyebrow">进门就绪</p>
-          <h1 class="title">{{ experimentName || code }}</h1>
-          <p class="sub">
-            先看要点、再做短自测。通过后标记就绪，再进实验台。
-            <span v-if="preLabCompleted" class="ready-pill">已就绪</span>
-          </p>
-        </div>
-        <div class="head-actions">
-          <button type="button" class="btn-ghost px-4 py-2 rounded-xl text-[13px] font-semibold border border-line-soft" @click="goLab">
-            {{ preLabCompleted ? '进入实验台' : '稍后自测，先去实验台' }}
+        <h1 class="sr-only">{{ experimentName || code }} 预习</h1>
+        <nav class="prep-tabs" aria-label="预习">
+          <button
+            v-for="tab in tabs"
+            :key="tab.key"
+            type="button"
+            class="prep-tab"
+            :class="{ 'prep-tab--active': activeTab === tab.key }"
+            :aria-pressed="activeTab === tab.key"
+            @click="activeTab = tab.key"
+          >
+            {{ tab.label }}
           </button>
+        </nav>
+        <div class="head-actions">
+          <span v-if="preLabCompleted" class="ready-pill">已就绪</span>
+          <button type="button" class="btn-brand" @click="goLab">进入实验台</button>
         </div>
       </div>
-      <nav class="prep-tabs" aria-label="预习">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          type="button"
-          class="prep-tab"
-          :class="{ 'prep-tab--active': activeTab === tab.key }"
-          @click="activeTab = tab.key"
-        >
-          {{ tab.label }}
-        </button>
-      </nav>
     </header>
 
     <div class="prep-body flex-1 min-h-0 overflow-hidden bg-white">
@@ -99,25 +92,18 @@ function goLab() {
 </script>
 
 <style scoped>
-.prep-head { @apply bg-white border-b border-line-soft; }
-.prep-head-inner {
-  @apply max-w-5xl mx-auto px-5 md:px-8 pt-5 pb-3 flex flex-wrap items-start justify-between gap-4;
+.prep-head { border-bottom:1px solid #e4e9f1 }
+.prep-head-inner,.prep-body { width:100%; max-width:1024px; margin:auto; font-size:14px }
+.prep-head-inner,.head-actions,.prep-tabs { display:flex; align-items:center; gap:10px }
+.prep-head-inner { justify-content:space-between; padding:0 18px; flex-wrap:wrap; gap:4px }
+.prep-tab { min-height:48px; padding:0 8px; color:#53647b; border-bottom:2px solid transparent }
+.prep-tab--active { @apply text-brand-700 border-brand-600 font-semibold }
+.ready-pill { color:#047857; font-size:13px }
+.head-actions button { min-height:36px; border-radius:6px; padding:0 12px }
+@media(max-width:640px) {
+  .prep-head-inner { padding:0 10px }
+  .prep-tabs,.head-actions { gap:4px }
+  .prep-tab { padding:0 4px }
+  .head-actions button { min-height:44px; padding:0 8px }
 }
-.eyebrow { @apply text-[11px] font-bold uppercase tracking-wide text-brand-600; }
-.title { @apply text-[20px] font-bold text-ink-strong mt-0.5; }
-.sub { @apply text-[13px] text-ink-muted mt-1 flex flex-wrap items-center gap-2; }
-.ready-pill {
-  @apply inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold
-    bg-emerald-50 text-emerald-700 border border-emerald-100;
-}
-.head-actions { @apply shrink-0; }
-.prep-tabs {
-  @apply max-w-5xl mx-auto px-5 md:px-8 flex gap-1 pb-0;
-}
-.prep-tab {
-  @apply px-4 py-2.5 text-[13px] font-semibold text-ink-muted border-b-2 border-transparent
-    hover:text-ink-strong transition-colors;
-}
-.prep-tab--active { @apply text-brand-700 border-brand-600; }
-.prep-body { @apply max-w-5xl w-full mx-auto; }
 </style>

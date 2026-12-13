@@ -2,14 +2,13 @@
   <StagePanel
     layout="single"
     :title="compact ? '' : '本实验资料'"
-    :desc="compact ? '' : '预习材料、原始数据、照片与报告会在这里沉淀，可随时上传或下载。'"
   >
     <div class="toolbar">
-      <button type="button" class="btn-brand px-4 py-2 rounded-xl text-[13px] font-semibold" @click="fileInput?.click()">
+      <button type="button" class="btn-brand px-4 py-2 rounded-md text-[14px] font-semibold" @click="fileInput?.click()">
         上传资料
       </button>
-      <router-link :to="{ name: 'files', query: { exp: experimentCode } }" class="btn-ghost px-4 py-2 rounded-xl text-[13px]">
-        在资料库中查看
+      <router-link :to="{ name: 'files', query: { exp: experimentCode } }" class="btn-ghost px-4 py-2 rounded-md text-[14px]">
+        查看资料库
       </router-link>
       <input ref="fileInput" type="file" class="hidden" @change="onPick" />
     </div>
@@ -17,7 +16,7 @@
     <p v-if="message" class="msg" :class="{ 'msg--error': isError }">{{ message }}</p>
     <div v-if="loading" class="empty">正在加载…</div>
     <div v-else-if="!files.length" class="empty">
-      {{ compact ? '还没有资料。课上发送的照片会自动归档到这里，也可手动上传。' : '还没有资料。写文书时可「存入资料库」，或在此直接上传。' }}
+      暂无资料，可上传文件。
     </div>
 
     <ul v-else class="file-list">

@@ -1,21 +1,10 @@
 <template>
-  <div class="ws flex-1 min-h-0 flex flex-col bg-surface-soft/40">
+  <div class="ws flex-1 min-h-0 flex flex-col">
     <header class="ws-head shrink-0">
-      <div class="ws-head-inner">
-        <button type="button" class="back-btn" @click="goHub">← 智能体大厅</button>
-        <div class="min-w-0 flex-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="ai-badge">{{ agent?.aiLabel || 'AI' }}</span>
-            <h1 class="title">{{ agent?.name || '智能体' }}</h1>
-          </div>
-          <p class="sub">{{ experimentName }} · {{ agent?.blurb }}</p>
-        </div>
-        <router-link
-          :to="{ name: 'lab', query: { exp: code } }"
-          class="btn-ghost px-4 py-2 rounded-xl text-[13px] font-semibold border border-line-soft shrink-0"
-        >
-          去实验台
-        </router-link>
+      <div class="ws-inner">
+        <button type="button" @click="goHub">← 助手列表</button>
+        <h1>{{ agent?.name || '实验助手' }}</h1>
+        <router-link :to="{ name: 'lab', query: { exp: code } }">去实验台</router-link>
       </div>
     </header>
 
@@ -117,19 +106,14 @@ function goAgent(nextCode) {
 </script>
 
 <style scoped>
-.ws-head { @apply bg-white border-b border-line-soft; }
-.ws-head-inner {
-  @apply max-w-6xl mx-auto px-5 md:px-8 py-4 flex flex-wrap items-center gap-4;
-}
-.back-btn {
-  @apply text-[13px] font-semibold text-ink-muted hover:text-brand-700 shrink-0;
-}
-.ai-badge {
-  @apply text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md
-    bg-brand-50 text-brand-700 border border-brand-100;
-}
-.title { @apply text-[18px] font-bold text-ink-strong; }
-.sub { @apply text-[12.5px] text-ink-muted mt-1; }
-.ws-body { @apply max-w-6xl w-full mx-auto; }
-.state { @apply flex-1 flex items-center justify-center text-[14px] text-ink-muted py-20; }
+.ws { background: white; color: #1b2a40; font-size: 14px; }
+.ws-head { border-bottom: 1px solid #e4e9f1; }
+.ws-inner, .ws-body { width: min(100%, 1152px); margin-inline: auto; }
+.ws-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; padding: 4px 14px; }
+.ws-inner button, .ws-inner a { display: inline-flex; min-height: 36px; align-items: center; color: #53647b; }
+.ws-inner h1 { font-weight: 600; font-size: 16px; }
+.ws-inner a { justify-self: end; }
+.ws-inner a, .ws-inner button:hover { @apply text-brand-700; }
+.ws-body { display: flex; flex-direction: column; }
+.state { color: #53647b; padding: 20px 16px; }
 </style>

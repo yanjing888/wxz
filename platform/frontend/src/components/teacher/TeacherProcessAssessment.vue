@@ -2,20 +2,18 @@
   <section class="process-page">
     <div class="process-toolbar">
       <div class="status-tabs" role="group" aria-label="考核状态"><button v-for="tab in tabs" :key="tab.key" type="button" :class="{ active: status === tab.key }" :aria-pressed="status === tab.key" :disabled="saving" @click="status = tab.key">{{ tab.label }}<span>{{ tab.count }}</span></button></div>
-      <div class="toolbar-actions"><button type="button" class="btn" :disabled="loading || saving" @click="load(true)">{{ loading ? '刷新中…' : '刷新' }}</button></div>
+      <div class="toolbar-actions">
+          <input v-model.trim="search" type="search" aria-label="搜索学生" placeholder="搜索姓名或学号" :disabled="saving" />
+          <select v-if="!className" v-model="classFilter" aria-label="筛选考核班级" :disabled="saving"><option value="">全部班级</option><option v-for="name in classes" :key="name">{{ name }}</option></select>
+          <button type="button" class="btn" :disabled="loading || saving" @click="load(true)">{{ loading ? '刷新中…' : '刷新' }}</button></div>
     </div>
     <p v-if="error" class="process-error" role="alert">{{ error }}</p>
     <div class="process-workspace">
       <aside class="student-list" aria-label="考核学生列表">
-        <div class="student-list-header">
-          <div class="list-heading"><h2>学生名单</h2><span>{{ filteredStudents.length }} 人</span></div>
-          <input v-model.trim="search" type="search" aria-label="搜索学生" placeholder="搜索姓名或学号" :disabled="saving" />
-          <select v-if="!className" v-model="classFilter" aria-label="筛选考核班级" :disabled="saving"><option value="">全部班级</option><option v-for="name in classes" :key="name">{{ name }}</option></select>
-        </div>
         <div class="student-list-scroll custom-scroll">
         <p v-if="!filteredStudents.length" class="empty-state">{{ loading ? '加载中…' : '暂无符合条件的学生' }}</p>
         <template v-for="group in groups" :key="group.name">
-          <div class="class-heading">{{ group.name }}</div>
+          <div v-if="!className" class="class-heading">{{ group.name }}</div>
           <button v-for="item in group.items" :key="studentKey(item)" type="button" class="student-row" :class="{ selected: selectedStudentKey === studentKey(item) }" :aria-pressed="selectedStudentKey === studentKey(item)" :disabled="saving" @click="selectStudent(item)">
             <div class="student-row-top"><strong>{{ item.session.studentName }}</strong><span class="state-label" :class="studentState(item)">{{ studentStateLabel(item) }}</span></div>
             <div class="student-number">{{ item.username || '—' }}</div>
@@ -27,12 +25,12 @@
       </aside>
 
       <div v-if="selected" class="detail-workspace">
-        <header class="student-header"><div><strong>{{ selected.session.studentName }}</strong><span>{{ selected.username || '' }}</span><span>{{ selected.session.studentClass || '未分班' }}</span><button v-if="remoteChanged" type="button" class="text-button" :disabled="saving" @click="load(true)">材料已更新</button></div><div class="student-total"><span>已完成 {{ selected.assessment.completedCount }}/{{ selected.assessment.totalCount }} 步</span><strong>{{ selected.assessment.score == null ? '过程成绩待评价' : `${selected.assessment.score} / 100 分` }}</strong></div></header>
+        <header class="student-header"><div><strong>{{ selected.session.studentName }}</strong><span>{{ selected.username || '' }}</span><span>{{ selected.session.studentClass || '未分班' }}</span><button v-if="remoteChanged" type="button" class="text-button" :disabled="saving" @click="load(true)">刷新最新材料</button></div><div class="student-total"><span>已完成 {{ selected.assessment.completedCount }}/{{ selected.assessment.totalCount }} 步</span><strong>{{ selected.assessment.score == null ? '过程成绩待评价' : `${selected.assessment.score} / 100 分` }}</strong></div></header>
         <nav class="step-list custom-scroll" aria-label="选择考核步骤"><button v-for="step in selected.assessment.steps" :key="step.stepId" type="button" :class="{ current: selectedStepId === step.stepId, passed: ['PASSED', 'COMPLETED'].includes(step.status), locked: !step.accessible }" :aria-current="selectedStepId === step.stepId ? 'step' : undefined" :disabled="saving" @click="selectStep(step.stepId)"><span class="step-number">{{ step.stepId }}</span><span class="step-title">{{ step.title }}<small>{{ step.accessible ? shortStatus[step.status] : '未解锁' }}</small></span></button></nav>
 
         <div class="detail-columns">
           <section class="materials-panel">
-            <div class="detail-tabs"><button type="button" :class="{ active: detailTab === 'materials' }" @click="detailTab = 'materials'">提交材料<span>{{ images.length }}</span></button><button type="button" :class="{ active: detailTab === 'history' }" @click="detailTab = 'history'">检查记录<span>{{ history.length }}</span></button></div>
+            <div class="detail-tabs"><button type="button" :class="{ active: detailTab === 'materials' }" @click="detailTab = 'materials'">提交材料</button><button type="button" :class="{ active: detailTab === 'history' }" @click="detailTab = 'history'">检查记录<span>{{ history.length }}</span></button></div>
             <div class="materials-scroll custom-scroll">
               <template v-if="detailTab === 'materials'">
                 <dl class="submission-meta"><div><dt>当前状态</dt><dd class="state-label" :class="current.status">{{ current.accessible ? processStatus[current.status] : '前序步骤未完成' }}</dd></div><div><dt>提交时间</dt><dd>{{ time(current.record?.submittedAt) || '未提交' }}</dd></div><div v-if="current.record?.studentNote" class="full"><dt>学生说明</dt><dd>{{ current.record.studentNote }}</dd></div></dl>
@@ -44,8 +42,7 @@
           </section>
 
           <aside class="grading-panel" aria-label="步骤评分">
-            <div class="grading-heading"><h2>步骤评价</h2><span>{{ current.title }} · 满分 {{ current.maxScore }} 分</span></div>
-            <div class="grading-scroll custom-scroll"><div class="section-heading"><h3>检查项目</h3><button v-if="canReview" type="button" class="text-button" :disabled="saving" @click="checked = checked.length === current.criteria.length ? [] : [...current.criteria]">{{ checked.length === current.criteria.length ? '取消全选' : '全部符合' }}</button></div><label v-for="criterion in current.criteria" :key="criterion" class="criterion"><input v-model="checked" type="checkbox" :value="criterion" :disabled="saving || !canReview" /><span>{{ criterion }}</span></label>
+            <div class="grading-scroll custom-scroll"><div class="section-heading"><h3>评价标准</h3><button v-if="canReview" type="button" class="text-button" :disabled="saving" @click="checked = checked.length === current.criteria.length ? [] : [...current.criteria]">{{ checked.length === current.criteria.length ? '取消全选' : '全部符合' }}</button></div><label v-for="criterion in current.criteria" :key="criterion" class="criterion"><input v-model="checked" type="checkbox" :value="criterion" :disabled="saving || !canReview" /><span>{{ criterion }}</span></label>
               <div class="grade-field"><label for="process-score">本步得分</label><div class="score-input"><input id="process-score" v-model.number="score" type="number" min="0" :max="current.maxScore" step="0.1" :disabled="saving || !canReview" :placeholder="`0–${current.maxScore}`" /><span>/ {{ current.maxScore }}</span><button v-if="canReview" type="button" class="text-button" :disabled="saving" @click="score = current.maxScore">满分</button></div></div>
               <div class="grade-field"><label for="process-comment">检查意见</label><textarea id="process-comment" v-model="comment" maxlength="2000" :disabled="saving || !canReview" :placeholder="canReview ? '填写检查意见，退回时必填' : '暂无检查意见'" /></div>
               <p v-if="current.record?.reviewedAt" class="review-time">检查时间：{{ time(current.record.reviewedAt) }}</p>
@@ -160,61 +157,75 @@ const { page: historyPage, pageSize: historySize, total: historyTotal, items: hi
 </script>
 
 <style scoped>
-.process-page{display:flex;flex-direction:column;height:100%;min-height:0;background:#fff;color:#334155;font-size:13px}
-.process-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 20px;min-height:56px;border-bottom:1px solid #e2e8f0;flex-shrink:0}
+.process-page{display:flex;flex-direction:column;height:100%;min-height:0;background:#fff;color:#1b2a40;font-size:14px}
+.process-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 20px;min-height:56px;border-bottom:1px solid #e4e9f1;flex-shrink:0}
 .status-tabs{display:flex;align-items:stretch;gap:24px;overflow-x:auto}
-.status-tabs button{display:flex;align-items:center;gap:7px;height:55px;border-bottom:2px solid transparent;color:#64748b;font-size:13px;white-space:nowrap}
+.status-tabs button{display:flex;align-items:center;gap:7px;height:44px;border-bottom:2px solid transparent;color:#53647b;font-size:14px;white-space:nowrap}
 .status-tabs button.active{color:#4338ca;border-bottom-color:#4f46e5;font-weight:600}
-.status-tabs button span{font-size:12px;font-variant-numeric:tabular-nums;color:#64748b}
-.toolbar-actions{flex-shrink:0}.btn{height:34px;border:1px solid #cbd5e1;border-radius:5px;padding:0 12px;background:#fff;color:#475569;font-size:12px;font-weight:500;white-space:nowrap}
+.status-tabs button span{font-size:13px;font-variant-numeric:tabular-nums;color:#53647b}
+.toolbar-actions{flex-shrink:0}.btn{height:36px;border:1px solid #cbd5e1;border-radius:5px;padding:0 12px;background:#fff;color:#53647b;font-size:14px;font-weight:500;white-space:nowrap}
 .btn:hover:not(:disabled){background:#f8fafc}button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #a5b4fc;outline-offset:2px}
 .process-workspace{display:flex;flex:1;min-height:0;overflow:hidden}
-.student-list{width:252px;flex-shrink:0;display:flex;flex-direction:column;min-height:0;overflow:hidden;border-right:1px solid #e2e8f0;background:#fff}
-.student-list-header{padding:16px 14px 12px;flex-shrink:0;border-bottom:1px solid #eef2f6}
-.list-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.list-heading h2{font-size:14px;font-weight:600;color:#1e293b}.list-heading>span{font-size:12px;color:#64748b}
-.student-list-header input,.student-list-header select{width:100%;height:34px;border:1px solid #dce2ea;border-radius:5px;background:white;padding:0 10px;color:#334155;font-size:12px}.student-list-header select{margin-top:8px}
+.student-list{width:252px;flex-shrink:0;display:flex;flex-direction:column;min-height:0;overflow:hidden;border-right:1px solid #e4e9f1;background:#fff}
+.toolbar-actions input,.toolbar-actions select{height:36px;min-width:0;max-width:210px;border:1px solid #d7dfea;border-radius:6px;background:white;padding:0 10px;color:#1b2a40}
+.toolbar-actions{display:flex;align-items:center;gap:8px}
+.text-button{min-height:36px}
 .student-list-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .student-pagination{flex-shrink:0;margin-top:auto}
-.class-heading{padding:9px 14px;font-size:12px;font-weight:500;color:#64748b;background:#f8fafc;border-bottom:1px solid #eef2f6}
-.student-row{display:block;width:100%;text-align:left;padding:13px 14px;border-bottom:1px solid #eef2f6;border-left:3px solid transparent;background:white}
+.class-heading{padding:9px 14px;font-size:13px;font-weight:500;color:#53647b;background:#f8fafc;border-bottom:1px solid #e4e9f1}
+.student-row{display:block;width:100%;text-align:left;padding:9px 14px;border-bottom:1px solid #e4e9f1;border-left:3px solid transparent;background:white}
 .student-row:hover{background:#f8fafc}.student-row.selected{background:#f0f3ff;border-left-color:#4f46e5}
-.student-row-top,.student-row-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}.student-row-top strong{font-size:13px;font-weight:600;color:#1e293b}
-.student-number{font-size:12px;color:#64748b;margin:4px 0 9px;font-variant-numeric:tabular-nums}.student-row-bottom{font-size:12px;color:#64748b}
-.state-label{font-size:12px;color:#64748b;white-space:nowrap}.state-label.PENDING{color:#a16207}.state-label.REVISION{color:#b91c1c}.state-label.PASSED,.state-label.COMPLETED{color:#047857}
+.student-row-top,.student-row-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}.student-row-top strong{font-size:14px;font-weight:600;color:#1b2a40}
+.student-number{font-size:13px;color:#53647b;margin:2px 0 4px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.student-row-bottom{font-size:13px;color:#53647b}
+.state-label{font-size:13px;color:#53647b;white-space:nowrap}.state-label.PENDING{color:#a16207}.state-label.REVISION{color:#b91c1c}.state-label.PASSED,.state-label.COMPLETED{color:#047857}
 .detail-workspace{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
-.student-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-bottom:1px solid #e2e8f0;flex-shrink:0}
-.student-header>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.student-header strong{font-size:16px;font-weight:600;color:#1e293b}.student-header span{color:#64748b;font-size:12px}.student-total{justify-content:flex-end}.student-total strong{font-size:13px;color:#334155;font-variant-numeric:tabular-nums}
-.step-list{display:flex;overflow-x:auto;flex-shrink:0;border-bottom:1px solid #e2e8f0;padding:0 16px;background:#fff}
-.step-list button{display:flex;align-items:center;gap:8px;padding:13px 12px;border-bottom:2px solid transparent;flex:1;min-width:126px;text-align:left}
+.student-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 16px;border-bottom:1px solid #e4e9f1;flex-shrink:0}
+.student-header>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.student-header strong{font-size:16px;font-weight:600;color:#1b2a40}.student-header span{color:#53647b;font-size:13px}.student-total{justify-content:flex-end}.student-total strong{font-size:14px;color:#1b2a40;font-variant-numeric:tabular-nums}
+.step-list{display:flex;overflow-x:auto;flex-shrink:0;border-bottom:1px solid #e4e9f1;padding:0 16px;background:#fff}
+.step-list button{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:2px solid transparent;flex:1;min-width:126px;text-align:left}
 .step-list button.current{border-bottom-color:#4f46e5}.step-list button:hover{background:#f8fafc}
-.step-number{display:flex;align-items:center;justify-content:center;width:24px;height:24px;flex-shrink:0;border-radius:50%;border:1px solid #dce2ea;color:#64748b;font-size:12px;background:white}
+.step-number{display:flex;align-items:center;justify-content:center;width:24px;height:24px;flex-shrink:0;border-radius:50%;border:1px solid #dce2ea;color:#53647b;font-size:13px;background:white}
 .current .step-number{background:#4f46e5;color:white;border-color:#4f46e5}
-.step-title{font-size:13px;color:#475569;line-height:1.5}.current .step-title{color:#312e81;font-weight:600}.step-title small{display:block;font-size:11px;font-weight:400;color:#64748b;margin-top:2px}.locked .step-title{color:#64748b}
-.detail-columns{display:grid;grid-template-columns:minmax(0,1fr) 308px;flex:1;min-height:0}
+.step-title{font-size:14px;color:#53647b;line-height:1.5}.current .step-title{color:#312e81;font-weight:600}.step-title small{display:block;font-size:12px;font-weight:400;color:#53647b;margin-top:2px}.locked .step-title{color:#53647b}
+.detail-columns{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,26vw,430px);grid-template-rows:minmax(0,1fr);flex:1;min-height:0}
 .materials-panel{display:flex;flex-direction:column;min-height:0;min-width:0;background:#fff}
-.detail-tabs{display:flex;gap:22px;padding:0 20px;border-bottom:1px solid #e2e8f0;flex-shrink:0}
-.detail-tabs button{padding:14px 0;color:#64748b;border-bottom:2px solid transparent;font-size:13px}.detail-tabs button.active{color:#4338ca;border-bottom-color:#4f46e5;font-weight:600}.detail-tabs button span{margin-left:7px;font-size:12px;color:#64748b;font-weight:400}
+.detail-tabs{display:flex;gap:22px;padding:0 20px;border-bottom:1px solid #e4e9f1;flex-shrink:0}
+.detail-tabs button{padding:10px 0;color:#53647b;border-bottom:2px solid transparent;font-size:14px}.detail-tabs button.active{color:#4338ca;border-bottom-color:#4f46e5;font-weight:600}.detail-tabs button span{margin-left:7px;font-size:13px;color:#53647b;font-weight:400}
 .materials-scroll{padding:20px;overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}
-.submission-meta{display:flex;flex-wrap:wrap;gap:12px 24px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid #eef2f6}.submission-meta>div{display:flex;align-items:baseline;gap:10px;min-width:0}.submission-meta .full{width:100%}
-.submission-meta dt{color:#64748b;white-space:nowrap;font-size:12px}.submission-meta dd{font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-.material-section{margin-bottom:28px}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}.section-heading h3{font-size:13px;font-weight:600;color:#1e293b}.section-heading>span{font-size:12px;color:#64748b}
-.inline-empty{padding:28px 12px;border:1px solid #eef2f6;border-radius:5px;color:#64748b;font-size:12px;text-align:center;background:#fafbfc}
-.data-record{margin-bottom:14px}.data-record-meta{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#64748b;margin-bottom:8px}
-.data-table{width:100%;font-size:12px;border-collapse:collapse}.data-table th,.data-table td{padding:9px 12px;border:1px solid #e2e8f0;text-align:left;overflow-wrap:anywhere}.data-table th{width:45%;background:#f8fafc;font-weight:500;color:#475569}.data-table td{color:#334155}
-.grading-panel{display:flex;flex-direction:column;min-height:0;border-left:1px solid #e2e8f0;background:#fff}
-.grading-heading{padding:15px 18px;border-bottom:1px solid #e2e8f0;flex-shrink:0}.grading-heading h2{font-size:14px;font-weight:600;color:#1e293b;margin-bottom:5px}.grading-heading>span{font-size:12px;color:#64748b;line-height:1.5}
-.grading-scroll{overflow:auto;min-height:0;flex:1;padding:18px;overscroll-behavior:contain}.text-button{font-size:12px;color:#4f46e5}.text-button:hover{text-decoration:underline}
-.criterion{display:flex;align-items:flex-start;gap:9px;padding:8px 0;font-size:13px;color:#334155;line-height:1.7}.criterion input{margin-top:5px;accent-color:#4f46e5;flex-shrink:0}
-.grade-field{margin-top:22px;padding-top:18px;border-top:1px solid #eef2f6}.grade-field>label{font-size:13px;font-weight:500;color:#334155;display:block;margin-bottom:10px}
-.score-input{display:flex;align-items:center;gap:8px}.score-input input{width:100px;height:38px;border:1px solid #cbd5e1;border-radius:5px;padding:0 10px;font-size:18px;font-weight:600;color:#1e293b}.score-input>span{color:#64748b;font-size:12px}.score-input .text-button{margin-left:auto}
-.grade-field textarea{width:100%;min-height:120px;resize:vertical;border:1px solid #cbd5e1;border-radius:5px;padding:10px;color:#334155;font-size:13px;line-height:1.7}.grade-field input:disabled,.grade-field textarea:disabled{background:#f8fafc;color:#64748b}
-.grading-actions{display:flex;gap:10px;padding:14px 18px;border-top:1px solid #e2e8f0;flex-shrink:0;background:#fff}.grading-actions .btn{flex:1;padding:0 8px;height:36px}.primary-button{color:white;background:#4f46e5;border-color:#4f46e5}.primary-button:hover:not(:disabled){background:#4338ca}.return-button{color:#b45309;border-color:#e2c9a9}
-.review-time{border-top:1px solid #eef2f6;padding-top:14px;margin-top:20px;color:#64748b;font-size:12px}.readonly-status{font-size:12px;color:#64748b;margin-top:16px;line-height:1.7}
-.history-record{border-bottom:1px solid #e2e8f0;padding:0 0 20px;margin-bottom:20px}.history-record header,.history-meta{display:flex;justify-content:space-between;gap:10px}.history-record header strong{font-size:13px;font-weight:600}.history-record header span{font-size:12px;color:#4338ca}.history-meta{font-size:12px;color:#64748b;margin:8px 0}.history-record p{font-size:13px;white-space:pre-wrap;line-height:1.7;margin-bottom:12px}.historical-data{font-size:12px;color:#64748b;margin-top:8px;line-height:1.7}
-.empty-state,.workspace-empty{color:#64748b;text-align:center;font-size:13px;padding:48px 16px}.workspace-empty{flex:1;background:#fafbfc}.process-error{padding:10px 20px;color:#92400e;background:#fffbeb;border-bottom:1px solid #fde68a;font-size:12px;flex-shrink:0}
+.submission-meta{display:flex;flex-wrap:wrap;gap:12px 24px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid #e4e9f1}.submission-meta>div{display:flex;align-items:baseline;gap:10px;min-width:0}.submission-meta .full{width:100%}
+.submission-meta dt{color:#53647b;white-space:nowrap;font-size:13px}.submission-meta dd{font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.material-section{margin-bottom:18px}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}.section-heading h3{font-size:14px;font-weight:600;color:#1b2a40}.section-heading>span{font-size:13px;color:#53647b}
+.inline-empty{padding:4px 0;color:#53647b;font-size:13px;text-align:left}
+.data-record{margin-bottom:14px}.data-record-meta{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#53647b;margin-bottom:8px}
+.data-table{width:100%;font-size:14px;border-collapse:collapse}.data-table th,.data-table td{padding:9px 12px;border:1px solid #e4e9f1;text-align:left;overflow-wrap:anywhere}.data-table th{width:45%;background:#f8fafc;font-weight:500;color:#53647b}.data-table td{color:#1b2a40}
+.grading-panel{display:flex;flex-direction:column;min-height:0;border-left:1px solid #e4e9f1;background:#fff}
+.grading-scroll{overflow:auto;min-height:0;flex:1;padding:18px;overscroll-behavior:contain}.text-button{font-size:13px;color:#4f46e5}.text-button:hover{text-decoration:underline}
+.criterion{display:flex;align-items:flex-start;gap:9px;padding:8px 0;font-size:14px;color:#1b2a40;line-height:1.7}.criterion input{margin-top:5px;accent-color:#4f46e5;flex-shrink:0}
+.grade-field{margin-top:14px;padding-top:12px;border-top:1px solid #e4e9f1}.grade-field>label{font-size:14px;font-weight:500;color:#1b2a40;display:block;margin-bottom:10px}
+.score-input{display:flex;align-items:center;gap:8px}.score-input input{width:100px;height:38px;border:1px solid #cbd5e1;border-radius:5px;padding:0 10px;font-size:18px;font-weight:600;color:#1b2a40}.score-input>span{color:#53647b;font-size:13px}.score-input .text-button{margin-left:auto}
+.grade-field textarea{width:100%;min-height:96px;resize:vertical;border:1px solid #cbd5e1;border-radius:5px;padding:10px;color:#1b2a40;font-size:14px;line-height:1.7}.grade-field input:disabled,.grade-field textarea:disabled{background:#f8fafc;color:#53647b}
+.grading-actions{display:flex;gap:10px;padding:14px 18px;border-top:1px solid #e4e9f1;flex-shrink:0;background:#fff}.grading-actions .btn{flex:1;padding:0 8px;height:36px}.primary-button{color:white;background:#4f46e5;border-color:#4f46e5}.primary-button:hover:not(:disabled){background:#4338ca}.return-button{color:#b45309;border-color:#e2c9a9}
+.review-time{border-top:1px solid #e4e9f1;padding-top:14px;margin-top:20px;color:#53647b;font-size:13px}.readonly-status{font-size:13px;color:#53647b;margin-top:16px;line-height:1.7}
+.history-record{border-bottom:1px solid #e4e9f1;padding:0 0 20px;margin-bottom:20px}.history-record header,.history-meta{display:flex;justify-content:space-between;gap:10px}.history-record header strong{font-size:14px;font-weight:600}.history-record header span{font-size:13px;color:#4338ca}.history-meta{font-size:13px;color:#53647b;margin:8px 0}.history-record p{font-size:14px;white-space:pre-wrap;line-height:1.7;margin-bottom:12px}.historical-data{font-size:13px;color:#53647b;margin-top:8px;line-height:1.7}
+.empty-state,.workspace-empty{color:#53647b;text-align:center;font-size:14px;padding:48px 16px}.workspace-empty{flex:1;background:#fafbfc}.process-error{padding:10px 20px;color:#92400e;background:#fffbeb;border-bottom:1px solid #fde68a;font-size:13px;flex-shrink:0}
 @media(max-width:1280px){.student-list{width:228px}.detail-columns{grid-template-columns:minmax(0,1fr) 280px}.student-header{padding:14px 16px}.materials-scroll{padding:16px}.grading-scroll{padding:16px}.student-total>span{display:none}}
-@media(max-width:1080px){.student-list{width:220px}.detail-columns{display:block;overflow:auto}.materials-scroll,.grading-scroll{overflow:visible;flex:none}.grading-panel{border-left:0;border-top:1px solid #e2e8f0}.grading-actions{position:sticky;bottom:0}.student-header{align-items:flex-start}.student-header>div{gap:6px 10px}.step-list button{flex:0 0 132px}.grading-heading{padding:14px 16px}}
-@media(max-width:640px){.process-toolbar{padding:0 12px;gap:12px}.status-tabs{gap:14px}.status-tabs button{font-size:12px}.process-workspace{flex-direction:column;overflow:auto}.student-list{width:100%;height:280px;min-height:280px;border-right:0;border-bottom:1px solid #e2e8f0}.student-list-header{padding:12px}.student-list-header .list-heading{margin-bottom:8px}.student-list-scroll{min-height:70px}.student-pagination{flex-shrink:0}.detail-workspace{min-height:650px;flex-shrink:0}.student-total{display:none!important}.student-header{padding:14px}.materials-scroll{padding:14px}.detail-tabs{padding:0 14px}}
+@media(max-width:1080px){.student-list{width:220px}.detail-columns{display:block;overflow:auto}.materials-scroll,.grading-scroll{overflow:visible;flex:none}.grading-panel{border-left:0;border-top:1px solid #e4e9f1}.grading-actions{position:sticky;bottom:0}.student-header{align-items:flex-start}.student-header>div{gap:6px 10px}.step-list button{flex:0 0 132px}.grading-heading{padding:14px 16px}}
+@media(max-width:760px){
+  .process-toolbar { padding:4px 12px 8px; gap:6px; flex-wrap:wrap }
+  .toolbar-actions { width:100% }
+  .toolbar-actions input { flex:1; max-width:none }
+  .status-tabs { gap:14px }
+  .process-workspace { flex-direction:column; overflow:auto }
+  .student-list { width:100%; flex:none; height:230px; border-right:0; border-bottom:1px solid #e4e9f1 }
+  .student-list-scroll { min-height:70px }
+  .student-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px }
+  .student-row-top { grid-column:1/-1 }
+  .detail-workspace { flex:none }
+  .detail-columns { overflow:visible; flex:none }
+  .student-header { padding:12px; gap:8px; flex-wrap:wrap }
+  .materials-scroll { padding:14px }
+  .detail-tabs { padding:0 14px }
+  .step-list button { flex-basis:auto; white-space:nowrap }
+}
 </style>

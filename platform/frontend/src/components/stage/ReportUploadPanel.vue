@@ -43,5 +43,19 @@ async function download() {
 watch(() => props.sessionId, () => { file.value = null; error.value = '' })
 </script>
 <style scoped>
-.report-upload{padding:12px 20px;border-bottom:1px solid #e4e9f3;background:#fff;font-size:12px;color:#64748b}.upload-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.upload-row strong{font-weight:600;color:#334155}.upload-row button{padding:6px 12px;border:1px solid #e2e8f0;border-radius:5px;color:#6366f1;background:#fff}.upload-row button:disabled{opacity:.5}.upload-row .submit{background:#4f46e5;color:white;border-color:#4f46e5}.filename{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#475569}.file-hint{font-size:11px;color:#94a3b8}.selected-file{margin-top:10px;padding:10px;background:#f8fafc}.submitted{color:#059669}.error{margin-top:8px;color:#dc2626}
+.report-upload { padding:8px 14px; border-bottom:1px solid #e4e9f1; background:#fff; font-size:14px; color:#53647b }
+.upload-row { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap }
+.upload-row strong { font-weight:600; color:#1b2a40 }
+.upload-row button { min-height:36px; padding:4px 10px; border:1px solid #e4e9f1; border-radius:6px; color:#4338ca; background:#fff }
+.upload-row button:disabled { opacity:.5 }
+.upload-row .submit { background:#4f46e5; color:white; border-color:#4f46e5 }
+.filename { max-width:100%; overflow-wrap:anywhere }
+.file-hint { font-size:13px }
+.selected-file,.error { margin-top:6px }
+.submitted { color:#047857 }
+.error { color:#be123c }
+@media(max-width:640px) {
+  .report-upload { padding:6px 10px }
+  .upload-row button { min-height:44px }
+}
 </style>

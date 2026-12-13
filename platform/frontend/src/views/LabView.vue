@@ -25,35 +25,38 @@
       @report="openReport"
     />
 
-    <!-- 主体：嵌入式工作台 — 贴顶栏底、贴左右边、贴底，仅保留顶部圆角 -->
-    <div class="lab-main flex-1 flex flex-row overflow-hidden min-h-0 px-3">
+    <nav class="lab-panes" aria-label="实验台视图">
+      <button type="button" :aria-pressed="!showWorkbench" @click="showWorkbench = false">实验步骤</button>
+      <button type="button" :aria-pressed="showWorkbench" @click="showWorkbench = true">问答与数据</button>
+    </nav>
+    <div class="lab-main flex-1 flex flex-row overflow-hidden min-h-0">
       <div
         ref="workspaceFrame"
         class="flex-1 workspace-frame workspace-frame-resizable min-h-0 h-full overflow-hidden"
-        :class="{ 'workspace-frame-collapsed-left': stepPanelCollapsed }"
+        :class="{ 'workspace-frame-collapsed-left': stepPanelCollapsed, 'show-workbench': showWorkbench }"
         :style="workspaceColumns"
       >
       <!-- 左：连续工作区 -->
-      <aside class="min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
+      <aside class="lab-steps min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
         <!-- 收起状态：窄条 -->
         <div v-if="stepPanelCollapsed" class="step-collapsed-bar flex flex-col items-center gap-3 py-4 px-2 h-full">
           <button
             type="button"
-            class="w-7 h-7 rounded-lg border border-line-soft bg-white text-ink-muted hover:text-brand-600 hover:border-brand-300 transition-colors flex items-center justify-center shrink-0"
+            class="w-9 h-9 rounded-lg border border-line-soft bg-white text-ink-muted hover:text-brand-600 hover:border-brand-300 transition-colors flex items-center justify-center shrink-0"
             title="展开步骤引导"
             @click="stepPanelCollapsed = false"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
           </button>
-          <span class="text-[10px] font-bold text-ink-faint writing-vertical" :style="{ writingMode: 'vertical-rl' }">
-            STEP {{ String(lab.activeStep).padStart(2, '0') }}
+          <span class="text-xs font-bold text-ink-faint writing-vertical" :style="{ writingMode: 'vertical-rl' }">
+            步骤 {{ lab.activeStep }}
           </span>
-          <span class="text-[10px] text-ink-faint writing-vertical flex-1 truncate" :style="{ writingMode: 'vertical-rl' }" :title="lab.stepConfig?.title || ''">
+          <span class="text-xs text-ink-faint writing-vertical flex-1 truncate" :style="{ writingMode: 'vertical-rl' }" :title="lab.stepConfig?.title || ''">
             {{ lab.stepConfig?.title || '—' }}
           </span>
         </div>
         <!-- 展开状态 -->
-        <div v-else class="left-workzone-scroll custom-scroll">
+        <div ref="stepScroll" class="left-workzone-scroll custom-scroll">
           <StepPanel
             :menu-labels="lab.experiment?.menuLabels || []"
             :active-step="lab.activeStep"
@@ -65,25 +68,25 @@
             @instrument-guide="showInstrumentGuide = true"
             @collapse="stepPanelCollapsed = true"
           />
-          <div class="workzone-divider" />
+          <StepWorkPanel :step="lab.stepConfig" />
           <DeviceReadBar
+            v-if="lab.canCaptureCcdImage"
             :busy="lab.deviceReadBusy || lab.ccdCaptureBusy"
             :disabled="labQaLocked"
-            :data-ready="lab.composerDataReady"
+            :data-ready="lab.composerImageReady"
             @ccd-capture="onCaptureCcdImage"
           />
           <DataCollectionSection
             v-if="lab.hasDataPanel"
             :open="lab.dataPanelOpen"
             :mode="lab.useDeviceData ? 'device' : 'manual'"
+            :submission-count="lab.currentStepDataRows.length"
             @toggle="lab.toggleDataPanel()"
           >
             <DataCollectionPanel
               :fields="lab.currentDataFields"
-              :step-title="lab.stepConfig?.title || ''"
               :values="dataFormValues"
-              :submission-count="lab.currentStepDataRows.length"
-              :last-saved="lab.currentStepHasSubmissions"
+              :submit-mode="lab.lastDataSubmitMode"
               :submitting="lab.submittingData"
               :validation-errors="lab.dataSubmitErrors"
               :read-only="labQaLocked"
@@ -92,8 +95,13 @@
               @save-official="onSaveOfficialData"
             />
           </DataCollectionSection>
-          <StepAssessmentPanel :session-id="lab.session?.id" :step-id="lab.activeStep" @state="onProcessState" @select-step="onSelectStep" />
-          <StepWorkPanel :step="lab.stepConfig" />
+          <StepAssessmentPanel
+            :session-id="lab.session?.id" :step-id="lab.activeStep"
+            :instructions="lab.stepConfig?.tut?.steps || []"
+            :has-unsaved-data="lab.hasDataPanel && Object.keys(dataFormValues).length > 0"
+            :reading-count="lab.hasDataPanel ? lab.currentStepDataRows.length : null"
+            @state="onProcessState" @select-step="onSelectStep"
+          />
         </div>
       </aside>
 
@@ -108,7 +116,7 @@
       />
 
       <!-- 右：物小智与本次数据 -->
-      <section class="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
+      <section class="lab-workbench flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
         <LabWorkbench
           v-model="workbenchTab"
           :data-count="sessionDataCount"
@@ -288,17 +296,21 @@ const MIN_WORKSPACE_LEFT_WIDTH = 320
 const workspaceLeftWidth = ref(readStoredWorkspaceWidth())
 const workbenchTab = ref('guide')
 const stepPanelCollapsed = ref(false)
+const stepScroll = ref(null)
+const showWorkbench = ref(false)
+watch(() => lab.activeStep, () => {
+  if (stepScroll.value) stepScroll.value.scrollTop = 0
+})
 const fileCount = ref(0)
-const dataFormValues = ref({})
+const readingDrafts = ref(new Map())
+const draftKey = computed(() => [currentExperimentCode.value, lab.session?.id, lab.activeStep].join(':'))
+const dataFormValues = computed({
+  get: () => readingDrafts.value.get(draftKey.value) || {},
+  set: values => readingDrafts.value.set(draftKey.value, values)
+})
 let viewActive = true
 
-watch(
-  () => lab.activeStep,
-  () => {
-    dataFormValues.value = {}
-    lab.dataSubmitErrors = []
-  }
-)
+watch(draftKey, () => { lab.dataSubmitErrors = [] })
 
 watch(
   () => [route.query.tab, route.query.agent],
@@ -306,6 +318,7 @@ watch(
     const allowed = ['guide', 'record', 'data']
     if (typeof tab === 'string' && allowed.includes(tab)) {
       workbenchTab.value = tab
+      showWorkbench.value = true
     }
   },
   { immediate: true }
@@ -559,6 +572,7 @@ async function onCaptureCcdImage() {
       note: `步骤「${lab.stepConfig?.title || ''}」CCD 成像`
     })
     workbenchTab.value = 'guide'
+    showWorkbench.value = true
   } catch (e) {
     await showAppAlert('数据采集失败', e.response?.data?.message || e.message || '电子显微镜未连接或无法成像，请检查 USB 后重试')
   }
@@ -570,6 +584,7 @@ async function onCheckStepData(values) {
     return
   }
   workbenchTab.value = 'guide'
+  showWorkbench.value = true
   await lab.submitStepData(values, { officialData: false, runCorrection: true, fromDevice: false })
 }
 
@@ -578,10 +593,9 @@ async function onSaveOfficialData(values) {
     await showAppAlert('实验已结束', '结束实验后不能再保存数据，仅可查看历史记录。')
     return
   }
+  const key = draftKey.value
   const ok = await lab.submitStepData(values, { officialData: true, runCorrection: false, fromDevice: false })
-  if (ok) {
-    dataFormValues.value = {}
-  }
+  if (ok) readingDrafts.value.delete(key)
 }
 
 async function onSelectSession(item) {
@@ -666,17 +680,19 @@ async function openReport() {
   touch-action: pan-y;
 }
 
-@media (max-width: 980px), (max-height: 760px) {
-  .lab-main {
-    padding-left: 8px;
-    padding-right: 8px;
-  }
+.lab-panes { display: none; }
+.workspace-frame { border: 0; border-top: 1px solid #e4e9f1; border-radius: 0; box-shadow: none; }
+@media (min-width: 821px) {
+  .workspace-frame-resizable { grid-template-columns: min(var(--workspace-left-width, 400px), 58%) 10px minmax(0, 1fr); }
+  .workspace-frame-collapsed-left .left-workzone-scroll { display: none; }
 }
-
 @media (max-width: 820px) {
-  .lab-main {
-    padding-left: 6px;
-    padding-right: 6px;
-  }
+  .lab-page { min-height: 0; }
+  .lab-panes { display: flex; padding-inline: 12px; background: white; border-top: 1px solid #e4e9f1; }
+  .lab-panes button { flex: 1; min-height: 36px; font-size: 14px; color: #53647b; border-bottom: 2px solid transparent; }
+  .lab-panes button[aria-pressed="true"] { @apply text-brand-700 border-brand-600 font-semibold; }
+  .workspace-frame { display: flex; }
+  .lab-steps, .lab-workbench { width: 100%; }
+  .step-collapsed-bar, .workspace-frame.show-workbench .lab-steps, .workspace-frame:not(.show-workbench) .lab-workbench { display: none; }
 }
 </style>

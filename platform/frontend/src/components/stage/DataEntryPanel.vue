@@ -2,16 +2,15 @@
   <StagePanel
     layout="single"
     title="原始数据"
-    desc="把纸上或实验台上的数据整理成一张表，后面的计算、体检与报告都从这里取数。"
   >
     <template #actions>
-      <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[13px]" :disabled="!sessionTable" @click="importFromSession">
+      <button type="button" class="btn-ghost px-3 py-1.5 rounded-md text-[14px]" :disabled="!sessionTable" @click="importFromSession">
         导入实验台数据
       </button>
-      <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[13px]" :disabled="empty" @click="exportCsv">
+      <button type="button" class="btn-ghost px-3 py-1.5 rounded-md text-[14px]" :disabled="empty" @click="exportCsv">
         导出 CSV
       </button>
-      <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[13px]" :disabled="empty || saving" @click="saveToLibrary">
+      <button type="button" class="btn-ghost px-3 py-1.5 rounded-md text-[14px]" :disabled="empty || saving" @click="saveToLibrary">
         {{ saving ? '存档中…' : '存入资料库' }}
       </button>
     </template>
@@ -24,19 +23,19 @@
           识别结果只做誊抄，不会修改你写下的数值，录入后务必自己核对一遍。
         </p>
         <div class="flex flex-wrap gap-2 mt-3">
-          <button type="button" class="btn-brand px-4 py-2 rounded-xl text-[13px] font-semibold" @click="fileInput?.click()">
+          <button type="button" class="btn-brand px-4 py-2 rounded-md text-[14px] font-semibold" @click="fileInput?.click()">
             拍照 / 选择图片
           </button>
           <button
             v-if="imageUrl"
             type="button"
-            class="btn-ghost px-4 py-2 rounded-xl text-[13px]"
+            class="btn-ghost px-4 py-2 rounded-md text-[14px]"
             :disabled="loading"
             @click="recognize"
           >
             {{ loading ? '识别中…' : '识别成表格' }}
           </button>
-          <button v-if="imageUrl" type="button" class="btn-ghost px-4 py-2 rounded-xl text-[13px]" @click="clearImage">
+          <button v-if="imageUrl" type="button" class="btn-ghost px-4 py-2 rounded-md text-[14px]" @click="clearImage">
             清除图片
           </button>
         </div>
@@ -60,9 +59,9 @@
       <div class="table-head">
         <h3 class="card-title">数据表</h3>
         <div class="flex flex-wrap gap-2">
-          <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[12.5px]" @click="onAddRow">加一行</button>
-          <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[12.5px]" @click="onAddColumn">加一列</button>
-          <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[12.5px]" @click="reset">清空</button>
+          <button type="button" class="btn-ghost px-3 py-1.5 rounded-md text-[14px]" @click="onAddRow">加一行</button>
+          <button type="button" class="btn-ghost px-3 py-1.5 rounded-md text-[14px]" @click="onAddColumn">加一列</button>
+          <button type="button" class="btn-ghost px-3 py-1.5 rounded-md text-[14px]" @click="reset">清空</button>
         </div>
       </div>
 
@@ -98,10 +97,10 @@
         表格改动会自动保存。整理好后可以直接到「计算与作图」按列取数，或到「数据体检」检查合理性。
       </p>
       <div class="flex flex-wrap gap-2 mt-3">
-        <button type="button" class="btn-brand px-4 py-2 rounded-xl text-[13px] font-semibold" :disabled="empty" @click="$emit('go', 'calc')">
+        <button type="button" class="btn-brand px-4 py-2 rounded-md text-[14px] font-semibold" :disabled="empty" @click="$emit('go', 'calc')">
           去计算与作图
         </button>
-        <button type="button" class="btn-ghost px-4 py-2 rounded-xl text-[13px]" :disabled="empty" @click="$emit('go', 'doctor')">
+        <button type="button" class="btn-ghost px-4 py-2 rounded-md text-[14px]" :disabled="empty" @click="$emit('go', 'doctor')">
           去数据体检
         </button>
       </div>
@@ -285,10 +284,10 @@ async function saveToLibrary() {
 <style scoped>
 .card-title { @apply text-[14px] font-bold text-ink-strong; }
 .card-desc { @apply text-[13px] text-ink-muted mt-1.5 leading-relaxed; }
-.err-text { @apply text-[12.5px] text-rose-600 mt-2; }
-.ok-text { @apply text-[12.5px] text-emerald-600 mt-2; }
+.err-text { @apply text-[13px] text-rose-600 mt-2; }
+.ok-text { @apply text-[13px] text-emerald-600 mt-2; }
 
-.ocr-card { @apply grid grid-cols-1 md:grid-cols-[1fr_240px] gap-4 rounded-2xl border border-line-soft bg-white p-5; }
+.ocr-card { @apply grid grid-cols-1 md:grid-cols-[1fr_240px] gap-4 rounded-lg border border-line-soft bg-white p-5; }
 .ocr-left { @apply min-w-0; }
 .ocr-right {
   @apply flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line-soft
@@ -298,9 +297,9 @@ async function saveToLibrary() {
 .upload-text { @apply text-[13px] text-ink-base font-medium mt-1; }
 .upload-sub { @apply text-[11.5px] text-ink-faint px-2; }
 .preview-img { @apply max-h-[200px] w-auto rounded-lg object-contain; }
-.warn-list { @apply mt-3 space-y-1 text-[12.5px] text-amber-700 list-disc pl-5; }
+.warn-list { @apply mt-3 space-y-1 text-[13px] text-amber-700 list-disc pl-5; }
 
-.table-card { @apply rounded-2xl border border-line-soft bg-white p-5; }
+.table-card { @apply rounded-lg border border-line-soft bg-white p-5; }
 .table-head { @apply flex flex-wrap items-center justify-between gap-3 mb-3; }
 .table-wrap { @apply overflow-x-auto border border-line-soft rounded-xl; }
 .grid-table { @apply w-full text-[13px] border-collapse; }

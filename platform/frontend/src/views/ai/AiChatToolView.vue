@@ -1,7 +1,7 @@
 <template>
   <AiToolShell :tool="tool">
     <template #actions>
-      <button type="button" class="btn-ghost px-3 py-2 rounded-xl text-xs font-semibold" @click="startNewConversation">
+      <button type="button" class="btn-ghost px-3 h-9 rounded-md text-sm font-semibold" :disabled="sending" @click="startNewConversation">
         新对话
       </button>
     </template>
@@ -20,7 +20,8 @@
       <Composer
         :suggestions="tool?.suggestions || []"
         :read-only="sending || !conversationId"
-        :loading="sending"
+        :loading-assist="sending"
+        text-only @stop="assistAbort?.abort()"
         @send="sendMessage"
       />
     </div>

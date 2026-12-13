@@ -3,13 +3,12 @@
     <StudentShellHeader />
 
     <main class="flex-1 min-h-0 flex flex-col">
-      <div class="tool-head shrink-0 px-6 py-4 bg-white border-b border-line-soft">
+      <div class="tool-head shrink-0 px-4 py-2 bg-white border-b border-line-soft">
         <div class="tool-head-inner">
           <div>
             <h1 class="text-[18px] font-bold text-ink-strong">{{ tool?.name || 'AI 助手' }}</h1>
-            <p class="text-[13px] text-ink-muted mt-1">{{ tool?.description || '' }}</p>
           </div>
-          <button type="button" class="btn-ghost px-3 py-2 rounded-xl text-xs font-semibold" @click="startNewConversation">
+          <button type="button" class="btn-ghost px-3 h-9 rounded-md text-sm font-semibold" :disabled="sending" @click="startNewConversation">
             新对话
           </button>
         </div>
@@ -30,7 +29,8 @@
         <Composer
           :suggestions="tool?.suggestions || []"
           :read-only="sending || !conversationId"
-          :loading="sending"
+          :loading-assist="sending"
+          text-only @stop="assistAbort?.abort()"
           @send="sendMessage"
         />
       </div>

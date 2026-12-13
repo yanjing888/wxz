@@ -19,6 +19,9 @@
     <!-- 加载/空 -->
     <template v-if="!selectedPair">
       <div v-if="loading" class="record-empty">加载中…</div>
+      <div v-else-if="loadError" class="record-empty" role="alert">
+        问答记录加载失败 <button type="button" class="h-9 ml-2 text-brand-700" @click="loadMessages">重试</button>
+      </div>
       <div v-else-if="!currentList.length" class="record-empty">
         暂无{{ activeList === 'helpful' ? '有帮助' : '无帮助' }}记录。
       </div>
@@ -78,6 +81,7 @@ const props = defineProps({
 })
 
 const loading = ref(false)
+const loadError = ref(false)
 const messages = ref([])
 const selectedPair = ref(null)
 const activeList = ref('helpful')
@@ -114,12 +118,14 @@ const notHelpfulPairs = computed(() => qaPairs.value.filter((p) => p.rating === 
 const currentList = computed(() => activeList.value === 'helpful' ? helpfulPairs.value : notHelpfulPairs.value)
 
 async function loadMessages() {
+  loadError.value = false
   if (!props.sessionId) { messages.value = []; return }
   loading.value = true
   try {
     const { data } = await sessionApi.messages(props.sessionId)
     messages.value = data || []
   } catch {
+    loadError.value = true
     messages.value = []
   } finally {
     loading.value = false
@@ -138,105 +144,23 @@ function formatTime(value) {
 </script>
 
 <style scoped>
-.chat-record-panel {
-  @apply bg-white;
-}
-
-/* ====== 两个列表切换 ====== */
-.record-tabs {
-  @apply flex border-b border-line-soft;
-}
-.record-tab {
-  @apply flex-1 py-2.5 text-[13px] font-semibold text-ink-faint transition-colors hover:text-ink-muted;
-  position: relative;
-}
-.record-tab.active {
-  @apply text-brand-600;
-}
-.record-tab.active::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 20%;
-  right: 20%;
-  height: 2px;
-  @apply bg-brand-600 rounded-full;
-}
-
-.record-empty {
-  @apply flex-1 flex items-center justify-center text-ink-faint text-[14px];
-}
-
-/* ====== 列表 ====== */
-.record-list {
-  @apply p-3 space-y-2;
-}
-.record-row {
-  @apply w-full text-left rounded-xl border border-line-soft bg-white p-3 transition-all hover:border-brand-300 hover:bg-brand-50;
-}
-.row-left {
-  @apply flex items-center gap-2 mb-1.5;
-}
-.row-step {
-  @apply text-[10px] font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded;
-}
-.row-time {
-  @apply text-[10px] text-ink-faint;
-}
-.row-question {
-  @apply text-[13px] text-ink-strong leading-snug mb-1;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-.row-answer {
-  @apply text-[12px] text-ink-faint leading-snug;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  overflow: hidden;
-}
-
-/* ====== 详情 ====== */
-.detail-top {
-  @apply flex items-center justify-between px-5 py-3 border-b border-line-soft;
-}
-.back-btn {
-  @apply flex items-center gap-1 text-[13px] font-semibold text-ink-muted hover:text-brand-600 transition-colors;
-}
-.back-icon {
-  width: 16px;
-  height: 16px;
-}
-.detail-time {
-  @apply text-[11px] text-ink-faint;
-}
-.detail-body {
-  @apply p-5 space-y-4;
-}
-.detail-step {
-  @apply text-[11px] font-bold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-md inline-block;
-}
-.detail-block {
-  @apply rounded-xl p-4;
-}
-.detail-q {
-  @apply bg-surface-soft border border-line-soft;
-}
-.detail-a {
-  @apply bg-brand-50 border border-brand-100;
-}
-.detail-role {
-  @apply block text-[10px] font-bold text-ink-faint uppercase tracking-wider mb-2;
-}
-.detail-block p {
-  @apply text-[13px] leading-relaxed;
-}
-.detail-q p {
-  @apply text-ink-strong;
-}
-.detail-a p {
-  @apply text-ink-base;
-}
+.chat-record-panel { background: white; color: #1b2a40; font-size: 14px; }
+.record-tabs { display: flex; padding-inline: 12px; gap: 12px; border-bottom: 1px solid #e4e9f1; }
+.record-tab { min-height: 36px; color: #53647b; border-bottom: 2px solid transparent; }
+.record-tab.active { @apply text-brand-700 border-brand-600 font-semibold; }
+.record-empty { padding: 16px; color: #53647b; }
+.record-row { @apply w-full text-left hover:bg-brand-50; padding: 12px 16px; border-bottom: 1px solid #e4e9f1; }
+.row-left, .detail-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.row-step, .detail-step { @apply text-brand-700; }
+.row-time, .detail-time { font-size: 13px; color: #53647b; }
+.row-question, .row-answer { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; margin-top: 4px; }
+.row-answer { -webkit-line-clamp: 1; color: #53647b; }
+.detail-top { padding: 4px 16px; border-bottom: 1px solid #e4e9f1; }
+.back-btn { @apply flex items-center gap-1 h-9 text-brand-700; }
+.back-icon { width: 16px; height: 16px; }
+.detail-body { padding: 12px 16px; }
+.detail-block { padding-block: 12px; }
+.detail-block + .detail-block { border-top: 1px solid #e4e9f1; }
+.detail-role { display: block; color: #53647b; font-weight: 600; margin-bottom: 4px; }
+.detail-block p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
 </style>

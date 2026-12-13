@@ -1,9 +1,8 @@
 <template>
   <StagePanel
     title="误差溯源"
-    desc="读取本次实验每一步的提交数据、纠错记录与环境检查结果，反推偏差来自哪一步。"
     empty-title="选择实验会话开始溯源"
-    empty-hint="这是本平台独有的能力——它看得到你实验过程中的每一次纠错和校验，而不是泛泛罗列误差来源。"
+    empty-hint="分析将结合已提交的数据和纠错记录。"
   >
     <template #input>
       <section>
@@ -14,7 +13,7 @@
             {{ formatSessionTime(s.endTime || s.startTime) }} · {{ s.status === 'FINISHED' ? '已完成' : '进行中' }}
           </option>
         </select>
-        <p v-if="!sessions.length" class="field-hint">本实验暂无记录。请先到「实验操作」完成一次实验。</p>
+        <p v-if="!sessions.length" class="field-hint">请先在实验台完成本实验。</p>
       </section>
 
       <section>
@@ -221,19 +220,19 @@ function renderMd(text) {
 }
 
 .section-title { @apply text-[14px] font-bold text-ink-strong mb-3; }
-.evidence-grid { @apply grid grid-cols-4 gap-2 mb-4; }
+.evidence-grid { @apply grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4; }
 .ev-card { @apply flex flex-col items-center rounded-xl border border-line-soft bg-surface-soft/60 py-3; }
 .ev-card--alert { @apply border-amber-200 bg-amber-50; }
 .ev-num { @apply text-[19px] font-bold text-ink-strong; }
-.ev-label { @apply text-[11.5px] text-ink-muted mt-0.5; }
+.ev-label { @apply text-[13px] text-ink-muted mt-0.5; }
 
 .suspect-list { @apply space-y-2; }
 .suspect-item { @apply flex gap-3 rounded-xl border border-line-soft bg-white p-3; }
 .suspect-tag {
   @apply shrink-0 h-5 px-2 rounded text-[11px] font-bold bg-amber-100 text-amber-700 flex items-center mt-0.5;
 }
-.suspect-title { @apply text-[13.5px] font-semibold text-ink-strong; }
-.suspect-detail { @apply text-[12.5px] text-ink-muted mt-0.5 leading-relaxed; }
+.suspect-title { @apply text-[14px] font-semibold text-ink-strong; }
+.suspect-detail { @apply text-[13px] text-ink-muted mt-0.5 leading-relaxed; }
 
 .ai-section { @apply mt-5 pt-4 border-t border-line-soft; }
 .warn-tag { @apply text-[11px] px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100; }
