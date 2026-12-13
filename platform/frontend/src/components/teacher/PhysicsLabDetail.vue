@@ -2,7 +2,7 @@
   <dialog ref="dialog" aria-labelledby="physics-detail-title" @close="emit('close')">
     <header>
       <div>
-        <h2 id="physics-detail-title">{{ row.name }} · {{ experimentName }}</h2>
+        <h2 id="physics-detail-title">{{ row.studentName }} · {{ experimentName }}</h2>
         <p>{{ row.username }} · {{ row.studentClass }}</p>
       </div>
       <select v-model="id" aria-label="选择仿真记录">
