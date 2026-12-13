@@ -13,22 +13,21 @@
     <p v-if="simulationError" class="export-error" role="status">{{ simulationError }}</p>
     <div class="table-scroll">
       <table><thead><tr><th>序号</th><th>姓名</th><th>学号</th><th>班级</th><th><button @click="sort('startTime')">开始时间 {{ arrow('startTime') }}</button></th><th><button @click="sort('reportSubmittedAt')">报告提交时间 {{ arrow('reportSubmittedAt') }}</button></th><th>实验用时</th>
-        <th>预习题 / 40</th><th>仿真总分 / 100</th><th>预习分析</th>
+        <th>仿真总分 / 100</th><th>预习分析</th>
         <th><button @click="sort('teacherScore')">实验报告得分 {{ arrow('teacherScore') }}</button></th><th><button @click="sort('aiReviewScore')">AI 得分 {{ arrow('aiReviewScore') }}</button></th><th><button @click="sort('processScore')">过程考核总分 {{ arrow('processScore') }}</button></th><th>实验报告状态</th><th class="actions">操作</th></tr></thead>
         <tbody><tr v-for="(row, index) in reportItems" :key="row.userId + '|' + row.studentClass">
           <td class="row-index">{{ String(reportOffset + index + 1).padStart(2, '0') }}</td><td class="name">{{ row.studentName }}</td><td class="student-id">{{ row.username || '—' }}</td><td><span class="class-tag">{{ row.studentClass || '未分班' }}</span></td>
           <td class="date-cell">{{ time(row.startTime) }}</td><td class="date-cell">{{ row.submitted ? time(row.report?.reportSubmittedAt) : '—' }}</td><td class="duration">{{ row.sessionId ? duration(row.minutesOnSession) : '—' }}</td>
-          <td class="score-cell">{{ row.simulation?.knowledgeScore ?? '—' }}</td>
           <td class="score-cell">{{ row.simulation?.totalScore ?? '—' }}</td>
           <td><button v-if="row.simulation?.hasResult" class="prep-state" :class="row.simulation.passed ? 'passed' : row.simulation.totalScore != null ? 'failed' : 'answered'" @click="emit('simulation', row)">{{ row.simulation.passed ? '已通过 · 查看详情' : row.simulation.totalScore != null ? '未通过 · 查看详情' : '已答题 · 查看详情' }}</button><span v-else class="missing">{{ simulationError ? '暂时无法读取' : row.simulation?.completed ? '已完成 · 暂无明细' : '暂无结果' }}</span></td>
           <td class="score-cell" :class="{ missing: row.report?.teacherScore == null }">{{ row.report?.teacherScore ?? '—' }}</td><td class="score-cell ai-score" :class="{ missing: row.report?.aiReviewScore == null }">{{ row.report?.aiReviewScore ?? '—' }}</td><td class="score-cell"><button v-if="sessionId(row)" class="process-score" :class="{ ungraded: (row.report?.processScore ?? row.processScore) == null }" @click="emit('process', row)">{{ row.report?.processScore ?? row.processScore ?? '待评价' }}</button><span v-else class="missing">—</span></td>
           <td><span class="state" :class="row.report?.gradingCompleted ? 'graded' : row.submitted ? 'pending' : ''"><i />{{ row.report?.gradingCompleted ? '已批改' : row.submitted ? '待批改' : '未提交' }}</span></td>
           <td class="actions"><div class="action-links"><ProcessRecordDownload :disabled="row.report?.status !== 'FINISHED' && row.status !== 'FINISHED'" :session-id="sessionId(row)" teacher compact /><button class="row-review" :disabled="!row.submitted" @click="emit('review', row)">{{ row.report?.gradingCompleted ? '查看报告' : '去批改' }}</button><button class="text-link" :disabled="!sessionId(row)" @click="emit('process', row)">过程详情</button><button class="text-link download-link" :disabled="!row.submitted" @click="emit('download', row)">下载报告</button></div></td>
-        </tr><tr v-if="!visibleRows.length"><td colspan="15" class="empty">{{ loading ? '加载中…' : '暂无符合条件的记录' }}</td></tr></tbody>
+        </tr><tr v-if="!visibleRows.length"><td colspan="14" class="empty">{{ loading ? '加载中…' : '暂无符合条件的记录' }}</td></tr></tbody>
       </table>
     </div>
     <ListPagination v-model:page="reportPage" v-model:page-size="reportSize" :total="reportTotal" />
-    <footer><span>共 <b>{{ visibleRows.length }}</b> 条记录 · {{ classes.length }} 个教学班</span><span>预习题满分 40，其余成绩满分 100 分</span></footer>
+    <footer><span>共 <b>{{ visibleRows.length }}</b> 条记录 · {{ classes.length }} 个教学班</span></footer>
   </section>
 </template>
 <script setup>
