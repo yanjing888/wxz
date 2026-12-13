@@ -40,10 +40,14 @@ export function studentResults(students, attempts, code) {
   }
   return students.filter(s => s.assignedExperimentCodes?.includes(code)).map(student => {
     const list = (history.get(key(student)) || []).sort((a, b) => b.attemptNo - a.attemptNo)
+    const latest = list[0], best = bestAttempt(list)
     return {
-      key: key(student), studentClass: student.studentClass || '未分班',
-      name: student.displayName || student.username, username: student.username,
-      attempts: list, latest: list[0], best: bestAttempt(list)
+      userId: student.userId, studentClass: student.studentClass || '未分班',
+      studentName: student.displayName || student.username, username: student.username,
+      attempts: list, latest, best,
+      // A new attempt changes progress immediately, but only a submission can change the grade.
+      latestStatus: statusOf(latest),
+      simulation: { totalScore: best?.score, passed: best?.passed }
     }
   })
 }

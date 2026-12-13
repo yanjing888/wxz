@@ -61,22 +61,50 @@ function mount(file, props, get) {
   return { app, state: app._instance.setupState, props: app._instance.props }
 }
 const settle = async () => { await Vue.nextTick(); await Promise.resolve(); await Vue.nextTick() }
-const table = mount('PhysicsLabTable.vue', { students, experimentCode: 'gamma', experimentName: '仿真' }, async () => ({ data: attempts }))
+let exported
+const table = mount('TeacherReportTable.vue', { standalone: true, rows, onExportGrades: selection => { exported = selection } })
 await settle()
-assert.equal(table.state.items[0].current.id, 'three')
+const retake = table.state.reportItems[0]
+assert.equal(retake.latest.id, 'three')
+assert.equal(retake.latestStatus, 'active')
+assert.equal(retake.simulation.totalScore, 90)
+assert.equal(retake.best.id, 'one')
+assert.equal(retake.userId, student.userId)
+assert.equal(retake.studentName, student.displayName)
+assert.equal(table.state.reportItems[2].simulation.totalScore, 0)
+assert.equal(table.state.reportItems[1].simulation.totalScore, undefined)
+table.state.status = 'passed'
+assert.deepEqual(table.state.visibleRows.map(r => r.userId), [1], 'A retake must not invalidate the graded submission')
 table.state.status = 'missing'
-assert.equal(table.state.total, 1)
-table.props.grades = true
-await settle()
-assert.equal(table.state.items[0].current.id, 'one')
-table.state.sort('score')
-assert.deepEqual(table.state.items.map(row => row.username), ['0001', '0003', '0002'])
+assert.equal(table.state.reportTotal, 1)
+table.state.status = 'all'
+table.state.sort('totalScore')
+assert.deepEqual(table.state.reportItems.map(row => row.username), ['0001', '0003', '0002'])
+table.state.reportSize = 1
+table.state.exportGrades()
+assert.equal(exported.rows.length, 3, 'Export includes every filtered page')
 table.state.className = '三班'
-assert.equal(table.state.total, 1)
+assert.equal(table.state.reportTotal, 1)
+table.state.exportGrades()
+assert.equal(exported.scope, '三班')
+assert.deepEqual(exported.rows.map(row => row.userId), [3])
+exported = null
+table.props.loadError = '名单加载失败'
+table.props.rows = []
+await settle()
+table.state.exportGrades()
+assert.equal(exported, null)
+assert.deepEqual(table.state.classes, ['三班'])
+table.props.rows = rows
+table.props.loadError = ''
+await settle()
+table.state.exportGrades()
+assert.equal(exported.scope, '三班')
+assert.deepEqual(exported.rows.map(row => row.userId), [3])
 table.state.className = ''
 let complete
 const waiting = new Promise(resolve => { complete = resolve })
-const detail = mount('PhysicsLabDetail.vue', { row: table.state.items[0], experimentName: '仿真' },
+const detail = mount('PhysicsLabDetail.vue', { row: { ...retake, current: retake.best }, experimentName: '仿真' },
   async url => url.endsWith('/one') ? waiting : { data: { ...attempts[2], result: null } })
 detail.state.id = 'three'
 await settle()

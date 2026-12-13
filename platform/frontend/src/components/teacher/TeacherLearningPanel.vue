@@ -13,19 +13,35 @@
         <p v-if="detailError" class="learning-error" role="alert">{{ detailError }}</p>
         <div v-if="detailLoading" class="learning-empty">加载中…</div>
         <template v-else-if="detail">
-          <div class="individual-summary"><div><span>个人积分</span><strong>{{ detail.totalPoints }}</strong></div><div><span>{{ experimentCode ? '报告成绩' : '报告均分' }}</span><strong>{{ detail.averageScore ?? '—' }}</strong></div><div><span>班级排名</span><strong>{{ selectedRanking?.rank || '—' }}</strong></div></div>
+          <div class="individual-summary">
+            <div><span>个人积分</span><strong>{{ detail.totalPoints }}</strong></div>
+            <div v-if="simulationRecord"><span>仿真总分 / 100</span><strong>{{ simulationRecord.simulationScore ?? '—' }}</strong></div>
+            <div v-else><span>{{ experimentCode ? '报告成绩' : '报告均分' }}</span><strong>{{ detail.averageScore ?? '—' }}</strong></div>
+            <div><span>班级排名</span><strong>{{ selectedRanking?.rank || '—' }}</strong></div>
+          </div>
           <div class="individual-records">
             <article v-for="record in detailItems" :key="record.code" class="individual-record">
-              <header><h3>{{ record.name }}</h3><span class="status-label">{{ learningState(record.state) }}</span></header>
-              <ol class="record-milestones"><li v-for="step in recordMilestones(record)" :key="step.label" :class="{ completed: step.done }"><span class="milestone-dot"><svg v-if="step.done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 8 3 3 7-7" /></svg></span><strong>{{ step.label }}</strong><span>{{ step.status }}</span></li></ol>
-              <dl class="record-dates"><div><dt>分配时间</dt><dd>{{ learningDate(record.assignedAt) }}</dd></div><div><dt>实验完成时间</dt><dd>{{ learningDate(record.finishedAt) }}</dd></div><div><dt>报告截止时间</dt><dd>{{ learningDate(record.dueAt) }}</dd></div><div><dt>批阅时间</dt><dd>{{ learningDate(record.gradedAt) }}</dd></div></dl>
+              <header><h3>{{ record.name }}</h3><span class="status-label">{{ recordStatus(record) }}</span></header>
+              <ol v-if="!record.simulationOnly" class="record-milestones"><li v-for="step in recordMilestones(record)" :key="step.label" :class="{ completed: step.done }"><span class="milestone-dot"><svg v-if="step.done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 8 3 3 7-7" /></svg></span><strong>{{ step.label }}</strong><span>{{ step.status }}</span></li></ol>
+              <dl class="record-dates">
+                <div><dt>分配时间</dt><dd>{{ learningDate(record.assignedAt) }}</dd></div>
+                <template v-if="record.simulationOnly">
+                  <div v-if="experimentCode"><dt>仿真提交</dt><dd>{{ record.simulationScore == null ? '待提交' : '已提交' }}</dd></div>
+                  <div v-else><dt>仿真总分 / 100</dt><dd>{{ record.simulationScore ?? '—' }}</dd></div>
+                </template>
+                <template v-else>
+                  <div><dt>实验完成时间</dt><dd>{{ learningDate(record.finishedAt) }}</dd></div>
+                  <div><dt>报告截止时间</dt><dd>{{ learningDate(record.dueAt) }}</dd></div>
+                  <div><dt>批阅时间</dt><dd>{{ learningDate(record.gradedAt) }}</dd></div>
+                </template>
+              </dl>
               <section class="individual-points"><h4>积分明细 <span>{{ record.points }} 分</span></h4><div v-if="record.pointItems.length" class="individual-point-list"><div v-for="item in record.pointItems" :key="item.label"><span>{{ item.label }}</span><strong>+{{ item.points }}</strong></div></div><p v-else class="individual-empty">暂无积分记录</p></section>
-              <div v-if="record.graded || record.reflection" class="individual-feedback"><section><h4>教师评语</h4><p>{{ record.comment || '暂无评语' }}</p></section><section><h4>学生订正 <span class="status-label" :class="{ complete: record.reflectionCurrent }">{{ record.reflectionCurrent ? '已订正' : record.reflection ? '待更新' : '待订正' }}</span></h4><p>{{ record.reflection || '暂无订正' }}</p><div v-if="record.reflectionAt" class="record-time">{{ learningDate(record.reflectionAt) }}</div></section></div>
+              <div v-if="!record.simulationOnly && (record.graded || record.reflection)" class="individual-feedback"><section><h4>教师评语</h4><p>{{ record.comment || '暂无评语' }}</p></section><section><h4>学生订正 <span class="status-label" :class="{ complete: record.reflectionCurrent }">{{ record.reflectionCurrent ? '已订正' : record.reflection ? '待更新' : '待订正' }}</span></h4><p>{{ record.reflection || '暂无订正' }}</p><div v-if="record.reflectionAt" class="record-time">{{ learningDate(record.reflectionAt) }}</div></section></div>
             </article>
             <div v-if="!detail.records.length" class="learning-empty">暂无已分配实验</div>
           </div>
           <ListPagination v-model:page="detailPage" v-model:page-size="detailSize" :total="detailTotal" />
-          <details class="individual-abilities"><summary>个人能力记录</summary><dl><div v-for="dimension in detail.dimensions" :key="dimension.key"><dt>{{ dimension.label }}</dt><dd>{{ dimension.value ?? '—' }}</dd></div></dl></details>
+          <details class="individual-abilities"><summary>个人能力记录</summary><dl><div v-for="dimension in detailDimensions" :key="dimension.key"><dt>{{ dimension.label }}</dt><dd>{{ dimension.value ?? '—' }}</dd></div></dl></details>
         </template>
       </section>
     </div>
@@ -44,6 +60,10 @@ const props = defineProps({ experimentCode: { type: String, default: '' } })
 const dashboard = ref(null), className = ref(''), search = ref(''), loading = ref(false), error = ref(''), rulesOpen = ref(false)
 const detailOpen = ref(false), detail = ref(null), detailLoading = ref(false), detailError = ref(''), detailPanel = ref(null)
 const selectedRanking = ref(null)
+const simulationRecord = computed(() => detail.value?.records.find(record => record.simulationOnly && record.code === props.experimentCode))
+const detailDimensions = computed(() => simulationRecord.value
+  ? detail.value.dimensions.filter(item => item.key === 'preparation' || item.key === 'execution')
+  : detail.value?.dimensions)
 const filtered = computed(() => (dashboard.value?.leaderboard || []).filter(row => !search.value || (row.name + ' ' + row.username).toLowerCase().includes(search.value.toLowerCase())))
 const statCards = computed(() => dashboard.value ? [
   { key: 'students', label: props.experimentCode ? '已分配人数' : '班级人数', value: dashboard.value.studentCount, tone: 'metric-indigo', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M14 3.13a4 4 0 0 1 0 7.75M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z' },
@@ -69,6 +89,12 @@ async function openDetail(row) {
   finally { if (run === detailSequence) detailLoading.value = false }
 }
 function closeDetail() { detailSequence++; detailOpen.value = false; detail.value = null; selectedRanking.value = null }
+function recordStatus(record) {
+  if (!record.simulationOnly) return learningState(record.state)
+  if (record.finished) return '仿真已通过'
+  if (record.simulationScore != null) return '仿真未通过'
+  return record.currentTask ? '当前任务' : '待开始'
+}
 function recordMilestones(record) {
   return [
     { label: '实验准备', done: record.prepared, status: record.prepared ? '已完成' : '未完成' },

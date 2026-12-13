@@ -32,7 +32,7 @@ export function physicsGradesWorkbook(name, rows) {
   const summary = [[...identity, '考核结果', '成绩（百分制）', '计分记录', '提交时间', '尝试次数', '最近状态']]
   const history = [[...identity, '第几次', '状态', '得分', '是否计分', '完成步骤', '总步骤', '测量次数', '违规次数', '用时（秒）', '开始时间', '更新时间', '提交时间']]
   for (const row of rows) {
-    const student = [name, row.studentClass, String(row.username), row.name]
+    const student = [name, row.studentClass, String(row.username), row.studentName]
     const best = row.best
     summary.push([...student, statusLabels[statusOf(best || row.latest)], best?.score, best?.attemptNo,
       dateTime(best?.submittedAt), row.attempts.length, statusLabels[statusOf(row.latest)]])
