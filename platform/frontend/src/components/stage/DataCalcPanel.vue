@@ -1,6 +1,7 @@
 <template>
   <StagePanel
     title="计算与作图"
+    desc="结果由本地算法算出，数值可直接写进报告；AI 只在你需要时补充说明。"
     empty-title="选一个计算工具"
     empty-hint="在左侧选择工具、填入数据后点击开始计算。数据可以从「原始数据」表按列导入。"
   >
@@ -366,7 +367,7 @@ function renderMd(text) {
 .field-textarea { @apply w-full rounded-lg border border-line-soft px-3 py-2 text-[14px]; }
 .field-hint { @apply text-[12px] text-ink-faint mt-1.5 leading-relaxed; }
 .err-text { @apply text-[12px] text-rose-600; }
-.ok-text { @apply text-[13px] text-emerald-600 mt-2; }
+.ok-text { @apply text-[12.5px] text-emerald-600 mt-2; }
 
 .mode-list { @apply space-y-2; }
 .mode-btn {
@@ -374,12 +375,12 @@ function renderMd(text) {
     hover:border-brand-200 transition-colors;
 }
 .mode-btn--active { @apply border-brand-400 bg-brand-50; }
-.mode-name { @apply text-[14px] font-bold text-ink-strong; }
+.mode-name { @apply text-[13.5px] font-bold text-ink-strong; }
 .mode-desc { @apply text-[11.5px] text-ink-muted mt-0.5; }
 
 .chip-row { @apply flex flex-wrap gap-2; }
 .chip {
-  @apply px-3 py-1.5 rounded-md text-[14px] border border-line-soft bg-surface-soft
+  @apply px-3 py-1.5 rounded-lg text-[12.5px] border border-line-soft bg-surface-soft
     hover:border-brand-200 transition-colors;
 }
 

@@ -1,22 +1,67 @@
 <template>
-  <section class="step-controls" aria-label="步骤导航">
-    <div class="step-heading">
-      <span class="progress">{{ activeStep }} / {{ menuLabels.length }}</span>
-      <h2>{{ step?.title || menuLabels[activeStep - 1] || '实验步骤' }}</h2>
-      <button class="collapse-step" type="button" title="收起步骤引导" aria-label="收起步骤引导" @click="$emit('collapse')">
-        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
-      </button>
+  <section class="shrink-0 px-5 pt-5 pb-4">
+    <div class="flex items-start justify-between gap-2 mb-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="workzone-eyebrow">STEP {{ String(activeStep).padStart(2, '0') }} / {{ String(menuLabels.length).padStart(2, '0') }}</span>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-ink-muted hover:text-brand-600 hover:bg-brand-50 transition-colors btn-active-scale"
+          title="查看本步骤仪器操作要点"
+          @click="$emit('instrument-guide')"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+          仪器速查
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-ink-muted hover:text-brand-600 hover:bg-brand-50 transition-colors btn-active-scale"
+          title="查看本步骤操作教程"
+          @click="$emit('tutorial')"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          本步骤教程
+        </button>
+        <button
+          type="button"
+          class="flex items-center justify-center w-6 h-6 rounded-lg text-ink-muted hover:text-brand-600 hover:bg-brand-50 transition-colors shrink-0"
+          title="收起步骤引导"
+          @click="$emit('collapse')"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+      </div>
     </div>
-    <div class="step-actions">
-      <button type="button" :disabled="activeStep <= 1" @click="$emit('select', activeStep - 1)">上一步</button>
+
+    <div class="fade-in-up" :key="activeStep">
+      <h3 class="text-[18px] font-bold text-ink-strong leading-snug tracking-tight">{{ step?.title || '—' }}</h3>
+    </div>
+
+    <div class="mt-3 flex items-center justify-between">
       <button
         type="button"
+        class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-ink-muted hover:text-brand-600 hover:bg-brand-50 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-muted transition-all btn-active-scale"
+        :disabled="activeStep <= 1"
+        @click="$emit('select', activeStep - 1)"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        上一步
+      </button>
+      <button
+        type="button"
+        class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-ink-muted hover:text-brand-600 hover:bg-brand-50 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-muted transition-all btn-active-scale"
         :disabled="activeStep >= menuLabels.length || !canAdvance"
-        :title="canAdvance ? '进入下一步' : '提交本步检查材料后继续，关键检查点需教师确认'"
+        :title="canAdvance ? '进入下一步' : '请先提交本步检查材料；关键检查点需教师确认'"
         @click="$emit('select', activeStep + 1)"
-      >下一步</button>
-      <button type="button" @click="$emit('instrument-guide')">仪器速查</button>
-      <button type="button" @click="$emit('tutorial')">步骤教程</button>
+      >
+        下一步
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+      </button>
     </div>
   </section>
 </template>
@@ -32,15 +77,3 @@ defineProps({
 
 defineEmits(['select', 'tutorial', 'instrument-guide', 'collapse'])
 </script>
-
-<style scoped>
-.step-controls { padding: 12px 16px 0; color: #1b2a40; }
-.step-heading { display: flex; align-items: center; gap: 10px; }
-.progress { @apply text-brand-700 tabular-nums text-sm font-semibold shrink-0; }
-.step-heading h2 { flex: 1; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
-.step-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin-top: 4px; }
-.step-controls button { @apply text-brand-700 text-sm rounded-md disabled:opacity-40 disabled:cursor-not-allowed; min-height: 36px; padding-inline: 4px; }
-.step-controls button:not(:disabled):hover { @apply bg-brand-50; }
-.step-controls .collapse-step { display: grid; place-items: center; width: 36px; color: #53647b; margin-right: -8px; }
-@media (max-width: 820px) { .step-controls .collapse-step { display: none; } }
-</style>

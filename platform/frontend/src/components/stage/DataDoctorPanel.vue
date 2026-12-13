@@ -1,6 +1,7 @@
 <template>
   <StagePanel
     title="数据体检"
+    desc="先做本地检查看数据本身，再让 AI 判断在物理上是否说得通。"
     empty-title="先做一次本地体检"
     empty-hint="粘贴或从数据表导入一组重复测量值，系统会立即给出离散度、离群值与有效数字检查结果，无需等待 AI。"
   >
@@ -74,7 +75,7 @@
       <div class="ai-section">
         <div class="flex items-center justify-between gap-3 mb-2">
           <h3 class="ai-title">物理合理性判断</h3>
-          <button type="button" class="btn-ghost px-4 py-1.5 rounded-md text-[14px]" :disabled="loading" @click="askAi">
+          <button type="button" class="btn-ghost px-4 py-1.5 rounded-lg text-[13px]" :disabled="loading" @click="askAi">
             {{ loading ? '分析中…' : aiText ? '重新分析' : '让 AI 判断' }}
           </button>
         </div>
@@ -85,10 +86,10 @@
       </div>
 
       <div v-if="showNextActions" class="next-row">
-        <button type="button" class="btn-ghost px-4 py-2 rounded-md text-[14px]" @click="$emit('go', 'calc')">
+        <button type="button" class="btn-ghost px-4 py-2 rounded-lg text-[13px]" @click="$emit('go', 'calc')">
           去算不确定度
         </button>
-        <button type="button" class="btn-ghost px-4 py-2 rounded-md text-[14px]" @click="$emit('go', 'trace')">
+        <button type="button" class="btn-ghost px-4 py-2 rounded-lg text-[13px]" @click="$emit('go', 'trace')">
           偏差较大？去误差溯源
         </button>
       </div>
@@ -195,7 +196,7 @@ function renderMd(text) {
 
 .chip-row { @apply flex flex-wrap gap-2; }
 .chip {
-  @apply px-3 py-1.5 rounded-md text-[14px] border border-line-soft bg-surface-soft
+  @apply px-3 py-1.5 rounded-lg text-[12.5px] border border-line-soft bg-surface-soft
     hover:border-brand-200 transition-colors;
 }
 
@@ -204,7 +205,7 @@ function renderMd(text) {
 .score-card--warn { @apply bg-amber-50 border-amber-100; }
 .score-card--error { @apply bg-rose-50 border-rose-100; }
 .score-title { @apply text-[15px] font-bold text-ink-strong; }
-.score-sub { @apply text-[13px] text-ink-muted mt-0.5; }
+.score-sub { @apply text-[12.5px] text-ink-muted mt-0.5; }
 .score-stat { @apply flex flex-col items-end gap-0.5 text-[12px] font-mono text-ink-base; }
 
 .check-list { @apply space-y-2; }
@@ -218,8 +219,8 @@ function renderMd(text) {
 .check-item--ok .check-mark { @apply bg-emerald-500; }
 .check-item--warn .check-mark { @apply bg-amber-500; }
 .check-item--error .check-mark { @apply bg-rose-500; }
-.check-title { @apply text-[14px] font-semibold text-ink-strong; }
-.check-detail { @apply text-[13px] text-ink-muted mt-0.5 leading-relaxed; }
+.check-title { @apply text-[13.5px] font-semibold text-ink-strong; }
+.check-detail { @apply text-[12.5px] text-ink-muted mt-0.5 leading-relaxed; }
 
 .ai-section { @apply mt-5 pt-4 border-t border-line-soft; }
 .ai-title { @apply text-[14px] font-bold text-ink-strong; }

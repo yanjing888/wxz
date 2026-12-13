@@ -1,24 +1,13 @@
 <template>
   <nav class="list-pagination" :class="{ compact }" aria-label="列表分页">
-    <span class="range" role="status">{{ total ? (page - 1) * pageSize + 1 + '–' + Math.min(page * pageSize, total) : 0 }} / {{ total }} 条</span>
+    <span>共 {{ total }} 条</span>
     <select :value="pageSize" aria-label="每页条数" :disabled="disabled" @change="$emit('update:pageSize', Number($event.target.value))">
       <option v-for="size in [10, 20, 50]" :key="size" :value="size">{{ size }} 条/页</option>
     </select>
-    <div v-if="pages > 1" class="controls">
-      <button type="button" :disabled="disabled || page <= 1" aria-label="上一页" title="上一页" @click="$emit('update:page', page - 1)">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg>
-      </button>
-      <div v-if="!compact && pages <= 5" class="pages">
-        <button v-for="n in pages" :key="n" type="button" :disabled="disabled" :aria-current="page === n ? 'page' : undefined" @click="$emit('update:page', n)">{{ n }}</button>
-      </div>
-      <label v-else class="page-position">
-        <input v-if="!compact" type="number" min="1" :max="pages" :value="page" :disabled="disabled" aria-label="跳转页码" @change="jump" @keydown.enter="$event.target.blur()" />
-        <span v-else>{{ page }}</span> / {{ pages }}
-      </label>
-      <button type="button" :disabled="disabled || page >= pages" aria-label="下一页" title="下一页" @click="$emit('update:page', page + 1)">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg>
-      </button>
-    </div>
+    <button type="button" :disabled="disabled || page <= 1" @click="$emit('update:page', page - 1)">上一页</button>
+    <span class="page-position">{{ page }} / {{ pages }}</span>
+    <button type="button" :disabled="disabled || page >= pages" @click="$emit('update:page', page + 1)">下一页</button>
+    <label v-if="!compact">跳至 <input type="number" min="1" :max="pages" :value="page" :disabled="disabled" aria-label="跳转页码" @change="jump" @keydown.enter="$event.target.blur()" /> 页</label>
   </nav>
 </template>
 <script setup>
@@ -32,29 +21,9 @@ function jump(event) {
 }
 </script>
 <style scoped>
-.list-pagination,.page-position,.pages,.controls { display:flex; align-items:center; gap:6px }
-.list-pagination { flex:none; flex-wrap:wrap; justify-content:flex-end; padding:10px 20px; background:#fff; border-top:1px solid #e4e9f1; font-size:13px; color:#53647b; font-variant-numeric:tabular-nums; container:pagination / inline-size }
-.range { margin-right:auto; white-space:nowrap }
-button,input,select { font:inherit; border:1px solid #dbe2ec; border-radius:6px; background:#fff; height:32px; padding:0 8px; color:#334155 }
-button { display:grid; place-items:center; width:32px; padding:0 }
-select { margin-right:8px; cursor:pointer }
-svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.6 }
-.pages button { border-color:transparent }
-button:not(:disabled):hover,button[aria-current] { color:#4338ca; background:#eef2ff }
-button[aria-current] { font-weight:600 }
-button:disabled { opacity:.4; cursor:not-allowed }
-input { width:58px; text-align:center }
-:focus-visible { outline:2px solid #818cf8; outline-offset:1px }
-.list-pagination.compact { padding:10px 12px }
-.compact .range { flex:1 0 45% }
-.compact select { margin-right:0 }
-.compact .controls { flex:1 0 100%; justify-content:space-between }
-@container pagination (max-width:465px) {
-  .range { flex:1 0 45% }
-  select { margin:0 }
-  .controls { flex:1 0 100%; justify-content:space-between }
-  .pages,.page-position { justify-content:center; gap:3px }
-  button,select,input { min-height:36px }
-}
-@media(max-width:640px) { .list-pagination { padding:7px 12px } }
+.list-pagination{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;flex-shrink:0;padding:12px 16px;background:#fff;color:#64748b;font-size:12px;line-height:1.5;border-top:1px solid #e2e8f0}
+.list-pagination button,.list-pagination select,.list-pagination input{font:inherit;color:#475569;border:1px solid #dbe2ec;border-radius:5px;background:#fff;padding:5px 8px;min-height:30px}
+.list-pagination button:not(:disabled):hover{color:#4f46e5;border-color:#a5b4fc;background:#f5f3ff}.list-pagination button:disabled{opacity:.4;cursor:not-allowed}.list-pagination input{width:48px;text-align:center}.list-pagination label{display:flex;align-items:center;gap:5px}.page-position{font-variant-numeric:tabular-nums;color:#334155}.list-pagination :focus-visible{outline:2px solid #818cf8;outline-offset:2px}
+@media(max-width:600px){.list-pagination{justify-content:center;gap:7px;padding:10px}.list-pagination label{display:none}}
+.list-pagination.compact{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:12px}.compact>span:first-child{grid-column:1/3}.compact>select{grid-column:3;max-width:100%;padding-left:4px;padding-right:4px}.compact>button{padding:5px 6px}.compact>.page-position{text-align:center}
 </style>

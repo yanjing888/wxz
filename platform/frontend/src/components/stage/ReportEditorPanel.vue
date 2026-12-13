@@ -4,7 +4,7 @@
       <div class="text-center max-w-md px-6">
         <p class="text-ink-strong font-semibold mb-2">还没有可用的实验记录</p>
         <p class="text-[13px] text-ink-muted">
-          请先在实验台完成实验。
+          请先到「实验台」完成本实验，系统会自动填入步骤、数据与知识要点。
         </p>
       </div>
     </div>
@@ -14,13 +14,14 @@
         ref="reportFrame"
         class="report-frame-resizable flex-1 min-h-0 min-w-0"
         :style="reportColumns"
-        :class="{ 'show-assistant': showAssistant }"
       >
       <!-- ===== 左栏：报告编辑 ===== -->
       <div class="report-main min-w-0 min-h-0 flex flex-col overflow-hidden">
         <header class="report-header">
+          <div class="header-left">
+            <h2>{{ experimentName || '实验报告' }}</h2>
+          </div>
           <div class="header-actions">
-            <button class="assistant-button" type="button" @click="showAssistant = true">小智辅助</button>
             <ProcessRecordDownload :session-id="gradeProgress?.finishedSessionId || sessionId" :disabled="!gradeProgress?.finishedSessionId && sourceReport?.sessionStatus !== 'FINISHED'" />
             <button v-if="!gradeProgress?.reportFileName" type="button" class="btn-plain" :disabled="fileUploading || reportCompleting || gradeProgress?.gradingCompleted" title="上传 PDF 或 Word（.docx）报告，最大 20MB" @click="reportUpload?.chooseFile()">上传报告</button>
             <button type="button" class="btn-plain" :disabled="!sessionId || exporting" @click="downloadDocx">
@@ -36,31 +37,31 @@
 
         <!-- 工具栏 -->
         <div class="rep-toolbar">
-          <button type="button" class="tool-btn" title="加粗" @mousedown.prevent @click="execFmt('bold')">
+          <button type="button" class="tool-btn" title="加粗" @mousedown.prevent="execFmt('bold')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h8a4 4 0 014 4 4 4 0 01-4 4H6z"/><path d="M6 12h9a4 4 0 014 4 4 4 0 01-4 4H6z"/></svg>
           </button>
-          <button type="button" class="tool-btn" title="斜体" @mousedown.prevent @click="execFmt('italic')">
+          <button type="button" class="tool-btn" title="斜体" @mousedown.prevent="execFmt('italic')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg>
           </button>
-          <button type="button" class="tool-btn" title="下划线" @mousedown.prevent @click="execFmt('underline')">
+          <button type="button" class="tool-btn" title="下划线" @mousedown.prevent="execFmt('underline')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v7a6 6 0 0012 0V3"/><line x1="4" y1="21" x2="20" y2="21"/></svg>
           </button>
           <span class="tool-sep" />
-          <button type="button" class="tool-btn" title="上标" @mousedown.prevent @click="execFmt('superscript')">
+          <button type="button" class="tool-btn" title="上标" @mousedown.prevent="execFmt('superscript')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l6-6 4 4 6-6"/><text x="14" y="9" font-size="8" fill="currentColor" stroke="none" font-weight="bold">x²</text></svg>
           </button>
-          <button type="button" class="tool-btn" title="下标" @mousedown.prevent @click="execFmt('subscript')">
+          <button type="button" class="tool-btn" title="下标" @mousedown.prevent="execFmt('subscript')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l6-6 4 4 6-6"/><text x="14" y="14" font-size="8" fill="currentColor" stroke="none" font-weight="bold">x₂</text></svg>
           </button>
           <span class="tool-sep" />
-          <button type="button" class="tool-btn" title="插入公式" @mousedown.prevent @click="startFormula">
+          <button type="button" class="tool-btn" title="插入公式" @mousedown.prevent="startFormula">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3l3 3-3 3M3 7h6M14 17l3-3 3 3M14 21h6M3 21h6M17 7v10"/></svg>
           </button>
-          <button type="button" class="tool-btn" title="插入图片" @mousedown.prevent @click="triggerImageUpload">
+          <button type="button" class="tool-btn" title="插入图片" @mousedown.prevent="triggerImageUpload">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
           </button>
           <span class="tool-sep" />
-          <button type="button" class="tool-btn" title="无序列表" @mousedown.prevent @click="execFmt('insertUnorderedList')">
+          <button type="button" class="tool-btn" title="无序列表" @mousedown.prevent="execFmt('insertUnorderedList')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
           </button>
         </div>
@@ -110,12 +111,18 @@
         @pointerdown="startReportResize"
       />
 
-      <!-- ===== 右栏：小智辅助 ===== -->
+      <!-- ===== 右栏：小智辅助（常驻） ===== -->
       <aside class="report-aside flex flex-col bg-surface-soft/30 min-w-0 min-h-0">
+        <div class="aside-header">
+          <svg class="aside-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2a7 7 0 017 7c0 2.5-1.5 4.5-3 6v2H8v-2c-1.5-1.5-3-3.5-3-6a7 7 0 017-7zM9 19h6M10 22h4" />
+          </svg>
+          <span>小智辅助</span>
+        </div>
         <div class="aside-body flex-1 min-h-0 flex flex-col">
-          <button class="back-editor" type="button" @click="showAssistant = false">返回报告</button>
           <AskPanel
             title="小智辅助"
+            desc="实验报告写作助手"
             tool-code="report-assist"
             :experiment-code="experimentCode"
             :experiment-name="experimentName"
@@ -267,7 +274,6 @@ const REPORT_MAIN_WIDTH_KEY = 'wxz_report_main_width'
 const MIN_REPORT_MAIN_WIDTH = 360
 const MIN_REPORT_ASIDE_WIDTH = 360
 const reportFrame = ref(null)
-const showAssistant = ref(false)
 const reportMainWidth = ref(readStoredReportMainWidth())
 
 const reportColumns = computed(() => reportMainWidth.value
@@ -648,39 +654,84 @@ async function confirmSubmit() {
 /* ===== 左栏 ===== */
 .report-main { @apply bg-white; }
 
-.report-header { flex-shrink:0; padding:8px 14px; border-bottom:1px solid #e4e9f1 }
-.header-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end }
-.btn-plain,.btn-primary,.header-actions button,.header-actions :deep(.record-actions > button),.back-editor {
-  min-height:36px;
-  padding:4px 10px;
-  border:1px solid #d5dce8;
-  border-radius:6px;
-  font-size:14px;
-  line-height:1.4;
-  font-weight:500;
-  white-space:nowrap;
-  background:white;
-  color:#53647b;
+.report-header {
+  @apply flex items-center justify-between gap-3 px-4 py-1.5 border-b border-line-soft shrink-0;
 }
-.btn-plain:hover:not(:disabled),.header-actions button:hover:not(:disabled),.header-actions :deep(.record-actions > button:hover:not(:disabled)) {
-  border-color:#c7d2fe;
-  color:#4338ca;
-  background:#eef2ff;
+.header-left h2 { @apply text-[13px] font-bold text-ink-strong; }
+.header-left span { @apply text-[10px] text-ink-faint ml-1.5; }
+.header-actions { @apply flex items-center gap-2 flex-wrap; }
+
+.btn-plain {
+  @apply rounded-xl border border-line-soft bg-white px-3 py-1.5 text-[11px] font-semibold text-ink-muted
+    shadow-sm transition-colors
+    hover:text-ink-strong hover:border-brand-200 hover:bg-surface-soft/50
+    disabled:opacity-40 disabled:cursor-not-allowed;
 }
-button.btn-primary,.header-actions .btn-primary { @apply text-white bg-brand-600 border-brand-600 }
-button.btn-primary:hover:not(:disabled),.header-actions button.btn-primary:hover:not(:disabled) { @apply text-white bg-brand-700 border-brand-700 }
-button:disabled,.header-actions :deep(.record-actions > button:disabled) { opacity:.5; cursor:not-allowed }
-.assistant-button,.back-editor { display:none }
-.rep-toolbar { display:flex; align-items:center; flex-shrink:0; padding:2px 10px; border-bottom:1px solid #e4e9f1; overflow-x:auto }
-.tool-btn { display:grid; place-items:center; width:36px; height:36px; flex:none; color:#53647b; border-radius:6px }
-.tool-btn:hover { background:#eef2ff; color:#4338ca }
-.tool-btn svg { width:16px; height:16px }
-.tool-sep { flex:none; width:1px; height:16px; background:#e4e9f1; margin:0 4px }
+.btn-primary {
+  @apply rounded-xl bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm
+    transition-colors hover:bg-brand-700
+    disabled:opacity-40 disabled:cursor-not-allowed;
+}
+
+/* 报告工具栏沿用原有紧凑尺寸，包含独立下载组件。 */
+.header-actions > button,
+.header-actions :deep(.record-actions > button) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 6px 12px;
+  border: 1px solid #dce2f5;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  background: #eef2ff;
+  color: #4f46a5;
+  box-shadow: none;
+}
+.header-actions > button:hover:not(:disabled),
+.header-actions :deep(.record-actions > button:hover:not(:disabled)) {
+  background: #e0e7ff;
+  border-color: #c7d2fe;
+  color: #4338a0;
+}
+.header-actions > .btn-primary {
+  background: var(--brand-600);
+  border-color: var(--brand-600);
+  color: #fff;
+}
+.header-actions > .btn-primary:hover:not(:disabled) {
+  background: var(--brand-700);
+  border-color: var(--brand-700);
+  color: #fff;
+}
+.header-actions > button:disabled,
+.header-actions :deep(.record-actions > button:disabled) {
+  background: #f1f3f7;
+  border-color: #e2e6ee;
+  color: #97a0b1;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* ===== 工具栏 ===== */
+.rep-toolbar {
+  @apply flex items-center gap-0.5 px-4 py-0.5 border-b border-line-soft bg-surface-soft/30 shrink-0;
+}
+.tool-btn {
+  @apply w-6 h-6 flex items-center justify-center rounded text-ink-muted
+    hover:bg-white hover:text-brand-600 hover:shadow-sm transition-all;
+}
+.tool-btn svg { @apply w-3.5 h-3.5; }
+.tool-sep { @apply w-px h-3.5 bg-line-soft mx-1; }
 
 /* ===== 报告内容 ===== */
 .report-content {
-  padding: 14px;
-  background: #f5f7fb;
+  padding: 24px;
+  background: #f0f2f5;
   overflow-y: auto;
   flex: 1 1 0;
   min-height: 0;
@@ -690,19 +741,20 @@ button:disabled,.header-actions :deep(.record-actions > button:disabled) { opaci
   max-width: 794px;
   min-height: 1123px;
   margin: 0 auto;
-  padding: 24px clamp(16px, 2vw, 32px) 36px;
-  border: 1px solid #e4e9f1;
+  padding: 36px clamp(20px, 3vw, 48px) 48px;
+  border: 1px solid #d5dae2;
   background: #fff;
+  box-shadow: 0 3px 14px rgba(30, 41, 59, 0.08);
 }
 .paper-heading {
-  margin-bottom: 18px;
-  padding-bottom: 14px;
+  margin-bottom: 28px;
+  padding-bottom: 22px;
   border-bottom: 1px solid #cbd1da;
   text-align: center;
 }
 .paper-caption { margin: 0 0 10px; color: #64748b; font-size: 13px; letter-spacing: 2px; }
 .paper-heading h1 { margin: 0; color: #1e293b; font-size: 21px; font-weight: 700; line-height: 1.6; }
-.paper-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; margin-top: 12px; color: #53647b; font-size: 13px; line-height: 1.7; }
+.paper-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; margin-top: 20px; color: #475569; font-size: 12px; line-height: 1.7; }
 .report-paper .report-field:last-child { margin-bottom: 0; }
 .report-field { @apply mb-5; }
 .rep-label {
@@ -759,8 +811,15 @@ button:disabled,.header-actions :deep(.record-actions > button:disabled) { opaci
 .report-resizer {
   align-self: stretch;
 }
-.aside-body { background:white }
-.aside-body :deep(.stage-panel) { height:100%; min-height:0 }
+.aside-header {
+  @apply flex items-center gap-2 px-4 py-3 border-b border-line-soft bg-white;
+}
+.aside-icon { @apply w-4 h-4 text-brand-600; }
+.aside-header span { @apply text-[13px] font-bold text-ink-strong; }
+.aside-body { @apply bg-white; }
+.aside-body :deep(.stage-panel) { @apply h-full border-0; }
+.aside-body :deep(.panel-head) { @apply px-4 py-2.5; }
+.aside-body :deep(.panel-actions) { @apply hidden; }
 .aside-body :deep(.max-w-\[960px\]) { @apply max-w-none; }
 
 /* ===== 公式弹窗 ===== */
@@ -970,23 +1029,13 @@ button:disabled,.header-actions :deep(.record-actions > button:disabled) { opaci
     flex-direction: column;
   }
   .report-resizer { display: none; }
-  .report-main,.report-aside { min-height:0; flex:1 }
-  .report-aside,.show-assistant .report-main { display:none }
-  .show-assistant .report-aside { display:flex }
-  .assistant-button,.back-editor { display:block }
-  .back-editor { margin:6px 10px; align-self:flex-start }
-  .report-header { padding:6px 10px }
-  .header-actions { justify-content:flex-start; gap:6px; overflow-x:auto; flex-wrap:nowrap }
-  .header-actions :deep(.record-actions) { flex:none }
-  .header-actions :deep(.record-actions .error) { white-space:normal; max-width:65vw }
-  .header-actions button,.header-actions :deep(.record-actions > button),.back-editor,.btn-plain,.btn-primary { min-height:44px; padding-inline:8px }
-  .tool-btn { width:40px; height:40px }
-  .report-content { padding:0; min-height:180px; background:white }
-  .report-main { overflow-y:auto }
-  .report-paper { padding:16px 12px 24px; border:none }
+  .report-aside { width: 100%; height: 300px; border-top: 1px solid var(--line-soft, #e4e9f3); }
+  .report-header { @apply flex-col items-start gap-2; }
+  .header-actions { @apply w-full; }
+  .report-content { padding: 12px; }
+  .report-paper { padding: 24px 18px 32px; }
   .paper-heading h1 { font-size: 18px; }
   .preview-wrapper { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; }
   .preview-page { width: 100%; padding: 24px 20px; }
-  .preview-topbar { padding:6px 12px; flex-wrap:wrap; gap:6px }
 }
 </style>

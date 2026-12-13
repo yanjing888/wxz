@@ -1,18 +1,20 @@
 <template>
   <StagePanel
     title="思考题"
-    empty-title="解题思路"
-    empty-hint="输入一道题后可获取提示。"
+    desc="输入思考题，获取解题思路后自行作答"
+    empty-title="把思考题贴进来"
+    empty-hint="输入实验报告中的思考题，获取考查点与解题思路。"
   >
     <template #input>
       <section>
-        <label class="field-label">思考题</label>
+        <label class="field-label">思考题题目</label>
         <textarea
           v-model="question"
           class="field-textarea"
           rows="6"
-          placeholder="输入一道思考题"
+          placeholder="如：牛顿环实验中，若平凸透镜与平板玻璃之间有灰尘，对测量结果有何影响？"
         />
+        <p class="field-hint">一次贴一道题，思路会更聚焦。</p>
       </section>
 
       <section>
@@ -59,7 +61,7 @@
           rows="6"
           placeholder="按上面的思路写出你自己的回答，写完可复制到报告里"
         />
-        <button type="button" class="btn-ghost px-4 py-2 rounded-md text-[14px] mt-2" :disabled="!myAnswer.trim()" @click="copyAnswer">
+        <button type="button" class="btn-ghost px-4 py-2 rounded-lg text-[13px] mt-2" :disabled="!myAnswer.trim()" @click="copyAnswer">
           复制我的作答
         </button>
       </div>
@@ -155,7 +157,7 @@ function renderMd(text) {
 
 .history-list { @apply space-y-1.5; }
 .history-btn {
-  @apply w-full text-left text-[13px] text-ink-muted rounded-lg border border-line-soft
+  @apply w-full text-left text-[12.5px] text-ink-muted rounded-lg border border-line-soft
     px-2.5 py-1.5 truncate hover:border-brand-200 hover:text-ink-strong transition-colors;
 }
 

@@ -3,7 +3,8 @@
     :agent="agent"
     :tool="tool"
     v-model:experiment="experimentCode"
-    empty-title="请上传仪器照片"
+    empty-title="上传照片后识别读数"
+    empty-hint="选择仪器类型、拍摄或上传刻度照片，AI 会给出读数并逐步讲解读数过程。"
   >
     <template #input>
       <section>
@@ -55,7 +56,7 @@
 
       <button
         type="button"
-        class="btn-brand w-full py-2.5 min-h-9 rounded-md text-sm font-semibold"
+        class="btn-brand w-full py-2.5 rounded-xl text-sm font-semibold"
         :disabled="loading || !imageUrl"
         @click="recognize"
       >
@@ -221,7 +222,7 @@ function renderMd(text) {
 .field-label { @apply block text-[13px] font-bold text-ink-strong mb-2; }
 .field-input { @apply w-full rounded-lg border border-line-soft px-3 py-2 text-[14px]; }
 .field-textarea { @apply w-full rounded-lg border border-line-soft px-3 py-2 text-[14px]; }
-.field-hint { @apply text-sm text-[#53647b] mt-1.5 leading-relaxed; }
+.field-hint { @apply text-[12px] text-ink-faint mt-1.5 leading-relaxed; }
 .err-text { @apply text-[12px] text-rose-600; }
 .link-btn { @apply text-[12px] text-brand-600 hover:underline mt-2; }
 

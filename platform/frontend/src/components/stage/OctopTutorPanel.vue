@@ -1,5 +1,5 @@
 <template>
-  <StagePanel layout="chat" :title="embedded ? '' : '专家顾问'">
+  <StagePanel layout="chat" :title="embedded ? '' : '专家顾问'" :desc="embedded ? '' : '围绕物理实验，讨论原理、操作与数据分析。'">
     <template v-if="!embedded" #actions>
       <select v-if="conversations.length" aria-label="专家顾问历史对话" :value="conversationId" :disabled="sending || restoring" class="expert-history" @change="restoreConversation($event.target.value)">
         <option v-if="!conversations.some(item => item.id === conversationId)" :value="conversationId">新对话</option>
@@ -16,7 +16,7 @@
     <ChatBox
       :messages="messages"
       :student-name="studentName"
-      welcome-subtitle=""
+      welcome-subtitle="可以围绕实验原理、仪器操作、数据处理和误差分析展开交流。"
       :enable-feedback="false"
       :assistant-avatar="tutorAvatar"
       rich-reply

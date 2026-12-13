@@ -6,7 +6,7 @@
           <label class="field-label">{{ section.label }}</label>
           <textarea v-model="form[section.key]" class="field-textarea" rows="4" />
         </div>
-        <button type="button" class="btn-brand px-4 py-2 min-h-9 rounded-md text-sm font-semibold" :disabled="loading || !hasContent" @click="review">
+        <button type="button" class="btn-brand px-4 py-2 rounded-xl text-sm font-semibold" :disabled="loading || !hasContent" @click="review">
           {{ loading ? '批改中…' : '提交批改' }}
         </button>
       </section>
@@ -66,9 +66,9 @@ function renderMd(text) {
 </script>
 
 <style scoped>
-.tool-page { @apply max-w-[960px] mx-auto w-full px-4 py-3 overflow-y-auto h-full; }
-.panel { @apply bg-white; }
-.panel + .panel { @apply border-t border-[#e4e9f1] pt-4; }
-.field-label { @apply block w-auto text-sm font-semibold text-[#53647b] mb-1; }
+.tool-page { @apply max-w-[960px] mx-auto w-full px-6 py-6 overflow-y-auto h-full; }
+.panel { @apply rounded-2xl border border-line-soft bg-white p-5; }
+.field-label { @apply block text-[13px] font-semibold text-ink-muted mb-2; }
 .field-textarea { @apply w-full rounded-xl border border-line-soft px-3 py-2 text-[14px]; }
+.result-panel { @apply bg-surface-soft/40; }
 </style>

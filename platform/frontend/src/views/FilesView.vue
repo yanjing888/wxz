@@ -1,41 +1,51 @@
 <template>
   <div class="page flex-1 min-h-0 overflow-y-auto custom-scroll">
     <div class="inner">
-      <h1 class="sr-only">实验资料</h1>
+      <header class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">实验资料</h1>
+          <p class="page-lead">
+            预习报告、原始数据、装置照片、图表与实验报告都存放在这里，按实验归档，随时可以取用。
+          </p>
+        </div>
+        <button type="button" class="btn-brand px-5 py-2 rounded-xl text-[13px] font-semibold shrink-0" @click="fileInput?.click()">
+          上传资料
+        </button>
+        <input ref="fileInput" type="file" class="hidden" @change="onFileChange" />
+      </header>
+
       <div class="filter-bar">
-        <select v-model="expFilter" class="filter-select" aria-label="按实验筛选资料">
+        <select v-model="expFilter" class="filter-select">
           <option value="">全部实验</option>
-          <ExperimentOptions :items="experiments" />
+          <option v-for="exp in experiments" :key="exp.code" :value="exp.code">{{ exp.name }}</option>
         </select>
-        <div class="chip-row" role="group" aria-label="资料类型">
+        <div class="chip-row">
           <button
             type="button"
             class="chip"
-            :aria-pressed="!categoryFilter"
+            :class="{ 'chip--active': !categoryFilter }"
             @click="categoryFilter = ''"
           >
-            全部 {{ countOf() }}
+            全部（{{ files.length }}）
           </button>
           <button
             v-for="cat in FILE_CATEGORIES"
             :key="cat.key"
             type="button"
             class="chip"
-            :aria-pressed="categoryFilter === cat.key"
+            :class="{ 'chip--active': categoryFilter === cat.key }"
             @click="categoryFilter = cat.key"
           >
-            {{ cat.label }} {{ countOf(cat.key) }}
+            {{ cat.label }}（{{ countOf(cat.key) }}）
           </button>
         </div>
-        <button type="button" class="btn-brand upload" @click="fileInput?.click()">上传资料</button>
-        <input ref="fileInput" type="file" class="hidden" @change="onFileChange" />
       </div>
 
-      <p v-if="message" role="status" class="msg" :class="{ 'msg--error': isError }">{{ message }}</p>
+      <p v-if="message" class="msg" :class="{ 'msg--error': isError }">{{ message }}</p>
 
       <div v-if="loading" class="state-box">正在加载资料…</div>
       <div v-else-if="!filtered.length" class="state-box">
-        {{ files.length ? '当前筛选条件下没有资料。' : '暂无资料，可上传文件。' }}
+        {{ files.length ? '当前筛选条件下没有资料。' : '还没有资料。在实验闭环中写文书或做实验时可「存入资料库」，或直接上传。' }}
       </div>
 
       <section v-for="group in groups" v-else :key="group.code" class="group-block">
@@ -45,12 +55,12 @@
         </h2>
         <ul class="file-grid">
           <li v-for="file in group.items" :key="file.id" class="file-card">
-            <a :href="file.url" target="_blank" rel="noopener" class="file-thumb" :aria-label="`打开 ${file.fileName}`">
+            <a :href="file.url" target="_blank" rel="noopener" class="file-thumb">
               <img v-if="file.previewable" :src="file.url" :alt="file.fileName" />
-              <span v-else class="file-ext">{{ fileType(file) }}</span>
+              <span v-else class="file-ext">{{ (file.contentType || 'file').toUpperCase() }}</span>
             </a>
             <div class="file-body">
-              <a class="file-name" :title="file.fileName" :href="file.url" target="_blank" rel="noopener">{{ file.fileName }}</a>
+              <p class="file-name" :title="file.fileName">{{ file.fileName }}</p>
               <p class="file-meta">
                 <span class="file-tag">{{ file.categoryLabel }}</span>
                 {{ formatBytes(file.sizeBytes) }} · {{ formatSessionTime(file.createdAt) }}
@@ -74,7 +84,7 @@
         <label class="modal-label">归属实验</label>
         <select v-model="uploadExp" class="modal-input">
           <option value="">未归类</option>
-          <ExperimentOptions :items="experiments" />
+          <option v-for="exp in experiments" :key="exp.code" :value="exp.code">{{ exp.name }}</option>
         </select>
         <label class="modal-label">资料类型</label>
         <select v-model="uploadCategory" class="modal-input">
@@ -83,8 +93,8 @@
         <label class="modal-label">备注（可选）</label>
         <input v-model="uploadNote" class="modal-input" placeholder="如：第 3 组重复测量数据" />
         <div class="modal-actions">
-          <button type="button" class="btn-ghost px-4 py-2 rounded-md text-[14px]" @click="cancelUpload">取消</button>
-          <button type="button" class="btn-brand px-5 py-2 rounded-md text-[14px] font-semibold" :disabled="uploading" @click="confirmUpload">
+          <button type="button" class="btn-ghost px-4 py-2 rounded-xl text-[13px]" @click="cancelUpload">取消</button>
+          <button type="button" class="btn-brand px-5 py-2 rounded-xl text-[13px] font-semibold" :disabled="uploading" @click="confirmUpload">
             {{ uploading ? '上传中…' : '确认上传' }}
           </button>
         </div>
@@ -95,7 +105,6 @@
 
 <script setup>
 import ListPagination from '../components/common/ListPagination.vue'
-import ExperimentOptions from '../components/layout/ExperimentOptions.vue'
 import { usePagination } from '../composables/usePagination'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -160,13 +169,9 @@ async function reload() {
   }
 }
 
-function fileType(file) {
-  return file.fileName?.match(/\.([a-z0-9]{1,6})$/i)?.[1].toUpperCase() || '文件'
-}
-
 function countOf(category) {
   return files.value.filter(
-    (f) => (!category || f.category === category) && (!expFilter.value || f.experimentCode === expFilter.value)
+    (f) => f.category === category && (!expFilter.value || f.experimentCode === expFilter.value)
   ).length
 }
 
@@ -234,46 +239,54 @@ const { page: filePage, pageSize: fileSize, total: fileTotal, items: fileItems }
 </script>
 
 <style scoped>
-.page { background:white; color:#1b2a40; font-size:14px }
-.inner { width:100%; max-width:1320px; margin:0 auto; padding:16px 24px 32px }
-.filter-bar { display:grid; grid-template-columns:minmax(160px,22%) minmax(0,1fr) auto; align-items:center; gap:12px; margin-bottom:16px }
-.filter-select,.modal-input { min-width:0; border:1px solid #d5dce8; background:white; border-radius:6px; padding:0 10px; height:36px }
-.chip-row,.file-actions,.file-meta { display:flex; align-items:center; gap:4px }
-.chip-row { overflow-x:auto }
-.chip,.act-btn,.upload { min-height:36px; border-radius:6px; padding:0 10px; white-space:nowrap }
-.chip { color:#53647b; font-variant-numeric:tabular-nums }
-.chip[aria-pressed=true] { background:#eef2ff; color:#4338ca; font-weight:600 }
-.msg { color:#047857; margin-bottom:12px }
-.msg--error,.act-btn--danger { color:#be123c }
-.state-box { padding:40px 12px; text-align:center; color:#53647b }
-.group-block { margin-bottom:16px }
-.group-title { display:flex; align-items:baseline; gap:10px; padding:8px 12px; background:#f5f7fb; font-size:16px; font-weight:600; overflow-wrap:anywhere }
-.group-count { color:#53647b; font-size:13px; font-weight:400; white-space:nowrap }
-.file-card { display:grid; grid-template-columns:52px minmax(0,1fr) auto; gap:14px; align-items:center; padding:12px; border-bottom:1px solid #e4e9f1 }
-.file-thumb { display:grid; place-items:center; height:52px; background:#f5f7fb; border-radius:6px; overflow:hidden }
-.file-thumb img { width:52px; height:52px; object-fit:cover }
-.file-ext { font-size:12px; font-weight:600; color:#53647b }
-.file-name { display:block; font-weight:600; overflow-wrap:anywhere }
-.file-name:hover,.file-actions a { color:#4338ca }
-.file-meta,.file-note { font-size:13px; color:#53647b; margin-top:4px; flex-wrap:wrap; gap:4px 12px; overflow-wrap:anywhere }
-.act-btn { display:inline-flex; align-items:center; justify-content:center }
-.act-btn:hover,.chip[aria-pressed=false]:hover { background:#f5f7fb }
-@media (max-width:950px) {
-  .filter-bar { grid-template-columns:minmax(0,1fr) auto; gap:8px }
-  .chip-row { grid-column:1/-1; grid-row:2 }
+.page { @apply bg-surface-soft/40; }
+.inner { @apply max-w-[1080px] mx-auto w-full px-6 py-7 pb-12; }
+
+.page-head { @apply flex flex-wrap items-end justify-between gap-4 mb-5; }
+.page-title { @apply text-[22px] font-bold text-ink-strong; }
+.page-lead { @apply text-[14px] text-ink-muted mt-1.5 max-w-2xl; }
+
+.filter-bar { @apply flex flex-wrap items-center gap-3 mb-5; }
+.filter-select { @apply rounded-xl border border-line-soft bg-white px-3 py-2 text-[13.5px] min-w-[160px]; }
+.chip-row { @apply flex flex-wrap gap-2; }
+.chip {
+  @apply px-3 py-1.5 rounded-lg text-[12.5px] border border-line-soft bg-white
+    hover:border-brand-200 transition-colors;
 }
-@media (max-width:600px) {
-  .inner { padding:12px }
-  .filter-select,.chip,.act-btn,.upload,.modal-input,.modal-actions button { min-height:44px }
-  .file-card { grid-template-columns:52px minmax(0,1fr); gap:4px 10px; padding:12px 6px 4px }
-  .file-actions { grid-column:2; justify-content:flex-end }
+.chip--active { @apply border-brand-400 bg-brand-50 text-brand-700 font-semibold; }
+
+.msg { @apply text-[13px] text-emerald-600 mb-3; }
+.msg--error { @apply text-rose-600; }
+.state-box { @apply rounded-2xl border border-line-soft bg-white px-5 py-10 text-center text-[14px] text-ink-muted; }
+
+.group-block { @apply mb-7; }
+.group-title { @apply flex items-baseline gap-2 text-[15px] font-bold text-ink-strong mb-3; }
+.group-count { @apply text-[12px] font-normal text-ink-faint; }
+
+.file-grid { @apply grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4; }
+.file-card { @apply flex flex-col rounded-2xl border border-line-soft bg-white overflow-hidden; }
+.file-thumb {
+  @apply flex items-center justify-center h-32 bg-surface-soft/70 border-b border-line-soft overflow-hidden;
 }
+.file-thumb img { @apply w-full h-full object-cover; }
+.file-ext { @apply text-[13px] font-bold text-ink-faint tracking-wide; }
+.file-body { @apply p-3.5 flex-1 min-w-0; }
+.file-name { @apply text-[13.5px] font-semibold text-ink-strong truncate; }
+.file-meta { @apply text-[11.5px] text-ink-faint mt-1.5 flex items-center gap-1.5 flex-wrap; }
+.file-tag { @apply px-1.5 py-0.5 rounded bg-brand-50 text-brand-600 border border-brand-100 font-medium; }
+.file-note { @apply text-[12px] text-ink-muted mt-1.5 line-clamp-2; }
+.file-actions { @apply flex border-t border-line-soft; }
+.act-btn {
+  @apply flex-1 text-center py-2 text-[12.5px] text-ink-muted hover:bg-surface-soft transition-colors
+    border-r border-line-soft last:border-r-0;
+}
+.act-btn--danger { @apply text-rose-500 hover:bg-rose-50; }
 
 .modal-mask { @apply fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-4; }
-.modal { @apply w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-xl bg-white p-5 shadow-xl; }
+.modal { @apply w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl; }
 .modal-title { @apply text-[16px] font-bold text-ink-strong; }
 .modal-file { @apply text-[12.5px] text-ink-muted mt-1 mb-4 truncate; }
 .modal-label { @apply block text-[12.5px] font-semibold text-ink-muted mt-3 mb-1.5; }
-.modal-input { @apply w-full text-[14px]; }
+.modal-input { @apply w-full rounded-xl border border-line-soft px-3 py-2 text-[13.5px]; }
 .modal-actions { @apply flex justify-end gap-2 mt-5; }
 </style>

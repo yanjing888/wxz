@@ -14,11 +14,16 @@
           {{ item.experimentName }} · {{ formatTime(item.endTime) }}
         </option>
       </select>
-      <p v-if="!sessions.length" class="empty-tip">暂无已完成的实验。</p>
+      <p v-if="!sessions.length" class="empty-tip">还没有已完成的实验，请先在实验工作台完成一次实验并生成报告。</p>
     </section>
 
-    <div v-if="loadingReport" class="empty-state">加载实验记录…</div>
-    <template v-else-if="sessionId">
+    <div v-if="!sessionId" class="empty-state">
+      <p>选择实验会话后，系统将展示操作与数据问题清单。</p>
+    </div>
+
+    <div v-else-if="loadingReport" class="empty-state">加载实验记录…</div>
+
+    <template v-else>
       <section class="stats-row">
         <div class="stat-card">
           <p class="stat-val">{{ report?.helpCount ?? 0 }}</p>
@@ -96,7 +101,7 @@
       <section class="panel panel-ai">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
           <h3 class="panel-title mb-0">AI 深度复盘</h3>
-          <button type="button" class="btn-brand px-4 py-2 min-h-9 rounded-md text-sm font-semibold" :disabled="aiLoading" @click="runAiRecap">
+          <button type="button" class="btn-brand px-4 py-2 rounded-xl text-sm font-semibold" :disabled="aiLoading" @click="runAiRecap">
             {{ aiLoading ? '生成中…' : '生成改进计划' }}
           </button>
         </div>
@@ -230,18 +235,17 @@ function renderMd(text) {
 </script>
 
 <style scoped>
-.field-label { @apply block w-auto text-sm font-semibold text-[#53647b] mb-1; }
-.field-input { @apply w-full h-9 rounded-md border border-[#e4e9f1] px-3 py-1 text-sm text-left font-normal; }
+.field-label { @apply block text-[13px] font-semibold text-ink-muted mb-2; }
+.field-input { @apply w-full rounded-xl border border-line-soft px-3 py-2 text-[14px]; }
 .empty-tip { @apply text-[13px] text-ink-faint mt-2; }
 .empty-state { @apply text-center text-sm text-ink-muted py-10; }
 
 .stats-row { @apply grid grid-cols-2 sm:grid-cols-4 gap-3; }
-.stat-card { @apply py-2 text-center; }
+.stat-card { @apply rounded-xl border border-line-soft bg-white p-4 text-center; }
 .stat-val { @apply text-2xl font-black text-ink-strong; }
 .stat-label { @apply text-[11px] text-ink-faint mt-1 font-semibold uppercase; }
 
-.panel { @apply bg-white; }
-.panel + .panel { @apply border-t border-[#e4e9f1] pt-4; }
+.panel { @apply rounded-2xl border border-line-soft bg-white p-5; }
 .panel-ai { @apply bg-violet-50/40 border-violet-100; }
 .panel-title { @apply text-[15px] font-bold text-ink-strong mb-4; }
 

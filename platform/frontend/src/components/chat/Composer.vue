@@ -1,11 +1,11 @@
 <template>
-  <div class="shrink-0 px-3 pb-3 min-w-0">
-    <div v-if="suggestions.length && !readOnly" class="flex overflow-x-auto custom-scroll gap-1.5 mb-1.5">
+  <div class="shrink-0 px-3 pb-3">
+    <div v-if="suggestions.length" class="flex flex-wrap gap-1.5 mb-2 fade-in-up">
       <button
         v-for="s in suggestions"
         :key="s"
         type="button"
-        class="shrink-0 h-9 px-2 rounded-md text-[13px] text-[#53647b] bg-white hover:text-brand-700 border border-line-soft hover:border-brand-200 hover:bg-brand-50/40 transition-all btn-active-scale max-w-full truncate"
+        class="px-2.5 py-1 rounded-full text-[11px] text-ink-muted bg-white hover:text-brand-700 border border-line-soft hover:border-brand-200 hover:bg-brand-50/40 transition-all btn-active-scale max-w-full truncate"
         :title="s"
         :disabled="readOnly"
         @click="onSuggestion(s)"
@@ -13,7 +13,7 @@
         {{ s }}
       </button>
     </div>
-    <div class="rounded-lg bg-white border border-[#e4e9f1] focus-within:border-brand-400 p-2">
+    <div class="rounded-2xl bg-white border border-line-soft shadow-card focus-within:border-brand-300 focus-within:shadow-soft transition-all p-2.5">
       <div v-if="dataAttachment" class="mb-2">
         <div
           class="relative rounded-xl border border-line-soft bg-[#f7f7f8] px-3 py-2.5 pr-9 max-w-[420px] cursor-pointer hover:border-brand-200 hover:bg-brand-50/30 transition-colors"
@@ -32,7 +32,7 @@
             </div>
             <div class="min-w-0 pt-0.5 flex-1">
               <p class="text-[13px] font-semibold text-ink-strong truncate leading-snug">{{ dataAttachment.title }}</p>
-              <p class="text-[13px] text-ink-faint mt-0.5 truncate flex items-center gap-1">
+              <p class="text-[11px] text-ink-faint mt-0.5 truncate flex items-center gap-1">
                 <span>{{ dataAttachment.label }} · {{ dataAttachment.stepTitle || '当前步骤' }}</span>
                 <span v-if="dataAttachmentBody" class="text-brand-600 font-semibold">{{ dataAttachmentExpanded ? '收起' : '查看' }}</span>
               </p>
@@ -40,7 +40,7 @@
           </div>
           <pre
             v-if="dataAttachmentExpanded && dataAttachmentBody"
-            class="mt-2 max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-base bg-white/80 rounded-lg border border-line-soft px-2.5 py-2"
+            class="mt-2 ml-11 whitespace-pre-wrap break-words text-[12px] leading-relaxed text-ink-base bg-white/80 rounded-lg border border-line-soft px-2.5 py-2"
           >{{ dataAttachmentBody }}</pre>
           <button
             type="button"
@@ -62,10 +62,10 @@
         >
           <img :src="imagePreview" alt="附件" class="w-full h-full object-cover" />
         </button>
-        <span class="text-[13px] text-ink-muted flex-1 leading-tight">{{ attachHint }}</span>
+        <span class="text-[11px] text-ink-muted flex-1 leading-tight">{{ attachHint }}</span>
         <button
           type="button"
-          class="text-ink-faint hover:text-red-500 text-[13px] px-1.5 py-1 rounded-md hover:bg-red-50 transition-colors"
+          class="text-ink-faint hover:text-red-500 text-[11px] px-1.5 py-1 rounded-md hover:bg-red-50 transition-colors"
           @click="$emit('clear-image')"
         >
           移除
@@ -77,16 +77,16 @@
         v-model="input"
         rows="2"
         :placeholder="inputPlaceholder"
-        class="w-full bg-transparent border-none text-sm text-[#1b2a40] outline-none resize-none placeholder:text-[#53647b] leading-relaxed"
+        class="w-full bg-transparent border-none text-[13px] text-ink-base outline-none resize-none placeholder:text-ink-faint leading-relaxed"
         :disabled="readOnly"
         @keydown="onKeydown"
       />
-      <div class="flex flex-wrap justify-between items-center gap-1">
+      <div class="flex justify-between items-center mt-1.5 gap-2">
         <slot name="actions" />
         <div v-if="!textOnly" class="flex items-center gap-1.5 min-w-0 flex-wrap">
           <button
             type="button"
-            class="flex items-center gap-1 px-1.5 min-h-9 text-sm text-ink-muted hover:text-brand-600 rounded-md hover:bg-brand-50 transition-all btn-active-scale shrink-0"
+            class="flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-ink-muted hover:text-brand-600 rounded-md hover:bg-brand-50 transition-all btn-active-scale shrink-0"
             title="上传附件求助"
             :disabled="uploadingImage || readOnly"
             @click="triggerUpload"
@@ -96,7 +96,7 @@
           </button>
           <button
             type="button"
-            class="flex items-center gap-1 px-1.5 min-h-9 text-sm text-ink-muted hover:text-brand-600 rounded-md hover:bg-brand-50 transition-all btn-active-scale shrink-0 disabled:opacity-50"
+            class="flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-ink-muted hover:text-brand-600 rounded-md hover:bg-brand-50 transition-all btn-active-scale shrink-0 disabled:opacity-50"
             title="使用平板摄像头拍照求助"
             :disabled="uploadingImage || readOnly"
             @click="triggerCapture"
@@ -109,7 +109,7 @@
           </button>
           <button
             type="button"
-            class="flex items-center gap-1 px-1.5 min-h-9 text-sm rounded-md transition-all btn-active-scale shrink-0 disabled:opacity-50"
+            class="flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md transition-all btn-active-scale shrink-0 disabled:opacity-50"
             :class="voiceRecording ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'text-ink-muted hover:text-brand-600 hover:bg-brand-50'"
             :title="voiceTitle"
             :disabled="readOnly || voiceTranscribing"
@@ -128,7 +128,7 @@
         <button
           v-if="loadingAssist || submittingData"
           type="button"
-          class="flex items-center justify-center w-9 h-9 rounded-md shrink-0 border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-colors btn-active-scale"
+          class="flex items-center justify-center w-8 h-8 rounded-lg shrink-0 border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-colors btn-active-scale"
           title="停止生成"
           aria-label="停止生成"
           @click="$emit('stop')"
@@ -138,7 +138,7 @@
         <button
           v-else
           type="button"
-          class="btn-brand flex items-center justify-center gap-1.5 px-3 min-h-9 rounded-md text-sm font-semibold shrink-0 ml-auto"
+          class="btn-brand flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-lg text-[12px] font-bold shrink-0"
           :disabled="!canSend"
           @click="send"
         >
@@ -148,7 +148,7 @@
       </div>
       <p
         v-if="voiceHint"
-        class="mt-1.5 px-0.5 text-[13px] leading-relaxed"
+        class="mt-1.5 px-0.5 text-[11px] leading-relaxed"
         :class="voiceError ? 'text-rose-500' : 'text-ink-faint'"
       >
         {{ voiceHint }}
@@ -226,8 +226,6 @@ const attachHint = computed(() => {
 })
 
 const inputPlaceholder = computed(() => {
-  if (props.loadingAssist) return '正在回复…'
-  if (props.submittingData) return '正在提交读数…'
   if (props.readOnly) {
     return '实验已结束，仅可查看历史对话'
   }

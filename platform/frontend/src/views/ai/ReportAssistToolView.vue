@@ -4,13 +4,14 @@
       <header class="ws-header shrink-0">
         <div class="flex-1 min-w-0">
           <h2 class="ws-title">实验报告撰写</h2>
+          <p class="ws-lead">从实验记录一键生成报告框架，编辑后导出。对标「文书生成」，辅助撰写，非教师批改。</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" class="btn-brand px-3 h-9 rounded-md text-sm font-semibold" :disabled="!sessionId || generating" @click="generateFromSession">
+        <div class="flex flex-wrap gap-2 shrink-0">
+          <button type="button" class="btn-brand px-4 py-2 rounded-xl text-sm font-semibold" :disabled="!sessionId || generating" @click="generateFromSession">
             {{ generating ? '生成中…' : '从实验记录生成' }}
           </button>
-          <button type="button" class="btn-ghost px-3 h-9 rounded-md text-sm font-semibold" :disabled="!hasContent" @click="copyFullReport">复制全文</button>
-          <button type="button" class="btn-ghost px-3 h-9 rounded-md text-sm font-semibold" :disabled="!sessionId" @click="downloadReport">下载 .txt</button>
+          <button type="button" class="btn-ghost px-4 py-2 rounded-xl text-sm font-semibold" :disabled="!hasContent" @click="copyFullReport">复制全文</button>
+          <button type="button" class="btn-ghost px-4 py-2 rounded-xl text-sm font-semibold" :disabled="!sessionId" @click="downloadReport">下载 .txt</button>
         </div>
       </header>
 
@@ -21,10 +22,17 @@
             {{ item.experimentName }} · {{ formatSessionTime(item.endTime) }}
           </option>
         </select>
-        <p v-if="!sessions.length" class="hint">暂无已完成的实验。</p>
+        <p v-if="!sessions.length" class="hint">请先在实验工作台完成实验并点击「生成报告」结束会话。</p>
       </div>
 
-      <div v-if="sessionId" class="ws-body flex-1 min-h-0 flex overflow-hidden">
+      <div v-if="!sessionId" class="empty-state flex-1 flex items-center justify-center">
+        <div class="text-center max-w-md px-6">
+          <p class="text-ink-strong font-semibold mb-2">选择实验会话开始撰写</p>
+          <p class="text-[13px] text-ink-muted">系统将自动填入实验步骤、测量数据与知识要点，你只需补充结果与讨论。</p>
+        </div>
+      </div>
+
+      <div v-else class="ws-body flex-1 min-h-0 flex overflow-hidden">
         <nav class="section-nav custom-scroll shrink-0">
           <button
             v-for="def in sectionDefs"
@@ -61,6 +69,9 @@
               :placeholder="placeholders[activeSection]"
               @input="saveDraft"
             />
+            <p v-if="activeSection === 'results'" class="editor-tip">
+              提示：在「数据处理 → 不确定度计算器」中计算后，复制段落粘贴到此处。
+            </p>
           </template>
 
           <template v-else>
@@ -74,7 +85,7 @@
                 </div>
               </li>
             </ul>
-            <button type="button" class="btn-brand px-3 h-9 rounded-md text-sm font-semibold mt-4" :disabled="checkLoading || !hasContent" @click="runAiCheck">
+            <button type="button" class="btn-brand px-4 py-2 rounded-xl text-sm font-semibold mt-4" :disabled="checkLoading || !hasContent" @click="runAiCheck">
               {{ checkLoading ? '检查中…' : 'AI 深度检查' }}
             </button>
             <div v-if="checkResult" class="check-result chat-md mt-4" v-html="renderMd(checkResult)" />
@@ -326,11 +337,12 @@ function renderMd(text) {
 </script>
 
 <style scoped>
-.report-workspace { @apply bg-white; }
-.ws-header { @apply flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-line-soft bg-white; }
+.report-workspace { @apply bg-surface-soft/30; }
+.ws-header { @apply flex flex-wrap items-start justify-between gap-4 px-5 py-4 border-b border-line-soft bg-white; }
 .ws-title { @apply text-[18px] font-bold text-ink-strong; }
-.session-bar { @apply px-4 py-2 bg-white border-b border-line-soft; }
-.field-input { @apply w-full max-w-lg h-9 rounded-md border border-line-soft px-3 py-1 text-sm text-left font-normal; }
+.ws-lead { @apply text-[13px] text-ink-muted mt-1; }
+.session-bar { @apply px-5 py-3 bg-white border-b border-line-soft; }
+.field-input { @apply w-full max-w-lg rounded-xl border border-line-soft px-3 py-2 text-[14px]; }
 .hint { @apply text-[13px] text-ink-faint mt-2; }
 
 .ws-body { @apply min-h-0; }
@@ -343,17 +355,18 @@ function renderMd(text) {
 .nav-item--check { @apply text-ink-faint; }
 .nav-divider { @apply my-2 border-t border-line-soft mx-3; }
 
-.editor-pane { @apply flex-1 min-w-0 p-4 bg-white overflow-y-auto; }
+.editor-pane { @apply flex-1 min-w-0 p-5 bg-white; }
 .editor-head { @apply flex items-center justify-between mb-3; }
 .editor-head h3 { @apply text-[15px] font-bold text-ink-strong; }
 .editor-head-title { @apply text-[15px] font-bold text-ink-strong mb-4; }
 .editor-area {
   @apply w-full min-h-[320px] rounded-xl border border-line-soft px-4 py-3 text-[14px] leading-relaxed resize-y;
 }
+.editor-tip { @apply text-[12px] text-brand-600 mt-2; }
 
-.preview-pane { @apply w-72 border-l border-line-soft bg-white p-4 overflow-y-auto; }
+.preview-pane { @apply w-72 border-l border-line-soft bg-surface-soft/50 p-4; }
 .preview-title { @apply text-[12px] font-bold text-ink-muted uppercase mb-3; }
-.preview-doc { @apply text-sm; }
+.preview-doc { @apply bg-white rounded-xl border border-line-soft p-4 text-[12px]; }
 .preview-doc-title { @apply font-bold text-ink-strong mb-3 pb-2 border-b border-line-soft; }
 .preview-section { @apply mb-3; }
 .preview-h { @apply font-semibold text-ink-muted mb-0.5; }
@@ -367,11 +380,5 @@ function renderMd(text) {
 .check-msg { @apply text-[12px] text-ink-muted; }
 .check-result { @apply rounded-xl border border-line-soft p-4 bg-surface-soft/50; }
 
-@media (max-width: 700px) {
-  .ws-body { flex-direction: column; }
-  .section-nav { display: flex; overflow-x: auto; width: 100%; padding-block: 0; border-bottom: 1px solid #e4e9f1; }
-  .nav-item { width: auto; white-space: nowrap; padding-inline: 12px; }
-  .nav-divider { display: none; }
-  .editor-area { min-height: 190px; }
-}
+.empty-state { @apply text-sm text-ink-muted; }
 </style>

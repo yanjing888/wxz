@@ -1,9 +1,9 @@
 <template>
-  <StagePanel layout="single" title="预习自测">
+  <StagePanel layout="single" title="预习自测" desc="3 道单选 + 2 道判断，提交后立即判分并给出解析。">
     <template #actions>
       <button
         type="button"
-        class="btn-brand px-4 py-1.5 rounded-md text-[14px] font-semibold"
+        class="btn-brand px-4 py-1.5 rounded-lg text-[13px] font-semibold"
         :disabled="loading || !experimentCode"
         @click="generate"
       >
@@ -18,7 +18,8 @@
     </div>
 
     <div v-if="!questions.length && !loading && !fallbackText" class="empty-card">
-      自测含 3 道单选和 2 道判断，提交后可查看解析。
+      <p class="empty-title">检验一下预习效果</p>
+      <p class="empty-desc">题目围绕本实验的原理、仪器与操作要点生成，做错的题会给出解析。</p>
     </div>
 
     <template v-if="questions.length">
@@ -27,7 +28,7 @@
           <p class="score-num">{{ correctCount }} / {{ gradableCount }}</p>
           <p class="score-label">{{ scoreLabel }}</p>
         </div>
-        <button type="button" class="btn-ghost px-4 py-2 rounded-md text-[14px]" @click="retry">再做一遍</button>
+        <button type="button" class="btn-ghost px-4 py-2 rounded-xl text-[13px]" @click="retry">再做一遍</button>
       </section>
 
       <article
@@ -195,18 +196,20 @@ function renderMd(text) {
 
 <style scoped>
 .err-text { @apply text-[13px] text-rose-600; }
-.empty-card { padding:24px 12px; text-align:center; color:#53647b; font-size:14px }
-.fallback-card { @apply rounded-lg border border-amber-100 bg-amber-50/50 p-4; }
+.empty-card { @apply rounded-2xl border border-dashed border-line-soft bg-white p-10 text-center; }
+.empty-title { @apply text-[15px] font-semibold text-ink-strong; }
+.empty-desc { @apply text-[13px] text-ink-muted mt-1.5 max-w-md mx-auto; }
+.fallback-card { @apply rounded-2xl border border-amber-100 bg-amber-50/50 p-4; }
 .fallback-title { @apply text-[13px] font-semibold text-amber-800; }
 
-.score-card { @apply flex flex-wrap items-center justify-between gap-4 rounded-lg border p-5; }
+.score-card { @apply flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5; }
 .score-card--ok { @apply bg-emerald-50 border-emerald-100; }
 .score-card--warn { @apply bg-amber-50 border-amber-100; }
 .score-card--bad { @apply bg-rose-50 border-rose-100; }
 .score-num { @apply text-[26px] font-bold text-ink-strong leading-none; }
 .score-label { @apply text-[13px] text-ink-muted mt-1.5; }
 
-.quiz-card { @apply border-b border-line-soft bg-white pb-4; }
+.quiz-card { @apply rounded-2xl border border-line-soft bg-white p-5; }
 .quiz-card--right { @apply border-emerald-200; }
 .quiz-card--wrong { @apply border-rose-200; }
 .quiz-head { @apply flex items-start gap-3 mb-3; }
@@ -214,12 +217,12 @@ function renderMd(text) {
   @apply w-6 h-6 rounded-lg bg-surface-muted text-ink-muted text-[12px] font-bold
     flex items-center justify-center shrink-0 mt-0.5;
 }
-.quiz-stem { @apply flex-1 min-w-0 text-[14px] font-semibold text-ink-strong leading-relaxed; }
+.quiz-stem { @apply flex-1 min-w-0 text-[14.5px] font-semibold text-ink-strong leading-relaxed; }
 .quiz-type { @apply shrink-0 text-[11px] px-2 py-0.5 rounded bg-surface-soft text-ink-faint; }
 
 .option-list { @apply space-y-2; }
 .option-row {
-  @apply flex items-center gap-2.5 rounded-md border border-line-soft px-3 py-2.5 cursor-pointer
+  @apply flex items-center gap-2.5 rounded-xl border border-line-soft px-3 py-2.5 cursor-pointer
     text-[14px] text-ink-base transition-colors hover:border-brand-200;
 }
 .option-row--picked { @apply border-brand-400 bg-brand-50; }
@@ -234,7 +237,7 @@ function renderMd(text) {
 }
 .explain-text { @apply text-[13px] text-ink-muted leading-relaxed; }
 
-.submit-row { @apply flex flex-wrap items-center justify-between gap-3 bg-white py-2; }
+.submit-row { @apply flex items-center justify-between gap-4 rounded-2xl border border-line-soft bg-white p-4; }
 .submit-hint { @apply text-[13px] text-ink-muted; }
 .ready-tip { @apply mt-3 text-[13px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3; }
 .ready-warn { @apply mt-3 text-[13px] text-rose-600; }

@@ -56,8 +56,8 @@ const WELCOME_MESSAGE = `<div class="welcome-guide">
   <p class="welcome-guide-hello">你好，我是你的实验台助教。</p>
   <p class="welcome-guide-title">卡住就直接问我，或拍一张现场照片——不用先选工具。</p>
   <div class="welcome-guide-row"><strong>操作</strong><span>描述现象或拍照，我告诉你下一步怎么做。</span></div>
-  <div class="welcome-guide-row"><strong>读数</strong><span>在测量步骤按标注的单位填写，每组读数单独保存。</span></div>
-  <div class="welcome-guide-row"><strong>数据</strong><span>检查数据可请 AI 核对，点击「保存为实验数据」后才能在报告中引用。</span></div>
+  <div class="welcome-guide-row"><strong>读数</strong><span>左侧可「拍照获取读数」，确认后再记入。</span></div>
+  <div class="welcome-guide-row"><strong>数据</strong><span>左侧「检查读数」会把刻度记录发给 AI 核对；「保存为实验数据」才进报告。</span></div>
   <p class="welcome-guide-foot">你也可以点上方推荐问题开始。</p>
 </div>`
 
@@ -244,9 +244,8 @@ export const useLabStore = defineStore('lab', {
       return step?.dataSource === 'device'
     },
     canCaptureCcdImage(state) {
-      const config = state.experiment?.dataCollection
-      return config?.imageCapture ?? (!!config?.enabled &&
-        ['newton_rings', 'air_wedge_thickness', 'microscope_length_measurement'].includes(state.experiment?.code))
+      return ['newton_rings', 'air_wedge_thickness', 'microscope_length_measurement']
+        .includes(state.experiment?.code)
     },
     composerDataReady(state) {
       return !!state.composerDataAttachment?.values

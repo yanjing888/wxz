@@ -3,19 +3,25 @@
     <div v-if="!activeTool" class="hub-page custom-scroll">
       <header class="hub-header">
         <h2 class="hub-title">数据处理</h2>
+        <p class="hub-lead">
+          先从实验会话导入测量数据，由系统<strong>本地计算</strong>不确定度与拟合结果，可直接复制进报告。AI 仅作补充说明。
+        </p>
       </header>
       <div class="tool-grid">
         <button type="button" class="tool-card tool-card--primary" @click="openTool('uncertainty')">
+          <span class="tool-icon tool-icon--blue">±</span>
           <span class="tool-name">不确定度计算器</span>
           <span class="tool-desc">算术平均值、A/B 类不确定度、合成不确定度与结果表示</span>
-          <span class="tool-badge">本地计算</span>
+          <span class="tool-badge">本地计算 · 可写进报告</span>
         </button>
         <button type="button" class="tool-card" @click="openTool('fit')">
+          <span class="tool-icon tool-icon--purple">↗</span>
           <span class="tool-name">线性拟合</span>
           <span class="tool-desc">x-y 数据线性拟合，斜率、截距与 R²</span>
           <span class="tool-badge">本地计算</span>
         </button>
         <button type="button" class="tool-card" @click="openTool('table')">
+          <span class="tool-icon tool-icon--green">表</span>
           <span class="tool-name">实验数据表</span>
           <span class="tool-desc">查看并整理实验台提交的各步测量数据</span>
           <span class="tool-badge">来自实验会话</span>
@@ -354,29 +360,34 @@ function renderMd(text) {
 </script>
 
 <style scoped>
-.hub-page { @apply flex-1 min-h-0 overflow-y-auto max-w-[880px] mx-auto w-full px-4 py-3; }
+.hub-page { @apply flex-1 min-h-0 overflow-y-auto max-w-[880px] mx-auto w-full px-6 py-8; }
 .hub-title { @apply text-[20px] font-bold text-ink-strong; }
-.tool-grid { @apply grid grid-cols-1 md:grid-cols-3 gap-3 mt-3; }
+.hub-lead { @apply text-[14px] text-ink-muted mt-2 leading-relaxed; }
+.tool-grid { @apply grid grid-cols-1 md:grid-cols-3 gap-4 mt-6; }
 .tool-card {
-  @apply flex flex-col items-start text-left rounded-md border border-line-soft bg-white p-3
-    hover:border-brand-200 hover:bg-brand-50 transition-colors;
+  @apply flex flex-col items-start text-left rounded-2xl border border-line-soft bg-white p-5
+    hover:border-brand-200 hover:shadow-card transition-all;
 }
 .tool-card--primary { @apply border-brand-200 bg-brand-50/30; }
+.tool-icon { @apply w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold mb-3; }
+.tool-icon--blue { @apply bg-blue-500; }
+.tool-icon--purple { @apply bg-violet-500; }
+.tool-icon--green { @apply bg-emerald-500; }
 .tool-name { @apply text-[15px] font-bold text-ink-strong; }
-.tool-desc { @apply text-sm text-[#53647b] mt-1 leading-relaxed; }
-.tool-badge { @apply mt-3 text-[13px] font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded; }
+.tool-desc { @apply text-[13px] text-ink-muted mt-1 leading-relaxed; }
+.tool-badge { @apply mt-3 text-[11px] font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded; }
 
-.workspace { @apply bg-white; }
+.workspace { @apply bg-surface-soft/40; }
 .workspace-header { @apply flex items-center gap-4 px-5 py-3 border-b border-line-soft bg-white; }
 .back-btn { @apply text-[13px] text-ink-muted hover:text-brand-600 font-medium; }
 .workspace-title { @apply text-[16px] font-bold text-ink-strong; }
 .workspace-body { @apply flex-1 min-h-0 overflow-y-auto max-w-[720px] mx-auto w-full px-5 py-5 space-y-5; }
 
-.block + .block { @apply border-t border-[#e4e9f1] pt-3; }
+.block { @apply rounded-xl border border-line-soft bg-white p-4; }
 .block-label { @apply text-[13px] font-bold text-ink-strong mb-2; }
 .sub-label { @apply block text-[12px] text-ink-muted mb-1; }
 .sub-hint { @apply text-[12px] text-ink-muted mb-2; }
-.field-input { @apply w-full h-9 rounded-md border border-line-soft px-3 py-1 text-sm text-left font-normal; }
+.field-input { @apply w-full rounded-lg border border-line-soft px-3 py-2 text-[14px]; }
 .field-textarea { @apply w-full rounded-lg border border-line-soft px-3 py-2 text-[14px] font-mono; }
 .hint { @apply text-[13px] text-ink-faint mt-2; }
 .empty-block { @apply text-center text-ink-muted text-sm py-8; }

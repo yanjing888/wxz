@@ -3,23 +3,26 @@
     <div class="header-main">
       <div class="brand-block">
         <img src="/images/jyd-logo.png" alt="竞业达 JYD" class="jyd-logo" />
-        <div v-if="title || subtitle" class="brand-text">
-          <h1 v-if="title" class="brand-title">{{ title }}</h1>
+        <div class="brand-text">
+          <h1 class="brand-title">{{ title }}</h1>
           <p v-if="subtitle" class="brand-sub">{{ subtitle }}</p>
         </div>
       </div>
 
       <slot name="left-extra" />
 
-      <div v-if="$slots.center || center" class="header-center-slot">
-        <slot name="center">{{ center }}</slot>
-      </div>
       <div class="user-area">
         <div class="user-avatar brand-gradient">{{ userInitial }}</div>
         <span class="user-name">{{ auth.displayName || auth.username }}</span>
         <span class="user-sep" aria-hidden="true" />
         <button type="button" class="logout-link" @click="emit('logout')">退出</button>
       </div>
+    </div>
+
+    <div class="header-center-slot">
+      <slot name="center">
+        <p v-if="center" class="header-center-text">{{ center }}</p>
+      </slot>
     </div>
   </header>
 </template>
@@ -67,11 +70,22 @@ const userInitial = computed(() => {
   @apply mt-0.5 text-[12px] text-ink-faint truncate;
 }
 .header-center-slot {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  transform: translateX(-50%);
   display: flex;
+  align-items: center;
   justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+.header-center-slot > * {
+  pointer-events: auto;
+}
+.header-center-text {
+  @apply text-[14px] text-ink-muted font-medium;
 }
 .user-area {
   @apply flex items-center gap-2.5 shrink-0 ml-auto relative z-10;
@@ -89,23 +103,37 @@ const userInitial = computed(() => {
   @apply text-[13px] text-ink-muted hover:text-brand-600 transition-colors;
 }
 
-.logout-link { min-height:36px }
-.header-main :deep(.exp-select) { flex:0 1 auto; min-width:0 }
-.header-main :deep(.exp-select-trigger) { max-width:min(240px,100%); min-height:36px }
-@media (max-width:1080px) {
-  .app-header { padding-inline:14px }
-  .header-main { gap:10px; min-height:48px; height:auto; flex-wrap:wrap; row-gap:0; padding-top:5px }
-  .header-center-slot { order:3; flex:1 0 100%; height:44px }
-  .user-area { height:40px }
-  .jyd-logo { height:26px }
-  .header-main :deep(.exp-select) { flex:1; min-width:0 }
-  .header-main :deep(.exp-select-trigger) { width:100%; max-width:300px }
+@media (max-width: 980px), (max-height: 760px) {
+  .app-header {
+    @apply px-3;
+  }
+  .header-main {
+    @apply gap-3 h-12;
+  }
+  .jyd-logo {
+    @apply h-7;
+  }
+  .brand-text {
+    @apply hidden;
+  }
+  .user-name {
+    @apply max-w-[72px];
+  }
 }
-@media (max-width:600px) {
-  .user-name,.user-sep { display:none }
-  .header-center-slot :deep(.tab-bar) { width:100%; overflow-x:auto; justify-content:safe center }
-  .header-center-slot :deep(.tab-item) { flex:1; padding:0 5px; min-width:max-content }
-  .header-center-slot :deep(.tab-label) { font-size:13px }
-  .header-center-slot :deep(.tab-icon) { display:none }
+
+@media (max-width: 760px) {
+  .header-main {
+    @apply gap-2;
+  }
+  .brand-text {
+    @apply hidden;
+  }
+}
+
+@media (max-width: 760px) {
+  .user-name,
+  .user-sep {
+    @apply hidden;
+  }
 }
 </style>
