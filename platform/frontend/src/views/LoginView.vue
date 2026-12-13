@@ -3,10 +3,7 @@
     <section class="login-card" :class="{ 'login-card--wide': tabletHomeVisible }">
       <div class="brand-row">
         <img src="/images/jyd-logo.png" alt="JYD" class="brand-logo" />
-        <div class="min-w-0">
-          <h1>物小智</h1>
-          <p class="truncate">{{ tabletHomeVisible ? '平板实验入口' : '大学物理实验智能助教' }}</p>
-        </div>
+        <h1>物小智</h1>
       </div>
 
       <!-- 平板模式 -->
@@ -28,35 +25,32 @@
         </div>
 
         <div class="experiment-list">
-          <button
-            v-for="item in experiments"
-            :key="item.code"
-            type="button"
-            :class="{ active: selectedCode === item.code }"
-            @click="selectedCode = item.code"
-          >
-            <strong>{{ item.name }}</strong>
-            <span>{{ item.code }}</span>
-          </button>
+          <template v-for="group in groupExperiments(experiments)" :key="group.key">
+            <h3 class="subject-heading">{{ group.label }}</h3>
+            <button
+              v-for="item in group.items"
+              :key="item.code"
+              type="button"
+              :class="{ active: selectedCode === item.code }"
+              @click="selectedCode = item.code"
+            >
+              <strong>{{ item.name }}</strong>
+            </button>
+          </template>
         </div>
 
         <p v-if="tip" class="login-tip">{{ tip }}</p>
 
         <div class="actions">
           <button type="button" class="primary" :disabled="loading || !selectedCode" @click="enterLab">
-            {{ loading ? '正在进入...' : '进入完整实验台' }}
+            {{ loading ? '正在进入...' : '进入实验台' }}
           </button>
           <button type="button" class="ghost" @click="logout">退出登录</button>
         </div>
       </template>
 
       <!-- 登录模式 -->
-      <form v-else class="auth-form" @submit.prevent="submitLogin">
-        <div class="auth-header">
-          <h2>账号登录</h2>
-          <p>请输入账号和密码登录系统</p>
-        </div>
-
+      <form v-else aria-label="账号登录" class="auth-form" @submit.prevent="submitLogin">
         <div class="field-group">
           <label class="auth-field">
             <span class="field-label">账号</span>
@@ -64,7 +58,7 @@
               <svg class="field-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
-              <input v-model.trim="loginForm.username" name="username" autocomplete="username" placeholder="请输入账号" />
+              <input v-model.trim="loginForm.username" name="username" autocomplete="username" required />
             </div>
           </label>
 
@@ -79,7 +73,7 @@
                 name="password"
                 :type="showPassword ? 'text' : 'password'"
                 autocomplete="current-password"
-                placeholder="请输入密码"
+                required
               />
               <button type="button" class="field-toggle" :title="showPassword ? '隐藏密码' : '显示密码'" @click="showPassword = !showPassword">
                 <svg v-if="showPassword" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -106,10 +100,9 @@
 
         <button type="submit" class="primary-btn" :disabled="loading">
           <span v-if="loading" class="btn-spinner" />
-          {{ loading ? '登录中...' : '登 录' }}
+          {{ loading ? '登录中...' : '登录' }}
         </button>
 
-        <div class="auth-footer">账号由管理员维护；学生名单也可由任课教师导入。</div>
       </form>
 
     </section>
@@ -124,6 +117,7 @@ import { useAuthStore } from '../stores/auth'
 import { useLabStore } from '../stores/lab'
 import { experimentApi, systemApi } from '../api'
 import { apiBaseUrl } from '../api/runtime'
+import { groupExperiments } from '../utils/experimentCategories'
 
 const auth = useAuthStore()
 const lab = useLabStore()
@@ -250,23 +244,23 @@ onMounted(() => {
 
 <style scoped>
 .login-page {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100%;
+  overflow: auto;
   width: 100vw;
   display: flex;
-  align-items: center;
-  padding: 40px;
+  align-items: flex-start;
+  padding: clamp(16px, 4vw, 40px);
   background: #eef4ff url('/images/login-lab-bg.png') center / cover no-repeat;
 }
 .login-card {
   width: min(440px, 100%);
+  margin-block: auto;
   margin-left: clamp(2rem, 8vw, 10rem);
   border: 1px solid rgba(255, 255, 255, 0.84);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.95);
+  border-radius: 16px;
+  background: #fff;
   padding: 32px 28px;
-  box-shadow: 0 30px 86px rgba(44, 62, 118, 0.22);
-  backdrop-filter: blur(22px);
+  box-shadow: 0 12px 48px rgba(44,62,118,.13);
 }
 .login-card--wide {
   width: min(760px, 100%);
@@ -274,39 +268,23 @@ onMounted(() => {
 .brand-row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 24px;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 28px;
 }
 .brand-logo {
-  height: 42px;
+  height: auto;
+  max-width: 56%;
+  max-height: 32px;
   width: auto;
   flex-shrink: 0;
 }
 h1, h2, p { margin: 0; }
 h1 {
-  font-size: 24px;
-  font-weight: 900;
+  white-space: nowrap;
+  font-size: clamp(19px, 5vw, 24px);
+  font-weight: 650;
   color: #4338ca;
-}
-.brand-row p {
-  margin-top: 3px;
-  color: #64748b;
-  font-size: 13px;
-}
-
-/* 认证表单 */
-.auth-header {
-  margin-bottom: 22px;
-}
-.auth-header h2 {
-  font-size: 20px;
-  font-weight: 900;
-  color: #1e293b;
-}
-.auth-header p {
-  margin-top: 4px;
-  font-size: 13px;
-  color: #94a3b8;
 }
 .field-group {
   display: flex;
@@ -339,7 +317,7 @@ h1 {
   left: 12px;
   width: 18px;
   height: 18px;
-  color: #94a3b8;
+  color: #65748b;
   flex-shrink: 0;
   pointer-events: none;
 }
@@ -347,7 +325,7 @@ h1 {
   width: 100%;
   height: 44px;
   border: 1px solid #dbe3ef;
-  border-radius: 12px;
+  border-radius: 8px;
   padding: 0 44px 0 40px;
   background: #f8fafc;
   color: #0f172a;
@@ -374,7 +352,7 @@ h1 {
   border-radius: 8px;
   border: none;
   background: transparent;
-  color: #94a3b8;
+  color: #65748b;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
@@ -438,11 +416,11 @@ h1 {
   width: 100%;
   height: 46px;
   border: none;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  border-radius: 8px;
+  background: #4f46e5;
   color: #fff;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.05em;
   cursor: pointer;
   display: flex;
@@ -450,8 +428,9 @@ h1 {
   justify-content: center;
   gap: 8px;
   transition: opacity 0.15s, transform 0.1s;
-  margin-top: 4px;
+  margin-top: 16px;
 }
+.primary-btn:not(:disabled):hover { background:#4338ca; }
 .primary-btn:disabled {
   opacity: 0.55;
 }
@@ -468,23 +447,15 @@ h1 {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* 底部 */
-.auth-footer {
-  text-align: center;
-  font-size: 13px;
-  color: #64748b;
-  margin-top: 16px;
-}
-
 /* 平板模式样式 */
 .primary, .ghost, .status-row button {
   height: 46px;
-  border-radius: 12px;
-  font-weight: 900;
+  border-radius: 8px;
+  font-weight: 650;
 }
 .primary {
   border: none;
-  background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+  background: #4f46e5;
   color: #fff;
 }
 .primary:disabled { opacity: 0.55; }
@@ -504,7 +475,7 @@ h1 {
   padding: 12px 14px;
   color: #64748b;
   background: #f8fafc;
-  font-weight: 900;
+  font-weight: 650;
 }
 .status-row.ok { color: #047857; border-color: #bbf7d0; background: #f0fdf4; }
 .status-row.bad { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
@@ -523,9 +494,9 @@ h1 {
 }
 .info-grid span, .experiment-list span {
   display: block;
-  color: #94a3b8;
+  color: #65748b;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .info-grid strong, .experiment-list strong {
   display: block;
@@ -537,6 +508,8 @@ h1 {
   gap: 10px;
   margin: 16px 0;
 }
+.experiment-list { max-height:42dvh;overflow-y:auto }
+.subject-heading { grid-column:1/-1;font-size:13px;font-weight:600;color:#475569 }
 .experiment-list button { text-align: left; }
 .experiment-list button.active { border-color: #a5b4fc; background: #eef2ff; }
 .actions {

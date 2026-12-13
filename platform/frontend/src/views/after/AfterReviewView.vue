@@ -1,10 +1,6 @@
 <template>
-  <div class="after-page flex-1 min-h-0 flex flex-col bg-surface-soft/40">
-    <AfterClassHeader
-      :experiment-code="code"
-      title="实验复盘"
-      subtitle="回顾实验过程与思考题"
-    />
+  <div class="after-page flex-1 min-h-0 flex flex-col bg-white">
+    <router-link class="back-link" :to="{ name: 'lab', query: { exp: code } }">返回实验台</router-link>
     <div v-if="ready" class="after-body flex-1 min-h-0 flex flex-col bg-white">
       <StageTabs v-model="activeTab" :tabs="tabs" :unavailable="unavailableTools" />
       <RecapPanel
@@ -28,7 +24,6 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { aiToolApi, experimentApi, studentExperimentApi } from '../../api'
-import AfterClassHeader from '../../components/layout/AfterClassHeader.vue'
 import StageTabs from '../../components/stage/StageTabs.vue'
 import RecapPanel from '../../components/stage/RecapPanel.vue'
 import ThinkQuestionsPanel from '../../components/stage/ThinkQuestionsPanel.vue'
@@ -72,5 +67,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.state { @apply flex-1 flex items-center justify-center text-[13px] text-ink-muted; }
+.back-link { display:flex; align-items:center; width:fit-content; min-height:40px; padding-inline:16px; font-size:14px; color:#4338ca }
+.state { @apply flex-1 flex items-center justify-center text-[14px] text-ink-muted; }
 </style>

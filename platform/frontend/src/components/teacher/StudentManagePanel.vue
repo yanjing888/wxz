@@ -13,22 +13,17 @@
           导入名单
           <input type="file" accept=".csv,.txt" class="hidden-file" @change="onImportFile" />
         </label>
-        <button type="button" class="sm-btn sm-btn--primary" @click="openAddModal">添加学生</button>
+        <button type="button" class="sm-btn sm-btn--neutral" @click="openAddModal">添加学生</button>
+        <button type="button" class="sm-btn sm-btn--neutral" :aria-expanded="showSettings" aria-controls="assignment-settings" @click="showSettings = !showSettings">{{ showSettings ? '收起设置' : standalone ? '仿真任务设置' : '分配设置' }}</button>
+        <button type="button" class="sm-btn sm-btn--primary" :disabled="busy || !experimentCode || !selectedRows.length" @click="assignSelected">
+          分配实验{{ selectedRows.length ? '（' + selectedRows.length + ' 人）' : '' }}
+        </button>
       </div>
     </div>
-
-    <section class="task-publishing">
-      <div class="publish-actions">
-        <h3>{{ experimentName || experimentCode }}</h3>
-        <span>已选 {{ selectedRows.length }} 条</span>
-        <button type="button" class="sm-btn sm-btn--primary" :disabled="busy || !experimentCode || !selectedRows.length" @click="assignSelected">分配实验</button>
-      </div>
-      <details>
-        <summary>{{ standalone ? '仿真任务设置' : '实验步骤与分配设置' }}</summary>
+    <section v-show="showSettings" class="task-publishing" id="assignment-settings" aria-label="分配设置">
         <ol v-if="experimentSteps.length"><li v-for="step in experimentSteps" :key="step.id">{{ step.title }}</li></ol>
         <label>补充要求<textarea v-model="taskInstructions" maxlength="4000" placeholder="选填" rows="2"></textarea></label>
         <label v-if="!standalone">报告截止时间<input v-model="reportDueAt" type="datetime-local" /></label>
-      </details>
     </section>
     <div v-if="busy" class="sm-state">处理中…</div>
     <div v-else-if="!displayStudents.length" class="sm-state">
@@ -49,7 +44,7 @@
         <tbody>
           <template v-for="group in studentGroups" :key="group.name"><tr class="student-class-row"><td colspan="6">{{ group.name }} · {{ group.students.length }} 人</td></tr><tr v-for="stu in group.students" :key="studentKey(stu)"><td><input v-model="checkedStudents" type="checkbox" :value="studentKey(stu)" :aria-label="'选择' + group.name + '的' + stu.displayName" /></td>
             <td>{{ stu.username }}</td>
-            <td>{{ stu.displayName }}</td>
+            <td><strong>{{ stu.displayName }}</strong></td>
             <td>{{ stu.studentClass || '未分班' }}</td>
             <td>
               <span v-if="!stu.assignedExperimentNames?.length" class="sm-tag muted">无</span>
@@ -87,11 +82,11 @@
     </div>
 
     <ListPagination v-model:page="studentPage" v-model:page-size="studentSize" :total="studentTotal" />
-    <p v-if="message" class="sm-message" :class="messageType">{{ message }}</p>
+    <p v-if="message" class="sm-message" role="status" :class="messageType">{{ message }}</p>
 
     <!-- 添加学生 -->
     <div v-if="addModalOpen" class="sm-modal-overlay" @click.self="closeAddModal">
-      <form class="sm-modal" @submit.prevent="submitAddStudent">
+      <form class="sm-modal" role="dialog" aria-modal="true" aria-label="添加学生" @keydown.esc="closeAddModal" @submit.prevent="submitAddStudent">
         <h3>添加学生</h3>
         <label class="sm-field">
           <span>学号</span>
@@ -123,7 +118,7 @@
 
     <!-- 导入结果 -->
     <div v-if="importResultOpen" class="sm-modal-overlay" @click.self="importResultOpen = false">
-      <div class="sm-modal">
+      <div class="sm-modal" role="dialog" aria-modal="true" aria-label="导入结果" @keydown.esc="importResultOpen = false">
         <h3>导入完成</h3>
         <ul class="sm-result-list">
           <li>新建 {{ importResult.created }} 人</li>
@@ -148,6 +143,7 @@ import { usePagination } from '../../composables/usePagination'
 import { computed, reactive, ref, watch } from 'vue'
 import { teacherApi } from '../../api'
 
+const showSettings = ref(false)
 const props = defineProps({
   standalone: Boolean,
   experimentSteps:{type:Array,default:()=>[]},
@@ -388,148 +384,59 @@ function togglePageSelection(checked) {
 </script>
 
 <style scoped>
-.task-publishing { border:1px solid #e4e9f3; background:#fafbff; border-radius:8px; padding:10px 14px; margin:0 0 12px; flex-shrink:0; }
-.task-publishing h3 { font-size: 13px; font-weight:600; color: #334155; margin-right:auto; }
-.task-publishing details { font-size: 12px; margin-top:8px; color: #64748b; }
-.task-publishing summary { cursor:pointer; }
-.task-publishing textarea { display:block; width:100%; border:1px solid #e4e9f3; border-radius:6px; padding:8px; margin:6px 0 10px; background:white; font-size: 13px; }
-.task-publishing input[type=datetime-local] { display:block; border:1px solid #e4e9f3; background:#fff; padding:6px; margin-top:6px; border-radius:6px; }
-.task-publishing ol { list-style:decimal; padding:10px 0 10px 20px; line-height:1.8; max-height:160px; overflow:auto; }
-.publish-actions { display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size: 12px; color: #64748b; }
-.student-class-row td { background:#f8f9fc; font-weight:600; color: #475569; }
-.sm-table input[type=checkbox] { accent-color:#4f46e5; }
-.sm-select { border:1px solid #e2e8f0; background:#fff; border-radius:8px; height:34px; padding:0 10px; font-size: 12px; color: #475569; }
-
-.student-manage {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  height: 100%;
-  padding: 16px;
-  background: #fff;
+.student-manage { display:flex; flex-direction:column; min-height:0; height:100%; overflow:auto; background:white; font-size:14px; color:#1b2a40 }
+.sm-toolbar,.sm-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.sm-toolbar { flex:none; padding:10px 16px; border-bottom:1px solid #e4e9f1 }
+.sm-actions { margin-left:auto }
+.sm-search,.sm-select,.task-publishing input,.task-publishing textarea,.sm-btn { min-height:36px; border:1px solid #d7dfea; border-radius:6px; padding:0 10px; background:white }
+.sm-search { flex:1; min-width:160px; max-width:280px }
+.sm-btn { display:inline-flex; align-items:center; justify-content:center; cursor:pointer; white-space:nowrap }
+.sm-btn:hover:not(:disabled) { background:#f6f8fb }
+.sm-btn--primary { color:white; border-color:#4f46e5; background:#4f46e5 }
+.sm-btn--primary:hover:not(:disabled) { background:#4338ca }
+.sm-btn:disabled { opacity:.5; cursor:not-allowed }
+.hidden-file { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+:focus-visible,.sm-btn:focus-within { outline:2px solid #818cf8; outline-offset:1px }
+.task-publishing { display:flex; flex-wrap:wrap; align-items:flex-start; flex:none; gap:16px; padding:12px 16px; border-bottom:1px solid #e4e9f1 }
+.task-publishing ol { flex:1; list-style:decimal; padding-left:22px; line-height:1.8; max-height:128px; overflow:auto }
+.task-publishing label:first-of-type { flex:1 }
+.task-publishing textarea,.task-publishing input { display:block; width:100%; margin-top:6px; padding:6px 10px }
+.sm-table-wrap { min-height:220px; flex:1; overflow:auto }
+.sm-table { width:100%; border-spacing:0; border-collapse:separate; min-width:730px; text-align:left }
+.sm-table th,.sm-table td { padding:8px 14px; border-bottom:1px solid #e4e9f1; white-space:nowrap }
+.sm-table th { position:sticky; z-index:1; top:0; font-weight:600; background:#f6f8fb }
+.sm-table td:nth-child(5) { white-space:normal; overflow-wrap:anywhere; width:46% }
+.sm-table tr:hover td { background:#f9faff }
+.sm-table input { width:16px; height:16px; accent-color:#4f46e5; cursor:pointer; vertical-align:middle }
+.student-class-row td { background:#fafbfe; color:#53647b }
+.sm-link { color:#4f46e5; min-height:36px }
+.sm-link:hover { text-decoration:underline }
+.sm-link.danger { color:#b42318 }
+.sm-tag:not(:last-child)::after { content:'、'; color:#8b98aa }
+.sm-tag.current { font-weight:600; color:#4f46e5 }
+.sm-tag.muted { color:#53647b }
+.sm-message { padding:0 16px 10px }
+@media(max-width:860px) {
+  .sm-toolbar { padding:8px 12px }
+  .sm-search { min-width:0; max-width:none }
+  .sm-select { max-width:44% }
+  .sm-actions { margin-left:0; width:100% }
+  .sm-btn { padding-inline:8px }
+  .task-publishing { flex-direction:column }
+  .task-publishing label,.task-publishing ol { width:100% }
+  .sm-table td:nth-child(2) { position:sticky; left:0; background:white }
 }
-.sm-actions { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-shrink: 0; }
-.sm-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1px solid transparent;
-  cursor: pointer;
-  background: #fff;
-  line-height: 1;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-.sm-btn--neutral {
-  color: #475569;
-  border-color: #cbd5e1;
-}
-.sm-btn--neutral:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #94a3b8;
-}
-.sm-btn--import {
-  color: #4338ca;
-  border-color: #a5b4fc;
-  background: #fafaff;
-}
-.sm-btn--import:hover:not(:disabled) {
-  background: #eef2ff;
-  border-color: #818cf8;
-}
-.sm-btn--primary {
-  color: #fff;
-  border-color: #4f46e5;
-  background: #4f46e5;
-}
-.sm-btn--primary:hover:not(:disabled) {
-  background: #4338ca;
-  border-color: #4338ca;
-}
-.sm-btn:disabled { opacity: 0.5; cursor: default; }
-.hidden-file { display: none; }
-.sm-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-.sm-filter {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: #64748b;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.sm-search {
-  flex: 1;
-  min-width: 180px;
-  max-width: 280px;
-  height: 34px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 0 12px;
-  font-size: 13px;
-}
-.sm-search:focus { outline: 2px solid #c7d2fe; border-color: #818cf8; }
-.sm-table-wrap { flex: 1; min-height: 0; overflow: auto; border: 1px solid #e4e9f3; border-radius: 10px; }
-.sm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.sm-table th {
-  position: sticky;
-  top: 0;
-  background: #f8f9fc;
-  text-align: left;
-  padding: 10px 12px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #64748b;
-  border-bottom: 1px solid #e4e9f3;
-}
-.sm-table td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #1e293b; vertical-align: middle; }
-.sm-table tr:hover td { background: #fafbff; }
-.col-actions { width: 110px; text-align: right; white-space: nowrap; }
-.sm-tag {
-  display: inline-block;
-  margin: 2px 4px 2px 0;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #eef2ff;
-  color: #4338ca;
-  font-size: 11px;
-  font-weight: 600;
-}
-.sm-tag.current { background: #dcfce7; color: #15803d; }
-.sm-tag.muted { background: #f1f5f9; color: #64748b; }
-.sm-link {
-  background: none;
-  border: none;
-  color: #4f46e5;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-}
-.sm-link:hover { text-decoration: underline; }
-.sm-link.danger { color: #dc2626; }
 .sm-state {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #64748b;
+  color: #53647b;
   font-size: 14px;
 }
 .sm-message {
   margin-top: 10px;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -547,7 +454,7 @@ function togglePageSelection(checked) {
   backdrop-filter: blur(2px);
 }
 .sm-modal {
-  width: 420px;
+  width: 420px; max-height: 90dvh; overflow: auto;
   max-width: 92vw;
   background: #fff;
   border-radius: 14px;
@@ -555,16 +462,16 @@ function togglePageSelection(checked) {
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
 }
 .sm-modal h3 { font-size: 16px; font-weight: 700; color: #0f172a; }
-.sm-modal-hint { margin-top: 6px; font-size: 12px; color: #64748b; line-height: 1.6; }
+.sm-modal-hint { margin-top: 6px; font-size: 14px; color: #53647b; line-height: 1.6; }
 .sm-field { display: block; margin-top: 12px; }
-.sm-field span { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #64748b; }
+.sm-field span { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; color: #53647b; }
 .sm-field input {
   width: 100%;
   height: 36px;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 0 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .sm-field input:focus { outline: 2px solid #c7d2fe; border-color: #818cf8; }
 .sm-check {
@@ -572,12 +479,12 @@ function togglePageSelection(checked) {
   align-items: center;
   gap: 8px;
   margin-top: 14px;
-  font-size: 13px;
+  font-size: 14px;
   color: #475569;
 }
-.sm-error { margin-top: 10px; font-size: 12px; color: #dc2626; }
+.sm-error { margin-top: 10px; font-size: 14px; color: #dc2626; }
 .sm-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
-.sm-result-list { margin-top: 12px; font-size: 13px; color: #334155; line-height: 1.8; }
+.sm-result-list { margin-top: 12px; font-size: 14px; color: #334155; line-height: 1.8; }
 .sm-result-errors {
   margin-top: 10px;
   max-height: 120px;
@@ -585,13 +492,9 @@ function togglePageSelection(checked) {
   padding: 8px 10px;
   background: #fef2f2;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 14px;
   color: #b91c1c;
   line-height: 1.6;
 }
 
-/* Table hierarchy: labels remain distinct from the data rows. */
-thead th { font-size:13px; font-weight:700; color:#334155; line-height:1.5; }
-thead th button { font:inherit; color:inherit; }
-tbody td { font-size:13px; line-height:1.6; }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <StagePanel layout="single" title="实验概览" desc="来自本实验讲义，进实验室前先建立整体印象。">
+  <StagePanel layout="single" title="实验概览">
     <section class="card">
       <h3 class="card-title">操作环节</h3>
       <ol v-if="steps.length" class="step-list">
@@ -23,7 +23,7 @@
         <p class="next-title">先完成预习任务，再进实验台</p>
         <p class="next-desc">核对器材、看预习要点、做完自测；文书在「实验文书」里撰写。</p>
       </div>
-      <button type="button" class="btn-brand px-5 py-2 rounded-xl text-[13px] font-semibold shrink-0" @click="$emit('next', 'equipment')">
+      <button type="button" class="btn-brand px-5 py-2 rounded-md text-[14px] font-semibold shrink-0" @click="$emit('next', 'equipment')">
         去核对器材
       </button>
     </section>
@@ -44,7 +44,7 @@ const knowledge = computed(() => props.config?.reportKnowledge || [])
 </script>
 
 <style scoped>
-.card { @apply rounded-2xl border border-line-soft bg-white p-5; }
+.card { @apply rounded-lg border border-line-soft bg-white p-5; }
 .card-title { @apply text-[14px] font-bold text-ink-strong mb-3; }
 .empty-text { @apply text-[13px] text-ink-faint; }
 
@@ -56,9 +56,9 @@ const knowledge = computed(() => props.config?.reportKnowledge || [])
 }
 .step-label { @apply text-[14px] text-ink-base; }
 
-.bullet-list { @apply space-y-1.5 text-[13.5px] text-ink-base leading-relaxed list-disc pl-5; }
+.bullet-list { @apply space-y-1.5 text-[14px] text-ink-base leading-relaxed list-disc pl-5; }
 
-.next-card { @apply flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-brand-50 border border-brand-100 p-5; }
+.next-card { @apply flex flex-wrap items-center justify-between gap-4 rounded-lg bg-brand-50 border border-brand-100 p-5; }
 .next-title { @apply text-[15px] font-bold text-ink-strong; }
 .next-desc { @apply text-[13px] text-ink-muted mt-0.5; }
 </style>

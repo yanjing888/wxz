@@ -10,14 +10,12 @@
 
       <div class="ws-title-block min-w-0">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="ws-icon" :class="`ws-icon--${agent?.tone || 'brand'}`">{{ agent?.icon || 'AI' }}</span>
           <h2 class="ws-title">{{ agent?.name || tool?.name || '智能体' }}</h2>
           <span v-if="tool && tool.available === false" class="ws-warn">未接入 AI 服务</span>
         </div>
-        <p v-if="agent?.desc" class="ws-desc">{{ agent.desc }}</p>
       </div>
 
-      <div class="ws-actions shrink-0">
+      <div class="ws-actions">
         <select
           v-if="!hideExperiment"
           :value="experiment"
@@ -26,7 +24,7 @@
           @change="onExperimentChange"
         >
           <option value="">未选实验</option>
-          <option v-for="exp in experiments" :key="exp.code" :value="exp.code">{{ exp.name }}</option>
+          <ExperimentOptions :items="experiments" />
         </select>
         <slot name="actions" />
       </div>
@@ -39,9 +37,8 @@
       <section class="result-pane custom-scroll">
         <slot name="result">
           <div class="result-empty">
-            <div class="result-empty-icon">{{ agent?.icon || 'AI' }}</div>
             <p class="font-semibold text-ink-strong">{{ emptyTitle }}</p>
-            <p class="text-[13px] text-ink-muted mt-1 max-w-xs">{{ emptyHint }}</p>
+            <p v-if="emptyHint" class="text-sm text-ink-muted mt-1 max-w-xs">{{ emptyHint }}</p>
           </div>
         </slot>
       </section>
@@ -62,6 +59,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { experimentApi } from '../../api'
+import ExperimentOptions from '../layout/ExperimentOptions.vue'
 import { saveAgentExperiment } from '../../utils/agentCatalog'
 
 const props = defineProps({
@@ -71,7 +69,7 @@ const props = defineProps({
   layout: { type: String, default: 'split' },
   hideExperiment: { type: Boolean, default: false },
   emptyTitle: { type: String, default: '结果将显示在这里' },
-  emptyHint: { type: String, default: '在左侧填写内容后开始。' }
+  emptyHint: { type: String, default: '' }
 })
 
 const emit = defineEmits(['update:experiment', 'experiment-change'])
@@ -97,52 +95,22 @@ function onExperimentChange(event) {
 </script>
 
 <style scoped>
-.agent-ws { @apply bg-surface-soft/40; }
-
-.ws-header {
-  @apply flex items-center gap-4 px-5 py-3 bg-white border-b border-line-soft;
+.agent-ws { background: white; color: #1b2a40; font-size: 14px; }
+.ws-header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #e4e9f1; }
+.back-btn { @apply flex items-center gap-1 min-h-9 text-[#53647b] hover:text-brand-700; }
+.ws-title-block { flex: 1; min-width: min(200px, 100%); }
+.ws-title { font-size: 16px; font-weight: 600; }
+.ws-warn { color: #92400e; font-size: 13px; }
+.ws-actions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; align-items: center; }
+.exp-select { @apply rounded-md border border-[#e4e9f1] px-2 h-9 bg-white; max-width: min(300px, 100%); min-width: 0; }
+.ws-body--split { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+.input-pane, .result-pane { overflow-y: auto; min-height: 0; padding: 16px; }
+.input-pane { @apply space-y-4; border-right: 1px solid #e4e9f1; }
+.result-empty { color: #53647b; }
+.single-inner { max-width: 860px; margin: auto; padding: 16px; }
+.single-inner > * + * { margin-top: 16px; }
+@media (max-width: 820px) {
+  .ws-body--split { display: block; overflow-y: auto; }
+  .input-pane { border-right: none; border-bottom: 1px solid #e4e9f1; }
 }
-.back-btn {
-  @apply flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-ink-muted
-    hover:text-brand-600 hover:bg-brand-50 transition-colors shrink-0;
-}
-.ws-title-block { @apply flex-1 min-w-0; }
-.ws-icon {
-  @apply w-7 h-7 rounded-lg flex items-center justify-center text-[13px] font-bold text-white shrink-0;
-}
-.ws-icon--sky { @apply bg-sky-500; }
-.ws-icon--violet { @apply bg-violet-500; }
-.ws-icon--emerald { @apply bg-emerald-500; }
-.ws-icon--amber { @apply bg-amber-500; }
-.ws-icon--rose { @apply bg-rose-500; }
-.ws-icon--brand { @apply bg-brand-600; }
-.ws-title { @apply text-[16px] font-bold text-ink-strong truncate; }
-.ws-warn {
-  @apply text-[11px] px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100 shrink-0;
-}
-.ws-desc { @apply text-[12px] text-ink-muted mt-0.5 truncate; }
-.ws-actions { @apply flex items-center gap-2; }
-.exp-select {
-  @apply rounded-lg border border-line-soft px-2.5 py-1.5 text-[13px] bg-white max-w-[180px];
-}
-
-.ws-body--split {
-  @apply grid grid-cols-1 lg:grid-cols-[minmax(300px,380px)_1fr] bg-line-soft gap-px;
-}
-.input-pane {
-  @apply bg-white p-5 overflow-y-auto min-h-0 space-y-4;
-}
-.result-pane {
-  @apply bg-white p-5 overflow-y-auto min-h-[260px] lg:min-h-0;
-}
-.result-empty {
-  @apply flex flex-col items-center justify-center text-center min-h-[240px] py-10;
-}
-.result-empty-icon {
-  @apply w-12 h-12 rounded-2xl bg-surface-muted text-ink-faint flex items-center justify-center
-    text-lg font-bold mb-3;
-}
-
-.ws-body--single { @apply bg-surface-soft/40; }
-.single-inner { @apply max-w-[860px] mx-auto w-full px-5 py-6 space-y-5; }
 </style>

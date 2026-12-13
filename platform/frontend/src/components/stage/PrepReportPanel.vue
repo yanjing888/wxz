@@ -2,24 +2,24 @@
   <StagePanel
     layout="single"
     title="预习报告"
-    desc="生成六段式框架后自行补充，草稿会自动保存在本机。"
   >
     <template #actions>
+      <span class="mr-auto text-sm text-ink-muted">草稿自动保存在本机</span>
       <button
         type="button"
-        class="btn-brand px-4 py-1.5 rounded-lg text-[13px] font-semibold"
+        class="btn-brand px-4 py-1.5 rounded-md text-[14px] font-semibold"
         :disabled="loading || !experimentCode"
         @click="generate"
       >
         {{ loading ? '生成中…' : hasContent ? '重新生成初稿' : '生成初稿' }}
       </button>
-      <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[13px]" :disabled="!hasContent" @click="copyAll">
+      <button type="button" class="btn-ghost px-3 py-1.5 rounded-md text-[14px]" :disabled="!hasContent" @click="copyAll">
         复制全文
       </button>
-      <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[13px]" :disabled="!hasContent" @click="download">
+      <button type="button" class="btn-ghost px-3 py-1.5 rounded-md text-[14px]" :disabled="!hasContent" @click="download">
         下载 .txt
       </button>
-      <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[13px]" :disabled="!hasContent || saving" @click="saveToLibrary">
+      <button type="button" class="btn-ghost px-3 py-1.5 rounded-md text-[14px]" :disabled="!hasContent || saving" @click="saveToLibrary">
         {{ saving ? '存档中…' : '存入资料库' }}
       </button>
     </template>
@@ -29,10 +29,7 @@
 
     <div v-if="!hasContent && !loading" class="empty-card">
       <p class="empty-title">还没有预习报告</p>
-      <p class="empty-desc">
-        点击「生成初稿」得到目的、原理、仪器、步骤、数据表设计与注意事项六段框架，
-        再按自己的理解改写——直接照抄不会被认可。
-      </p>
+      <p class="empty-desc">生成初稿后，请按实际实验补充六项内容。</p>
     </div>
 
     <section v-for="def in SECTIONS" :key="def.key" class="section-card">
@@ -164,11 +161,11 @@ async function saveToLibrary() {
 <style scoped>
 .err-text { @apply text-[13px] text-rose-600; }
 .ok-text { @apply text-[13px] text-emerald-600; }
-.empty-card { @apply rounded-2xl border border-dashed border-line-soft bg-white p-8 text-center; }
+.empty-card { @apply rounded-lg border border-dashed border-line-soft bg-white p-8 text-center; }
 .empty-title { @apply text-[15px] font-semibold text-ink-strong; }
 .empty-desc { @apply text-[13px] text-ink-muted mt-1.5 max-w-lg mx-auto leading-relaxed; }
 
-.section-card { @apply rounded-2xl border border-line-soft bg-white p-4; }
+.section-card { @apply rounded-lg border border-line-soft bg-white p-4; }
 .section-head { @apply flex items-center justify-between mb-2; }
 .section-title { @apply text-[14px] font-bold text-ink-strong; }
 .section-count { @apply text-[11.5px] text-ink-faint; }

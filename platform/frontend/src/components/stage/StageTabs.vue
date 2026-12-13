@@ -6,6 +6,7 @@
       type="button"
       class="tab"
       :class="{ 'tab--active': modelValue === tab.key, 'tab--off': unavailable.includes(tab.tool) }"
+      :aria-pressed="modelValue === tab.key"
       @click="$emit('update:modelValue', tab.key)"
     >
       {{ tab.label }}
@@ -25,10 +26,10 @@ defineEmits(['update:modelValue'])
 
 <style scoped>
 .stage-tabs {
-  @apply flex items-center gap-0 px-5 bg-white border-b border-line-soft overflow-x-auto;
+  @apply flex items-center gap-1 px-3 bg-white border-b border-[#e4e9f1] overflow-x-auto;
 }
 .tab {
-  @apply relative flex items-center gap-1.5 px-4 py-2.5 text-[13px] text-ink-muted font-medium
+  @apply relative flex items-center gap-1.5 min-h-[44px] px-3 py-2 text-[14px] text-ink-muted font-medium
     whitespace-nowrap transition-colors hover:text-ink-strong border-b-2 border-transparent;
 }
 .tab--active { @apply text-brand-700 border-brand-600 font-semibold; }

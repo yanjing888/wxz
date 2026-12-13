@@ -25,6 +25,30 @@ function mount(path, dependencies, props) {
 }
 const settle = async () => { for (let i = 0; i < 12; i++) { await Promise.resolve(); await Vue.nextTick() } }
 const clone = value => structuredClone(value)
+const savedRows = []
+let updates = 0
+const readings = mount('../src/components/data/DataCollectionPanel.vue', {}, {
+  fields: [
+    { key: 'left', label: '左读数' }, { key: 'right', label: '右读数' },
+    { key: 'diameter', label: '直径', computed: 'abs(right - left)' }
+  ],
+  'onUpdate:values': values => { updates++; readings.props.values = values },
+  onSaveOfficial: row => { savedRows.push(row); readings.props.values = {} }
+})
+for (const left of ['0', '1.00', '2.50']) {
+  assert.equal(readings.state.hasAnyValue, false, 'Resetting a row must leave calculated fields empty')
+  readings.state.updateField('left', left)
+  await settle()
+  assert.equal(readings.state.localValues.diameter, '')
+  readings.state.updateField('right', '2.00')
+  await settle()
+  readings.state.onSaveOfficial()
+  await settle()
+}
+assert.equal(updates, 6, 'Reading changes must not echo back from the parent')
+assert.deepEqual(savedRows.map(row => row.diameter), ['2', '1', '0.5'])
+assert.equal(savedRows[1].left, '1.00')
+readings.app.unmount()
 const dataTable = [['项目', '读数 / mm'], ['位置 1', '12.35']]
 const assessment = () => ({ completedCount: 0, totalCount: 2, score: null, steps: [
   { stepId: 1, title: '光路装调', required: true, canSubmit: true, canReview: true, submitted: true, maxScore: 20, criteria: ['摆放稳定', '光路正确'], accessible: true, status: 'PENDING', record: { version: 1, score: null, comment: '', evidenceJson: JSON.stringify({ images: ['/uploads/photo.png'], table: dataTable }), historyJson: '[]' } },
@@ -92,6 +116,10 @@ await student.state.refresh()
 assert.match(student.state.error, /必填项/, 'Status polling must not erase the required-field message')
 const image = new File([new Uint8Array([137, 80, 78, 71])], '光路.png', { type: 'image/png' })
 await student.state.addImages([image])
+student.props.hasUnsavedData = true
+await student.state.complete()
+assert.equal(request, undefined, 'Unsaved readings must be resolved before step submission')
+student.props.hasUnsavedData = false
 await student.state.complete()
 assert.deepEqual(request.body.table, [], 'An image can be submitted without experimental data')
 student.state.table = clone(dataTable)

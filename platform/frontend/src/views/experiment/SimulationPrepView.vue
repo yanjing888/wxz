@@ -1,5 +1,5 @@
 <template>
-  <div class="sim-page flex flex-col flex-1 min-h-0 bg-[#0a0e17]">
+  <div class="sim-page flex flex-col flex-1 min-h-0 bg-white">
     <div v-if="syncMessage" class="sync-status" :class="{ failed: syncError }" role="status">
       {{ syncMessage }}
       <button v-if="syncError" type="button" :disabled="saving" @click="syncResult">重试同步</button>
@@ -7,27 +7,25 @@
     <div v-if="loadError" class="sim-placeholder flex-1 flex items-center justify-center px-6">
       <div class="placeholder-box">
         <p class="placeholder-title">加载失败</p>
-        <p class="placeholder-text">{{ loadError }}</p>
+        <p class="placeholder-text" role="alert">{{ loadError }}</p>
+        <button type="button" class="btn-enter mt-4" @click="load">重新加载</button>
       </div>
     </div>
 
     <div v-else-if="viewMode === 'unavailable'" class="sim-placeholder flex-1 flex items-center justify-center px-6">
       <div class="placeholder-box">
-        <p class="placeholder-kicker">虚拟仿真</p>
         <p class="placeholder-title">{{ experimentName }} 仿真尚未开放</p>
-        <p class="placeholder-text">
-          该实验的虚拟仿真还在开发中。你可以先切换其他已开放仿真的实验，或直接进入真实实验台进行实操。
-        </p>
         <button type="button" class="btn-enter mt-4" @click="enterLab">进入实验台</button>
       </div>
     </div>
 
+    <p v-else-if="viewMode === 'loading'" role="status" class="m-auto text-ink-muted">正在读取仿真配置…</p>
     <iframe
       v-else
       ref="frameRef"
       class="sim-frame flex-1 min-h-0 w-full border-0"
       :src="simulationUrl"
-      title="牛顿环虚拟仿真"
+      :title="simulationTitle"
       allow="fullscreen"
       @load="requestResult"
     />
@@ -44,7 +42,7 @@ const router = useRouter()
 const code = computed(() => String(route.params.code || '').trim())
 const experimentName = ref('')
 const simulationUrl = ref('')
-const simulationTitle = ref('牛顿环实验虚拟仿真')
+const simulationTitle = ref('')
 const simulationCompleted = ref(false)
 const viewMode = ref('loading')
 const saving = ref(false)
@@ -100,6 +98,7 @@ watch(code, load)
 
 async function load() {
   if (!code.value) return
+  const target = code.value
   loadError.value = ''
   pendingResult = null; syncMessage.value = ''; syncError.value = false
   viewMode.value = 'loading'
@@ -109,18 +108,20 @@ async function load() {
       experimentApi.get(code.value),
       studentExperimentApi.getProgress(code.value)
     ])
+    if (target !== code.value) return
     experimentName.value = cfgRes.data?.name || code.value
     simulationTitle.value = cfgRes.data?.simulation?.title || experimentName.value
     simulationCompleted.value = !!progRes.data?.simulationCompleted
 
     const sim = cfgRes.data?.simulation
-    if (!sim?.url) {
+    if (!sim?.url?.trim()) {
       viewMode.value = 'unavailable'
       return
     }
-    simulationUrl.value = sim.url
+    simulationUrl.value = sim.url.trim()
     viewMode.value = 'active'
   } catch (e) {
+    if (target !== code.value) return
     loadError.value = e.response?.data?.message || e.message || '加载失败'
     viewMode.value = 'error'
   }
@@ -165,99 +166,13 @@ function enterLab() {
 </script>
 
 <style scoped>
-.sync-status { padding: 7px 16px; background: #14243d; color: #c2d2e8; font-size: 12px; }
-.sync-status.failed { background: #422b1a; color: #ffe0b5; }
-.sync-status button { margin-left: 14px; text-decoration: underline; }
-.sim-head {
-  background: linear-gradient(180deg, #1a2332, #111827);
-  border-bottom: 1px solid #2d3a4f;
-}
-.sim-head-inner {
-  max-width: none;
-  padding: 10px 20px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.eyebrow {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #60a5fa;
-}
-.title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #e5e7eb;
-  margin-top: 2px;
-}
-.sub {
-  font-size: 12px;
-  color: #9ca3af;
-  margin-top: 2px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.ready-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  background: rgba(16, 185, 129, 0.15);
-  color: #6ee7b7;
-  border: 1px solid rgba(16, 185, 129, 0.35);
-}
-.head-actions { flex-shrink: 0; }
-.btn-enter {
-  padding: 8px 18px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #fff;
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
-  border: 1px solid #3b82f6;
-  transition: opacity 0.2s;
-}
-.btn-enter:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.sim-frame {
-  background: #0a0e17;
-}
-.sim-placeholder {
-  background: radial-gradient(ellipse at center, #111827, #0a0e17);
-}
-.placeholder-box {
-  max-width: 420px;
-  text-align: center;
-  padding: 28px 24px;
-  border-radius: 16px;
-  border: 1px solid #2d3a4f;
-  background: #16202d;
-}
-.placeholder-kicker {
-  font-size: 11px;
-  font-weight: 700;
-  color: #60a5fa;
-  letter-spacing: 0.04em;
-}
-.placeholder-title {
-  margin-top: 6px;
-  font-size: 18px;
-  font-weight: 700;
-  color: #e5e7eb;
-}
-.placeholder-text {
-  margin-top: 10px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #9ca3af;
-}
+.sync-status { padding:6px 16px; background:#eef2ff; color:#4338ca; font-size:14px }
+.sync-status.failed { background:#fff7ed; color:#92400e }
+.sync-status button { margin-left:12px; text-decoration:underline; min-height:36px }
+.btn-enter { @apply bg-brand-600 hover:bg-brand-700 text-white; min-height:36px; padding:0 16px; border-radius:6px; font-weight:500 }
+.sim-frame { background:#0a0e17 }
+.placeholder-box { max-width:480px; text-align:center; color:#1b2a40; font-size:14px; overflow-wrap:anywhere }
+.placeholder-title { font-size:17px; font-weight:600 }
+.placeholder-text { margin-top:8px; color:#53647b }
+@media(max-width:640px) { .btn-enter,.sync-status button { min-height:44px } }
 </style>

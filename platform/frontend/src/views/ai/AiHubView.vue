@@ -4,25 +4,20 @@
       <header class="hub-header">
         <div class="min-w-0">
           <h1 class="hub-title">AI 工具箱</h1>
-          <p class="hub-lead">围绕实验全过程的 {{ agents.length }} 个智能体，按你所处的阶段选用。</p>
         </div>
         <div class="exp-picker">
           <label class="exp-label">当前实验</label>
           <select v-model="experimentCode" class="exp-select" @change="onExperimentChange">
             <option value="">未选择</option>
-            <option v-for="exp in experiments" :key="exp.code" :value="exp.code">{{ exp.name }}</option>
+            <ExperimentOptions :items="experiments" />
           </select>
         </div>
       </header>
 
-      <p v-if="!experimentCode" class="hub-tip">
-        选择当前实验后，进入各智能体时会自动带上实验上下文，无需重复选择。
-      </p>
 
       <section v-for="group in groups" :key="group.key" class="group-block">
         <div class="group-head">
           <h2 class="group-title">{{ group.label }}</h2>
-          <span class="group-desc">{{ group.desc }}</span>
         </div>
         <div class="card-grid">
           <router-link
@@ -32,13 +27,7 @@
             class="agent-card"
             :class="{ 'agent-card--dim': isUnavailable(agent) }"
           >
-            <div class="card-top">
-              <span class="card-icon" :class="`card-icon--${agent.tone}`">{{ agent.icon }}</span>
-              <span v-if="agent.badge" class="card-badge">{{ agent.badge }}</span>
-            </div>
             <h3 class="card-name">{{ agent.name }}</h3>
-            <p class="card-tagline">{{ agent.tagline }}</p>
-            <p class="card-desc">{{ agent.desc }}</p>
             <p v-if="statusText(agent)" class="card-status">{{ statusText(agent) }}</p>
           </router-link>
         </div>
@@ -48,17 +37,16 @@
 </template>
 
 <script setup>
+import ExperimentOptions from '../../components/layout/ExperimentOptions.vue'
 import { onMounted, ref } from 'vue'
 import { aiToolApi, experimentApi } from '../../api'
 import {
-  AGENTS,
   AGENT_GROUPS,
   agentsByGroup,
   readAgentExperiment,
   saveAgentExperiment
 } from '../../utils/agentCatalog'
 
-const agents = AGENTS
 const groups = AGENT_GROUPS
 
 const experiments = ref([])
@@ -108,42 +96,17 @@ function statusText(agent) {
 </script>
 
 <style scoped>
-.hub-page { @apply bg-surface-soft/40; }
-.hub-inner { @apply max-w-[1080px] mx-auto w-full px-6 py-7 pb-12; }
-
-.hub-header { @apply flex flex-wrap items-end justify-between gap-4 mb-2; }
-.hub-title { @apply text-[22px] font-bold text-ink-strong; }
-.hub-lead { @apply text-[14px] text-ink-muted mt-1.5; }
-.exp-picker { @apply flex items-center gap-2 shrink-0; }
-.exp-label { @apply text-[13px] text-ink-muted font-medium; }
-.exp-select { @apply rounded-xl border border-line-soft bg-white px-3 py-2 text-[14px] min-w-[180px]; }
-.hub-tip { @apply text-[13px] text-ink-faint mb-6 mt-3; }
-
-.group-block { @apply mt-7 first:mt-6; }
-.group-head { @apply flex flex-wrap items-baseline gap-3 mb-3; }
-.group-title { @apply text-[15px] font-bold text-ink-strong; }
-.group-desc { @apply text-[12px] text-ink-faint; }
-
-.card-grid { @apply grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4; }
-.agent-card {
-  @apply flex flex-col rounded-2xl border border-line-soft bg-white p-4
-    transition-all hover:border-brand-300 hover:shadow-card hover:-translate-y-0.5;
-}
-.agent-card--dim { @apply opacity-55; }
-.card-top { @apply flex items-start justify-between mb-3; }
-.card-icon {
-  @apply w-10 h-10 rounded-xl flex items-center justify-center text-[15px] font-bold text-white;
-}
-.card-icon--sky { @apply bg-sky-500; }
-.card-icon--violet { @apply bg-violet-500; }
-.card-icon--emerald { @apply bg-emerald-500; }
-.card-icon--amber { @apply bg-amber-500; }
-.card-icon--rose { @apply bg-rose-500; }
-.card-badge {
-  @apply text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-50 text-brand-600 border border-brand-100;
-}
-.card-name { @apply text-[15px] font-bold text-ink-strong; }
-.card-tagline { @apply text-[12px] text-brand-600 font-medium mt-0.5; }
-.card-desc { @apply text-[12.5px] text-ink-muted mt-2 leading-relaxed flex-1; }
-.card-status { @apply text-[11px] text-amber-600 mt-2.5 font-medium; }
+.hub-page { background: white; font-size: 14px; color: #1b2a40; }
+.hub-inner { max-width: 1080px; padding: 12px 16px; margin: auto; }
+.hub-header, .exp-picker { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hub-header { justify-content: space-between; flex-wrap: wrap; }
+.hub-title { font-size: 18px; font-weight: 600; }
+.exp-label { color: #53647b; flex: none; }
+.exp-select { @apply rounded-md border border-[#e4e9f1] bg-white h-9 px-2; min-width: 0; }
+.group-block { border-top: 1px solid #e4e9f1; padding-top: 12px; margin-top: 12px; }
+.group-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.card-grid { @apply grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2; }
+.agent-card { @apply flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#e4e9f1] bg-white px-3 py-2 hover:border-brand-300 hover:bg-brand-50; }
+.agent-card--dim { color: #53647b; }
+.card-status { color: #92400e; font-size: 13px; }
 </style>
