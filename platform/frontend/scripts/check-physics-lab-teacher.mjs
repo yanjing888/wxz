@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { parse, compileScript } from '@vue/compiler-sfc'
 import { strFromU8, unzipSync } from 'fflate'
 import * as Vue from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import { usePagination } from '../src/composables/usePagination.js'
 import * as results from '../src/utils/physicsLabResults.js'
 import { physicsGradesWorkbook } from '../src/components/teacher/physicsLabWorkbook.js'
@@ -11,19 +12,19 @@ const split = results.rubricRows([{ label: '拟合', done: true, points: 15, max
   quality: { label: '测量质量', points: 0, maxPoints: 5 } }])
 assert.deepEqual(split.map(r => [r.status, r.points, r.maxPoints]), [['已完成',15,15],['未达标',0,5]])
 
-const student = { userId: 1, studentClass: '一班', username: '0001', displayName: '=1+1 & <A>', assignedExperimentCodes: ['gamma'] }
+const student = { userId: 1, studentClass: '一班', username: '0001', studentName: '=1+1 & <A>', experimentCode: 'gamma' }
 const students = [
-  student, { ...student, studentClass: '二班', assignedExperimentCodes: [] },
-  { ...student, userId: 2, username: '0002', displayName: '乙' },
-  { ...student, userId: 3, username: '0003', displayName: '丙', studentClass: '三班' }
+  student, { ...student, studentClass: '二班', experimentCode: 'relativity' },
+  { ...student, userId: 2, username: '0002', studentName: '乙' },
+  { ...student, userId: 3, username: '0003', studentName: '丙', studentClass: '三班' }
 ]
-const first = { id: 'one', userId: 1, studentClass: '一班', experimentCode: 'gamma', attemptNo: 1, passed: true, score: 90, status: 'SUBMITTED' }
+const first = { id: 'one', userId: 1, studentClass: '一班', experimentCode: 'gamma', attemptNo: 1, passed: true, score: 90, status: 'SUBMITTED', completedSteps: 8, totalSteps: 8 }
 const attempts = [
   { ...first, id: 'other-class', studentClass: '二班', score: 100 },
   { ...first, id: 'other-course', experimentCode: 'relativity', score: 100 },
-  { ...first, id: 'three', status: 'ACTIVE', passed: false, score: null, attemptNo: 3 },
+  { ...first, id: 'three', status: 'ACTIVE', passed: false, score: null, attemptNo: 3, completedSteps: 2, totalSteps: 8 },
   { ...first, id: 'two', passed: false, score: 98, attemptNo: 2 },
-  first, { ...first, id: 'four', userId: 3, studentClass: '三班', score: 0, passed: false }
+  first, { ...first, id: 'four', userId: 3, studentClass: '三班', score: 0, passed: false, completedSteps: 0 }
 ]
 const rows = results.studentResults(students, attempts, 'gamma')
 assert.equal(rows.length, 3)
@@ -46,20 +47,82 @@ const renderer = Vue.createRenderer({
   createElement: () => ({ showModal() {}, close() {} }), createComment: () => ({}),
   insert() {}, remove() {}, parentNode() {}, nextSibling() {}, patchProp() {}
 })
-function mount(file, props, get) {
+function compile(file, deps = {}, inlineTemplate = false) {
   const { descriptor } = parse(readFileSync(new URL('../src/components/teacher/' + file, import.meta.url), 'utf8'))
-  const code = compileScript(descriptor, { id: 'teacher-physics-check' }).content
-    .replace(/^import (.+?) from ['"](.+?)['"];?$/gm, (_, names, source) => 'const ' + names + ' = deps[' + JSON.stringify(source) + ']')
+  const code = compileScript(descriptor, { id: 'teacher-physics-check', inlineTemplate }).content
+    .replace(/^import (.+?) from ['"](.+?)['"];?$/gm, (_, names, source) => 'const ' + names.replace(/ as /g, ': ') + ' = deps[' + JSON.stringify(source) + '];')
     .replace('export default', 'return')
-  const component = new Function('deps', code)({
-    vue: Vue, '../../api/http': { get }, '../../composables/usePagination': { usePagination },
-    '../../utils/physicsLabResults.js': results
+  return new Function('deps', code)({
+    vue: Vue, '../../composables/usePagination': { usePagination },
+    '../../utils/physicsLabResults.js': results, ...deps
   })
+}
+function mount(file, props, get) {
+  const component = compile(file, { '../../api/http': { get } })
   component.render = () => file === 'PhysicsLabDetail.vue' ? Vue.h('dialog', { ref: 'dialog' }) : null
   const app = renderer.createApp(component, props)
   app.mount({})
   return { app, state: app._instance.setupState, props: app._instance.props }
 }
+
+// Render the actual table and progress templates. A lab keeps the original report workflow.
+const ReportTable = compile('TeacherReportTable.vue', {
+  './PhysicsLabProgress.vue': compile('PhysicsLabProgress.vue', {}, true),
+  '../common/ListPagination.vue': () => null,
+  '../experiment/ProcessRecordDownload.vue': () => Vue.h('button', '下载过程记录')
+}, true)
+const textOf = html => html.replace(/<[^>]*>/g, '').replace(/[\s↕↑↓]/g, '')
+const cells = (html, tag) => [...html.matchAll(new RegExp('<' + tag + '\\b[^>]*>([\\s\\S]*?)</' + tag + '>', 'g'))].map(match => match[1])
+async function evaluation(standalone) {
+  const saved = [
+    { quizDone: true, totalScore: 95, hasResult: true, passed: true },
+    { quizDone: true, totalScore: null, hasResult: true, passed: false },
+    { quizDone: true, totalScore: 0, hasResult: true, passed: false, completed: true }
+  ]
+  const regularRows = rows.map(({ userId, username, studentName, studentClass }, index) => ({
+    userId, username, studentName, studentClass, simulation: saved[index]
+  }))
+  const html = await renderToString(Vue.h(ReportTable, { rows: standalone ? rows : regularRows, standalone, hasSimulation: true }))
+  assert.doesNotMatch(html, /预习题|预习分析/)
+  assert.match(html, /查看仿真详情|查看计分记录/)
+  const empty = await renderToString(Vue.h(ReportTable, { rows: [], standalone }))
+  assert.match(empty, /colspan="14"/)
+  const headings = cells(html, 'th').map(textOf)
+  const toolbar = cells(html.slice(0, html.indexOf('<table')), 'button').map(textOf)
+  const records = cells(html, 'tr').slice(1).map(row => {
+    const values = cells(row, 'td')
+    assert.equal(values.length, headings.length)
+    return Object.fromEntries(headings.map((name, index) => [name, textOf(values[index])]))
+  })
+  return { headings, toolbar, records }
+}
+const regular = await evaluation(false)
+const lab = await evaluation(true)
+assert.equal(regular.records.length, rows.length)
+assert.deepEqual(regular.headings, ['序号', '姓名', '学号', '班级', '开始时间', '报告提交时间', '实验用时',
+  '仿真进度', '仿真总分/100', '实验报告得分', 'AI得分', '过程考核总分', '实验报告状态', '操作'])
+assert.deepEqual(lab.headings, regular.headings)
+assert.deepEqual(regular.toolbar, ['全部3', '待批改0', '已批改0', '未提交3', '去批改', '导出成绩', '导出全部实验报告', '刷新'])
+assert.deepEqual(lab.toolbar, regular.toolbar)
+assert.equal(regular.records[0].操作, '下载过程记录去批改过程详情下载报告')
+assert.deepEqual(lab.records.map(row => row.操作), regular.records.map(row => row.操作))
+assert.deepEqual(regular.records.map(row => row.仿真进度), ['已通过', '待提交挑战', '未通过'])
+assert.deepEqual(regular.records.map(row => row['仿真总分/100']), ['95', '—', '0'])
+assert.deepEqual(lab.records.map(row => row['仿真总分/100'].match(/^\d+|^—/)?.[0]), ['90', '—', '0'])
+assert.match(lab.records[0].仿真进度, /2\/8/)
+assert.equal(lab.records[1].仿真进度, '未参加')
+assert.equal(lab.records[0].实验报告状态, '未提交', 'A scored simulation is not a submitted report')
+async function progressCell(simulation, props = {}) {
+  const html = await renderToString(Vue.h(ReportTable, { ...props, rows: [{ ...student, experimentCode: 'another', simulation }] }))
+  assert.deepEqual(cells(html, 'th').map(textOf), regular.headings)
+  return textOf(cells(html, 'td')[regular.headings.indexOf('仿真进度')])
+}
+assert.equal(await progressCell(null), '—')
+assert.equal(await progressCell(null, { hasSimulation: true }), '暂无记录')
+assert.equal(await progressCell(null, { hasSimulation: true, simulationError: 'offline' }), '—')
+assert.equal(await progressCell({ completed: true, hasResult: false }), '已完成')
+assert.equal(await progressCell({ completedSteps: 2, totalSteps: 7 }), '进行中2/7步')
+
 const settle = async () => { await Vue.nextTick(); await Promise.resolve(); await Vue.nextTick() }
 let exported
 const table = mount('TeacherReportTable.vue', { standalone: true, rows, onExportGrades: selection => { exported = selection } })
@@ -70,25 +133,39 @@ assert.equal(retake.latestStatus, 'active')
 assert.equal(retake.simulation.totalScore, 90)
 assert.equal(retake.best.id, 'one')
 assert.equal(retake.userId, student.userId)
-assert.equal(retake.studentName, student.displayName)
+assert.equal(retake.studentName, student.studentName)
 assert.equal(table.state.reportItems[2].simulation.totalScore, 0)
 assert.equal(table.state.reportItems[1].simulation.totalScore, undefined)
-table.state.status = 'passed'
-assert.deepEqual(table.state.visibleRows.map(r => r.userId), [1], 'A retake must not invalidate the graded submission')
+assert.deepEqual(table.state.statuses.map(item => item.key), ['all', 'pending', 'graded', 'missing'])
 table.state.status = 'missing'
-assert.equal(table.state.reportTotal, 1)
+assert.equal(table.state.reportTotal, 3)
+table.props.rows = [{ ...rows[0], submitted: true, report: { gradingCompleted: true } },
+  { ...rows[1], submitted: true, report: { gradingCompleted: false } }, rows[2]]
+for (const [status, userId] of [['graded', 1], ['pending', 2], ['missing', 3]]) {
+  table.state.status = status
+  assert.deepEqual(table.state.visibleRows.map(row => row.userId), [userId])
+}
+table.props.rows = rows
 table.state.status = 'all'
 table.state.sort('totalScore')
 assert.deepEqual(table.state.reportItems.map(row => row.username), ['0001', '0003', '0002'])
 table.state.reportSize = 1
 table.state.exportGrades()
 assert.equal(exported.rows.length, 3, 'Export includes every filtered page')
+table.state.search = '0001'
+table.state.exportGrades()
+assert.deepEqual(exported.rows.map(row => row.best.id), ['one'])
+table.state.search = ''
 table.state.className = '三班'
 assert.equal(table.state.reportTotal, 1)
 table.state.exportGrades()
 assert.equal(exported.scope, '三班')
 assert.deepEqual(exported.rows.map(row => row.userId), [3])
 exported = null
+table.props.simulationError = '仿真暂时不可用'
+table.state.exportGrades()
+assert.equal(exported, null, 'Do not export stale scores while simulation data is unavailable')
+table.props.simulationError = ''
 table.props.loadError = '名单加载失败'
 table.props.rows = []
 await settle()
@@ -114,4 +191,4 @@ assert.equal(detail.state.detail.id, 'three')
 assert.deepEqual(detail.state.events, [])
 detail.app.unmount()
 table.app.unmount()
-console.log('PASS: physics roster, progress vs grades, zero and missing scores, attempt selection, stale detail protection and XLSX')
+console.log('PASS: shared evaluation layout, report filters, physics roster, progress vs grades, zero and missing scores, attempt selection, stale detail protection and XLSX')
