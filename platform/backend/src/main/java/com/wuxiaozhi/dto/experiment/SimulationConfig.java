@@ -10,5 +10,7 @@ public class SimulationConfig {
     private String url;
     /** 是否必须完成仿真后才能进入真实实验台 */
     private Boolean required = false;
+    /** 独立仿真通过后结束任务，不进入实物实验台和报告流程。 */
+    private boolean standalone;
     private String title;
 }

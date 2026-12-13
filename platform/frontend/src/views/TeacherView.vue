@@ -1,5 +1,5 @@
 <template>
-  <div class="teacher-terminal">
+  <div class="teacher-terminal" :class="{ 'physics-view': standalone && ['overview', 'report'].includes(activeTab) }">
     <!-- ====== 顶栏（含 Tab 导航） ====== -->
     <header class="terminal-head">
       <div class="head-left">
@@ -54,10 +54,21 @@
 
     <!-- ====== 内容区 ====== -->
     <div v-else class="terminal-content">
-      <TeacherExperimentManagement v-show="activeTab === 'experiments'" @saved="onExperimentConfigSaved" />
+      <TeacherExperimentManagement v-show="activeTab === 'experiments'" @saved="onExperimentConfigSaved" @simulation="openSimulation" />
 
       <!-- ========== Tab 1: 学情总览 ========== -->
-      <div v-show="activeTab === 'overview'" class="analysis-shell">
+      <PhysicsLabTable
+        v-if="standalone && ['overview', 'report'].includes(activeTab) && !loadError"
+        :key="selectedExpCode"
+        :students="students"
+        :experiment-code="selectedExpCode"
+        :experiment-name="currentExperimentName"
+        :grades="activeTab === 'report'"
+        :loading="loading"
+        @refresh="refresh"
+        @assign="activeTab = 'students'"
+      />
+      <div v-if="!standalone" v-show="activeTab === 'overview'" class="analysis-shell">
         <nav class="analysis-menu" aria-label="学情分析菜单">
           <button type="button" :class="{ active: analysisPage === 'overview' }" :aria-pressed="analysisPage === 'overview'" @click="analysisPage = 'overview'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 4h7v7H4zM14 4h6v7h-6zM4 14h7v6H4zM14 14h6v6h-6z" /></svg>学情总览</button>
           <button type="button" :class="{ active: analysisPage === 'learning' }" :aria-pressed="analysisPage === 'learning'" @click="analysisPage = 'learning'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 20h16M7 16V9m5 7V4m5 12v-5" /></svg>学习统计</button>
@@ -326,7 +337,8 @@
       <!-- ========== Tab 2: 学生管理 ========== -->
       <div v-show="activeTab === 'students'" class="tab-panel student-manage-panel">
         <StudentManagePanel
-          :experiment-steps="experiments.find(e => e.code === selectedExpCode)?.steps || []"
+          :experiment-steps="assignmentSteps"
+          :standalone="standalone"
           :experiment-code="selectedExpCode"
           :experiment-name="currentExperimentName"
           :all-students="students"
@@ -339,6 +351,7 @@
         <TeacherWorkstationMonitor :active="activeTab === 'camera'" />
       </div>
 
+      <template v-if="!standalone">
       <div v-show="activeTab === 'process'" class="tab-panel process-tab">
         <TeacherProcessAssessment v-if="selectedClass" :key="selectedExpCode + '|' + selectedClass" :active="activeTab === 'process' && !loading && !contextBusy" :experiment-code="selectedExpCode" :class-name="selectedClass" />
       </div>
@@ -415,6 +428,7 @@
           <aside v-else class="report-grade-empty empty-state">选择报告后开始批改</aside>
         </div>
       </div>
+      </template>
     </div>
 
     <ReportModal
@@ -454,6 +468,7 @@ import TeacherWorkstationMonitor from '../components/teacher/TeacherWorkstationM
 import TeacherLearningPanel from '../components/teacher/TeacherLearningPanel.vue'
 import TeacherProcessAssessment from '../components/teacher/TeacherProcessAssessment.vue'
 import TeacherReportTable from '../components/teacher/TeacherReportTable.vue'
+import PhysicsLabTable from '../components/teacher/PhysicsLabTable.vue'
 import SimulationResultDialog from '../components/teacher/SimulationResultDialog.vue'
 import ReportFilePreview from '../components/teacher/ReportFilePreview.vue'
 
@@ -618,6 +633,14 @@ watch([gradeScore, gradeComment], () => {
 
 
 const experimentOptions = computed(() => experiments.value)
+const selectedExperiment = computed(() => experiments.value.find(item => item.code === selectedExpCode.value))
+const standalone = computed(() => selectedExperiment.value?.simulation?.standalone === true)
+const assignmentSteps = computed(() => Object.entries(selectedExperiment.value?.steps || {})
+  .map(([id, step]) => ({ id, ...step })))
+
+watch(standalone, enabled => {
+  if (enabled && activeTab.value === 'process') activeTab.value = 'overview'
+})
 
 const currentExperimentName = computed(() =>
   experimentOptions.value.find((e) => e.code === selectedExpCode.value)?.name
@@ -783,7 +806,7 @@ function onExperimentConfigSaved(config) {
 const navTabs = computed(() => [
   { key: 'experiments', label: '实验管理', color: '#6366f1', icon: 'M4 3h16v18H4zM8 7h8M8 12h8M8 17h5', badge: '' },
   {
-    key: 'overview', label: '学情分析', color: '#6366f1',
+    key: 'overview', label: standalone.value ? '仿真进度' : '学情分析', color: '#6366f1',
     icon: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
     iconFill: 'M3 13h8V3H3v10zm10 8h8V11h-8v10z',
     badge: ''
@@ -806,12 +829,12 @@ const navTabs = computed(() => [
     iconFill: '', badge: ''
   },
   {
-    key: 'report', label: '实验评价', color: '#6366f1',
+    key: 'report', label: standalone.value ? '仿真成绩' : '实验评价', color: '#6366f1',
     icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
     iconFill: 'M7 3a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2',
     badge: ''
   }
-])
+].filter(tab => !standalone.value || tab.key !== 'process'))
 
 watch(activeTab, (tab) => {
   if (tab !== 'report') reportImmersive.value = false
@@ -850,7 +873,7 @@ async function loadInitial() {
 async function loadExperimentData() {
   const sequence=++teachingLoadSequence
   const code = selectedExpCode.value
-  if (!code) return
+  if (!code || standalone.value) return
   const scope = { experimentCode: code }
   simulationError.value = ''
   // Supplemental results must never block the existing overview or report roster.
@@ -938,9 +961,16 @@ async function refresh() {
   }
 }
 
+function openSimulation(code, tab) {
+  if (contextBusy.value || reportBusy.value) return
+  if (selectedExpCode.value !== code) onExperimentChange(code)
+  activeTab.value = tab
+}
+
 async function onExperimentChange(code) {
   if (contextBusy.value || reportBusy.value) return
   if (code) selectedExpCode.value = code
+  loadError.value = ''
   reviewStudentId.value = null; exportError.value = ''; evaluationClasses.value = []
   reportPage.value = 'list'
   localStorage.setItem(CURRENT_EXP_KEY, selectedExpCode.value)
@@ -1747,6 +1777,8 @@ watch(selectedReportId, id => {
 }
 @media (max-width: 768px) {
   .teacher-terminal { height: auto; min-height: 100vh; overflow-y: auto; }
+  .teacher-terminal.physics-view { height:var(--app-height); min-height:0; }
+  .physics-view .terminal-nav { justify-content:safe center; }
   .terminal-head { flex-wrap: wrap; gap: 8px; padding: 12px; height: auto; }
   .terminal-nav { position: relative; left: auto; top: auto; bottom: auto; transform: none; flex-basis: 100%; order: 3; padding: 0 8px; overflow-x: auto; pointer-events: auto; }
   .nav-tab { padding: 3px 12px; }

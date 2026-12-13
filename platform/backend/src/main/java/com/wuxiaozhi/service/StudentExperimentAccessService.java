@@ -4,6 +4,7 @@ import com.wuxiaozhi.entity.StudentExperimentAssignment;
 import com.wuxiaozhi.entity.User;
 import com.wuxiaozhi.entity.UserRole;
 import com.wuxiaozhi.repository.StudentExperimentAssignmentRepository;
+import com.wuxiaozhi.repository.StudentExperimentProgressRepository;
 import com.wuxiaozhi.repository.UserRepository;
 import com.wuxiaozhi.repository.LabSessionRepository;
 import jakarta.annotation.PostConstruct;
@@ -30,12 +31,15 @@ public class StudentExperimentAccessService {
     private final StudentExperimentAssignmentRepository assignmentRepository;
     private final UserRepository userRepository;
     private final LabSessionRepository sessions;
+    private final StudentExperimentProgressRepository progress;
 
     public StudentExperimentAccessService(StudentExperimentAssignmentRepository assignmentRepository,
-                                          UserRepository userRepository, LabSessionRepository sessions) {
+                                          UserRepository userRepository, LabSessionRepository sessions,
+                                          StudentExperimentProgressRepository progress) {
         this.assignmentRepository = assignmentRepository;
         this.userRepository = userRepository;
         this.sessions=sessions;
+        this.progress=progress;
     }
 
     @PostConstruct
@@ -64,6 +68,8 @@ public class StudentExperimentAccessService {
         var assigned=assignmentRepository.findByUserIdOrderByAssignedAtAscIdAsc(userId);
         var history=sessions.findByUserIdOrderByStartTimeDesc(userId);
         var finished=history.stream().filter(s->"FINISHED".equals(s.getStatus())).map(com.wuxiaozhi.entity.LabSession::getExperimentCode).collect(Collectors.toSet());
+        // Only a passed standalone simulation releases the queue. Ordinary pre-labs never do.
+        finished.addAll(progress.passedStandaloneCodes(userId));
         var pending=assigned.stream().filter(a->!finished.contains(a.getExperimentCode())).toList();
         for(var session:history)if("ACTIVE".equals(session.getStatus())){
             var active=pending.stream().filter(a->a.getExperimentCode().equals(session.getExperimentCode())).findFirst();

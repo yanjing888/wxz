@@ -8,10 +8,15 @@ export function simulationPrepRoute(code) {
   return { name: 'prep-simulation', params: { code } }
 }
 
+export function physicsLabRoute(code) {
+  return { name: 'physics-lab', params: { code } }
+}
+
 /** 进入实验台前的仿真拦截：未完成则返回跳转目标 */
 export function labEntryBlockedRoute(progress, code) {
   if (!code || !progress) return null
   if (progress.experimentCode && progress.experimentCode !== code) return null
+  if (progress.simulationOnly) return physicsLabRoute(code)
   return !progress.labCompleted && requiresSimulation(progress) ? simulationPrepRoute(code) : null
 }
 

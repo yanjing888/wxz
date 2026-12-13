@@ -29,4 +29,8 @@ public class ExperimentConfig {
     private ExperimentDifyConfig dify;
     /** 虚拟仿真预习（完成后再进真实实验台） */
     private SimulationConfig simulation;
+
+    public boolean simulationOnly() {
+        return simulation != null && simulation.isStandalone();
+    }
 }

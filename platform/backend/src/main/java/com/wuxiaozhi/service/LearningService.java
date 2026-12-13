@@ -30,7 +30,7 @@ public class LearningService {
     }
     public record Dimension(String key,String label,Double value) {}
     public record PointItem(String label,int points) {}
-    public record ExperimentItem(String code,String name,String className,LocalDateTime assignedAt,LocalDateTime dueAt,String state,boolean currentTask,boolean prepared,boolean finished,boolean dataRecorded,boolean submitted,boolean graded,Double score,String comment,LocalDateTime gradedAt,LocalDateTime finishedAt,int points,List<PointItem> pointItems,String reflection,LocalDateTime reflectionAt,boolean reflectionCurrent,String feedbackRevision) {}
+    public record ExperimentItem(String code,String name,String className,LocalDateTime assignedAt,LocalDateTime dueAt,String state,boolean currentTask,boolean prepared,boolean finished,boolean dataRecorded,boolean submitted,boolean graded,Double score,String comment,LocalDateTime gradedAt,LocalDateTime finishedAt,int points,List<PointItem> pointItems,String reflection,LocalDateTime reflectionAt,boolean reflectionCurrent,String feedbackRevision,boolean simulationOnly,Integer simulationScore) {}
     public record Summary(Long userId,String name,String username,int totalPoints,int assignedCount,int finishedCount,int submittedCount,int gradedCount,Double averageScore,List<Dimension> dimensions,List<ExperimentItem> records) {}
     public record Ranking(Integer rank,Long userId,String name,String username,int points,int finishedCount,int gradedCount,Double averageScore,boolean self) {}
     private record Snapshot(List<StudentExperimentAssignment> assignments,List<StudentExperimentProgress> progress,List<LabSession> sessions,List<SessionDataLog> data,List<LearningReflection> reflections) {}
@@ -93,6 +93,8 @@ public class LearningService {
         var assigned=allAssigned.stream().filter(a->(className==null||className.equals(assignmentClass(a,student)))&&(experimentCode==null||experimentCode.equals(a.getExperimentCode()))).toList();
         var history=snapshot.sessions().stream().filter(s->s.getUserId().equals(student.getId())).sorted(Comparator.comparing(LabSession::getStartTime).reversed()).toList();
         var finishedCodes=history.stream().filter(s->"FINISHED".equals(s.getStatus())).map(LabSession::getExperimentCode).collect(Collectors.toSet());
+        snapshot.progress().stream().filter(p -> p.getUserId().equals(student.getId()) && p.standalonePassed())
+                .map(StudentExperimentProgress::getExperimentCode).forEach(finishedCodes::add);
         var pending=allAssigned.stream().filter(a->!finishedCodes.contains(a.getExperimentCode())).toList();
         String currentCode=history.stream().filter(s->"ACTIVE".equals(s.getStatus())&&pending.stream().anyMatch(a->a.getExperimentCode().equals(s.getExperimentCode()))).map(LabSession::getExperimentCode).findFirst().orElse(pending.isEmpty()?"":pending.get(0).getExperimentCode());
         var configs=experiments.listAll().stream().collect(Collectors.toMap(c->c.getCode(),Function.identity()));
@@ -105,7 +107,9 @@ public class LearningService {
             // Prefer the session attached to the submitted report when one exists.
             if(p!=null&&p.getReportSessionId()!=null)finished=lab.stream().filter(s->s.getId().equals(p.getReportSessionId())&&"FINISHED".equals(s.getStatus())).findFirst().orElse(finished);
             boolean reportInScope=p!=null&&(p.getReportSessionId()==null||lab.stream().anyMatch(s->s.getId().equals(p.getReportSessionId())&&"FINISHED".equals(s.getStatus())));
-            boolean done=finished!=null,prepared=p!=null&&(p.isSimulationCompleted()||p.isPreLabCompleted()),submitted=done&&p!=null&&p.isReportCompleted()&&reportInScope;
+            boolean simulationOnly = config != null && config.simulationOnly();
+            boolean done = simulationOnly ? p != null && p.standalonePassed() : finished != null;
+            boolean prepared=p!=null&&(p.isSimulationCompleted()||p.isPreLabCompleted()),submitted=!simulationOnly&&done&&p!=null&&p.isReportCompleted()&&reportInScope;
             boolean graded=submitted&&Boolean.TRUE.equals(p.getGradingCompleted());
             Double score=graded?bounded(p.teacherScoreAsPercent()):null;
             var reflection=snapshot.reflections().stream().filter(r->r.getUserId().equals(student.getId())&&r.getExperimentCode().equals(code)).findFirst().orElse(null);
@@ -126,8 +130,8 @@ public class LearningService {
             if(score!=null)earned.add(new PointItem("教师评分",(int)Math.round(score*0.3)));
             int points=earned.stream().mapToInt(PointItem::points).sum();
             boolean current=!done&&code.equals(currentCode);
-            String state=graded?"GRADED":submitted?"SUBMITTED":done?"REPORT_PENDING":current?"CURRENT":"QUEUED";
-            records.add(new ExperimentItem(code,config==null?code:config.getName(),assignmentClass(assignment,student),assignment.getAssignedAt(),assignment.getReportDueAt(),state,current,prepared,done,recorded,submitted,graded,score,graded?p.getTeacherComment():null,graded?p.getGradingAt():null,finished==null?null:finished.getEndTime(),points,earned,reflection==null?null:reflection.getContent(),reflection==null?null:reflection.getSubmittedAt(),reflected,graded?feedbackRevision(p):""));
+            String state=simulationOnly && done ? "SIMULATION_PASSED" : graded?"GRADED":submitted?"SUBMITTED":done?"REPORT_PENDING":current?"CURRENT":"QUEUED";
+            records.add(new ExperimentItem(code,config==null?code:config.getName(),assignmentClass(assignment,student),assignment.getAssignedAt(),assignment.getReportDueAt(),state,current,prepared,done,recorded,submitted,graded,score,graded?p.getTeacherComment():null,graded?p.getGradingAt():null,finished==null?null:finished.getEndTime(),points,earned,reflection==null?null:reflection.getContent(),reflection==null?null:reflection.getSubmittedAt(),reflected,graded?feedbackRevision(p):"",simulationOnly,simulationOnly && p != null ? p.getSimulationScore() : null));
         }
         int count=records.size(),finished=(int)records.stream().filter(ExperimentItem::finished).count(),submitted=(int)records.stream().filter(ExperimentItem::submitted).count(),graded=(int)records.stream().filter(ExperimentItem::graded).count();
         var dimensions=List.of(new Dimension("preparation","实验准备",ratio(records.stream().filter(ExperimentItem::prepared).count(),count)),new Dimension("execution","实验完成",ratio(finished,count)),new Dimension("data","数据质量",average(quality)),new Dimension("report","报告质量",average(records.stream().map(ExperimentItem::score).filter(Objects::nonNull).toList())),new Dimension("reflection","反馈订正",ratio(records.stream().filter(ExperimentItem::reflectionCurrent).count(),graded)));

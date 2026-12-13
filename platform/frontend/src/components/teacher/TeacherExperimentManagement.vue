@@ -16,10 +16,20 @@
         <thead><tr><th>实验名称</th><th>分类</th><th>步骤数</th><th>示教资源</th><th>采集要求</th><th>操作</th></tr></thead>
         <tbody><tr v-for="item in pageItems" :key="item.code">
           <td><strong>{{ item.name }}</strong><p class="description">{{ item.description || '—' }}</p></td>
-          <td>{{ categoryLabel(item.category) }}</td><td>{{ Object.keys(item.steps || {}).length }} 步</td>
-          <td>{{ mediaCount(item, 'images') }} 张图片 · {{ mediaCount(item, 'video') }} 段视频</td>
-          <td><span class="tag">图片必填 {{ count(item, 'imageRequired') }} 步</span><span class="tag">表格必填 {{ count(item, 'tableRequired') }} 步</span></td>
-          <td class="actions"><button :disabled="loading" @click="open(item.code, false)">查看详情</button><button :disabled="loading" @click="open(item.code, true)">编辑</button></td>
+          <td>{{ categoryLabel(item.category) }}</td>
+          <template v-if="item.simulation?.standalone">
+            <td>—</td><td>交互仿真</td><td>操作记录与测量数据</td>
+            <td class="actions">
+              <button :disabled="loading" @click="emit('simulation', item.code, 'students')">分配实验</button>
+              <button :disabled="loading" @click="emit('simulation', item.code, 'report')">查看成绩</button>
+            </td>
+          </template>
+          <template v-else>
+            <td>{{ Object.keys(item.steps || {}).length }} 步</td>
+            <td>{{ mediaCount(item, 'images') }} 张图片 · {{ mediaCount(item, 'video') }} 段视频</td>
+            <td><span class="tag">图片必填 {{ count(item, 'imageRequired') }} 步</span><span class="tag">表格必填 {{ count(item, 'tableRequired') }} 步</span></td>
+            <td class="actions"><button :disabled="loading" @click="open(item.code, false)">查看详情</button><button :disabled="loading" @click="open(item.code, true)">编辑</button></td>
+          </template>
         </tr><tr v-if="!pageItems.length"><td colspan="6" class="empty">{{ loading ? '正在加载实验…' : '暂无符合条件的实验' }}</td></tr></tbody>
       </table></div>
       <ListPagination v-model:page="page" v-model:page-size="pageSize" :total="total" />
@@ -96,7 +106,7 @@ import { renderChatMarkdown } from '../../utils/markdown'
 import ListPagination from '../common/ListPagination.vue'
 import { usePagination } from '../../composables/usePagination'
 
-const emit = defineEmits(['saved'])
+const emit = defineEmits(['saved', 'simulation'])
 const items = ref([]), loading = ref(false), error = ref(''), message = ref(''), search = ref(''), category = ref('')
 const detail = ref(null), draft = ref(null), editing = ref(false), creating = ref(false)
 const activeSection = ref('base'), selected = ref('1'), stepTab = ref('instructions'), contentPreview = ref(false)

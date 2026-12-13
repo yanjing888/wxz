@@ -12,5 +12,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addResourceHandler("/images/**").addResourceLocations("classpath:/static/app/images/");
         registry.addResourceHandler("/newton-rings-prelab/**").addResourceLocations("classpath:/static/app/newton-rings-prelab/");
         registry.addResourceHandler("/newton-rings-simulation/**").addResourceLocations("classpath:/static/app/newton-rings-simulation/");
+        registry.addResourceHandler("/physics-lab/**").addResourceLocations("classpath:/static/app/physics-lab/");
     }
 }
