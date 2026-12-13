@@ -1,6 +1,10 @@
 <template>
-  <div class="after-page flex-1 min-h-0 flex flex-col bg-white">
-    <router-link class="back-link" :to="{ name: 'lab', query: { exp: code } }">返回实验台</router-link>
+  <div class="after-page flex-1 min-h-0 flex flex-col bg-surface-soft/40">
+    <AfterClassHeader
+      :experiment-code="code"
+      title="实验报告"
+      subtitle="撰写并提交实验报告"
+    />
     <div class="after-body flex-1 min-h-0 flex flex-col">
       <ReportEditorPanel
         v-if="ready"
@@ -17,6 +21,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { experimentApi, studentExperimentApi } from '../../api'
+import AfterClassHeader from '../../components/layout/AfterClassHeader.vue'
 import ReportEditorPanel from '../../components/stage/ReportEditorPanel.vue'
 import { syncSubmittedReportDrafts } from '../../utils/reportDraftSync'
 
@@ -45,7 +50,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.back-link { display:flex; align-items:center; width:fit-content; min-height:40px; padding-inline:16px; font-size:14px; color:#4338ca }
 .after-body { @apply bg-white; }
-.state { @apply flex-1 flex items-center justify-center text-[14px] text-ink-muted; }
+.state { @apply flex-1 flex items-center justify-center text-[13px] text-ink-muted; }
 </style>

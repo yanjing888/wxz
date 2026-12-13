@@ -7,7 +7,7 @@
             <label class="field-label">实验</label>
             <select v-model="experimentCode" class="field-input">
               <option value="">请选择</option>
-              <ExperimentOptions :items="experiments" />
+              <option v-for="exp in experiments" :key="exp.code" :value="exp.code">{{ exp.name }}</option>
             </select>
           </div>
           <div>
@@ -19,7 +19,7 @@
             </select>
           </div>
           <div class="flex items-end">
-            <button type="button" class="btn-brand px-4 py-2 min-h-9 rounded-md text-sm font-semibold w-full" :disabled="loading || !experimentCode" @click="generate">
+            <button type="button" class="btn-brand px-4 py-2 rounded-xl text-sm font-semibold w-full" :disabled="loading || !experimentCode" @click="generate">
               {{ loading ? '出题中…' : '生成试题' }}
             </button>
           </div>
@@ -37,7 +37,7 @@
           </div>
           <input v-else v-model="answers[question.id]" class="field-input mt-2" />
         </div>
-        <button type="button" class="btn-brand px-4 py-2 min-h-9 rounded-md text-sm font-semibold" :disabled="grading" @click="grade">
+        <button type="button" class="btn-brand px-4 py-2 rounded-xl text-sm font-semibold" :disabled="grading" @click="grade">
           {{ grading ? '判分中…' : '提交判分' }}
         </button>
       </section>
@@ -50,7 +50,6 @@
 </template>
 
 <script setup>
-import ExperimentOptions from '../../components/layout/ExperimentOptions.vue'
 import { onMounted, ref } from 'vue'
 import AiToolShell from '../../components/ai/AiToolShell.vue'
 import { aiToolApi, experimentApi } from '../../api'
@@ -117,12 +116,12 @@ function renderMd(text) {
 </script>
 
 <style scoped>
-.tool-page { @apply max-w-[1080px] mx-auto w-full px-4 py-3 overflow-y-auto h-full; }
-.panel { @apply bg-white; }
-.panel + .panel { @apply border-t border-[#e4e9f1] pt-4; }
-.field-label { @apply block w-auto text-sm font-semibold text-[#53647b] mb-1; }
-.field-input { @apply w-full h-9 rounded-md border border-[#e4e9f1] px-3 py-1 text-sm text-left font-normal; }
-.quiz-item + .quiz-item { @apply border-t border-[#e4e9f1] pt-4; }
+.tool-page { @apply max-w-[1080px] mx-auto w-full px-6 py-6 overflow-y-auto h-full; }
+.panel { @apply rounded-2xl border border-line-soft bg-white p-5; }
+.field-label { @apply block text-[13px] font-semibold text-ink-muted mb-2; }
+.field-input { @apply w-full rounded-xl border border-line-soft px-3 py-2 text-[14px]; }
+.quiz-item { @apply rounded-xl border border-line-soft p-4; }
 .quiz-stem { @apply text-[14px] font-semibold text-ink-strong; }
 .choice-row { @apply flex items-center gap-2 text-[14px] text-ink-base; }
+.result-panel { @apply bg-surface-soft/40; }
 </style>

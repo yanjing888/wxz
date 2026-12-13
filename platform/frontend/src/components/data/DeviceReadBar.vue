@@ -1,12 +1,12 @@
 <template>
-  <div class="shrink-0 px-4 py-2 border-t border-line-soft">
+  <div class="shrink-0 px-5 py-2.5">
     <div class="flex gap-2">
       <button
         type="button"
-        class="flex-1 flex items-center justify-center gap-2 min-h-9 py-1.5 rounded-md border text-sm font-semibold transition-all btn-active-scale disabled:opacity-50 disabled:cursor-not-allowed"
+        class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border text-[12px] font-bold transition-all btn-active-scale disabled:opacity-50 disabled:cursor-not-allowed"
         :class="busy
           ? 'border-brand-200 bg-brand-50 text-brand-700'
-          : 'border-line-soft bg-white text-ink-strong hover:border-brand-200 hover:bg-brand-50/50 hover:text-brand-700'"
+          : 'border-line-soft bg-white text-ink-strong hover:border-brand-200 hover:bg-brand-50/50 hover:text-brand-700 shadow-card'"
         :disabled="disabled || busy"
         title="采集当前实验设备的数据"
         @click="$emit('ccd-capture')"
@@ -18,11 +18,11 @@
         <svg v-else class="w-4 h-4 shrink-0 text-brand-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v11m-4-4 4 4 4-4M5 12l-2 5v4h18v-4l-2-5M3 17h5l2 2h4l2-2h5" />
         </svg>
-        <span>{{ busy ? '采集中…' : '采集仪器图像' }}</span>
+        <span>{{ busy ? '采集中…' : '数据采集' }}</span>
       </button>
     </div>
-    <p v-if="dataReady" class="mt-1.5 text-sm text-emerald-700 text-center leading-snug">
-      图像已添加到对话，确认后发送
+    <p v-if="dataReady" class="mt-1.5 text-[10px] text-emerald-700 text-center leading-snug">
+      读数已带入右侧对话框，确认后发送
     </p>
   </div>
 </template>
@@ -31,7 +31,9 @@
 defineProps({
   busy: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
-  dataReady: { type: Boolean, default: false }
+  dataReady: { type: Boolean, default: false },
+  canReadDevice: { type: Boolean, default: false },
+  canCaptureCcd: { type: Boolean, default: false }
 })
 
 defineEmits(['ccd-capture'])

@@ -32,12 +32,5 @@ const overallStatus = computed(() => {
 })
 </script>
 <style scoped>
-.score-summary { display:flex; flex-wrap:wrap; gap:4px 18px; align-items:center; padding:8px 14px; border-bottom:1px solid #e4e9f1; background:white; color:#53647b; font-size:14px; line-height:1.65; flex-shrink:0 }
-.score-summary strong { color:#4338ca; margin-left:4px }
-.score-summary small { font-size:12px }
-.score-summary button { color:#4338ca; min-height:36px }
-@media(max-width:640px) {
-  .score-summary { gap:4px 12px; font-size:13px; padding:6px 10px }
-  .score-summary button { min-height:44px }
-}
+.score-summary{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 14px;margin:8px 0;border:1px solid #e0e7ff;border-radius:8px;background:#f8faff;color:#475569;font-size:12px;line-height:1.7;flex-shrink:0}.score-summary strong{color:#4338ca;margin-left:4px}.score-summary small{color:#64748b;font-size:11px}
 </style>

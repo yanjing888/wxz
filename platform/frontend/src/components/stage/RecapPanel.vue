@@ -1,7 +1,7 @@
 <template>
-  <StagePanel layout="single" title="实验复盘">
+  <StagePanel layout="single" title="实验复盘" desc="查看本次实验的问题清单与数据记录">
     <div v-if="!sessionId" class="empty-state">
-      请先在实验台完成本实验。
+      还没有本实验的记录。请先到「实验操作」完成一次实验。
     </div>
     <div v-else-if="loadingReport" class="empty-state">加载实验记录…</div>
 
@@ -176,11 +176,11 @@ function renderMd(text) {
 .empty-state { @apply text-center text-sm text-ink-muted py-16; }
 
 .stats-row { @apply grid grid-cols-2 sm:grid-cols-4 gap-0; }
-.stat-item { @apply border-b border-line-soft bg-white py-3 text-center; }
+.stat-item { @apply border border-line-soft bg-white p-4 text-center; }
 .stat-val { @apply text-2xl font-bold text-ink-strong; }
-.stat-label { @apply text-[13px] text-ink-muted mt-1 font-semibold; }
+.stat-label { @apply text-[11px] text-ink-faint mt-1 font-semibold; }
 
-.panel { @apply bg-white py-2; }
+.panel { @apply border border-line-soft bg-white p-5; }
 .panel-ai { @apply bg-gray-50/50; }
 .panel-title { @apply text-[15px] font-bold text-ink-strong mb-4; }
 

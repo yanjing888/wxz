@@ -1,8 +1,8 @@
 <template>
-  <StagePanel layout="chat" :title="title">
+  <StagePanel layout="chat" :title="title" :desc="desc">
     <template #actions>
       <AssistantPicker v-if="toolCode === 'explore'" v-model="provider" :expert-available="octopAvailable" :disabled="sending || octopSending" />
-      <button v-if="!usingOctop" :disabled="sending" type="button" class="btn-ghost px-3 py-1.5 rounded-md text-[14px] font-semibold" @click="startNewConversation">
+      <button v-if="!usingOctop" :disabled="sending" type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-[13px] font-semibold" @click="startNewConversation">
         新对话
       </button>
     </template>
@@ -47,7 +47,7 @@ import { useAuthStore } from '../../stores/auth'
 const props = defineProps({
   toolCode: { type: String, default: 'explore' },
   title: { type: String, default: '原理答疑' },
-  desc: { type: String, default: '' },
+  desc: { type: String, default: '围绕实验原理、公式推导与仪器结构提问，回答会结合本实验讲义。' },
   experimentCode: { type: String, default: '' },
   experimentName: { type: String, default: '' },
   sessionId: { type: [Number, String], default: null },
@@ -67,7 +67,9 @@ const provider = useAssistantChoice()
 const octopSending = ref(false)
 const usingOctop = computed(() => octopAvailable.value && provider.value === 'octop')
 
-const welcomeSubtitle = computed(() => props.experimentName || props.desc)
+const welcomeSubtitle = computed(() =>
+  props.experimentName ? `围绕「${props.experimentName}」提问，回答会结合本实验讲义。` : props.desc
+)
 
 onMounted(() => {
   bootstrap()

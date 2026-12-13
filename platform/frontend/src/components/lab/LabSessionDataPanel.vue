@@ -1,12 +1,14 @@
 <template>
   <div class="data-panel flex-1 min-h-0 flex flex-col overflow-hidden bg-white">
-    <div class="panel-body flex-1 min-h-0 overflow-y-auto custom-scroll px-4 py-3">
+    <div class="panel-body flex-1 min-h-0 overflow-y-auto custom-scroll px-5 py-4">
       <div v-if="!sessionId" class="empty">请先开始实验会话。</div>
       <div v-else-if="loading" class="empty">正在加载…</div>
-      <div v-else-if="loadError" class="empty" role="alert">
-        {{ loadError }} <button type="button" class="h-9 text-brand-700" @click="load">重试</button>
+      <div v-else-if="!entries.length" class="empty-box">
+        <p class="font-semibold text-ink-strong">还没有数据记录</p>
+        <p class="text-[13px] text-ink-muted mt-2 leading-relaxed">
+          在数据步骤左侧填写表单，确认后保存为实验数据。
+        </p>
       </div>
-      <p v-else-if="!entries.length" class="empty">{{ readOnly ? '本次实验没有数据记录' : '在实验步骤中保存读数后，可在这里查看。' }}</p>
 
       <div v-else class="tables-wrap">
         <section
@@ -76,8 +78,6 @@ const props = defineProps({
 const emit = defineEmits(['deleted'])
 
 const loading = ref(false)
-const loadError = ref('')
-let loadVersion = 0
 const deletingId = ref(0)
 const sessionData = ref(null)
 
@@ -98,21 +98,18 @@ watch(
 )
 
 async function load() {
-  const version = ++loadVersion
-  loadError.value = ''
   if (!props.sessionId) {
-    loading.value = false
     sessionData.value = null
     return
   }
   loading.value = true
   try {
     const { data } = await sessionApi.getData(props.sessionId)
-    if (version === loadVersion) sessionData.value = data || null
-  } catch (error) {
-    if (version === loadVersion) loadError.value = error.response?.data?.message || '实验数据加载失败'
+    sessionData.value = data || null
+  } catch {
+    sessionData.value = null
   } finally {
-    if (version === loadVersion) loading.value = false
+    loading.value = false
   }
 }
 
@@ -152,20 +149,46 @@ defineExpose({ reload: load })
 </script>
 
 <style scoped>
-.empty { padding: 20px 0; font-size: 14px; color: #53647b; }
-.step-table-section + .step-table-section { margin-top: 20px; }
-.step-table-head { display: flex; align-items: baseline; gap: 8px; padding-bottom: 8px; font-size: 14px; color: #1b2a40; }
-.step-badge { @apply text-brand-700 shrink-0; }
-.step-title { font-weight: 600; flex: 1; overflow-wrap: anywhere; }
-.step-count { color: #53647b; font-variant-numeric: tabular-nums; }
-.table-scroll { overflow-x: auto; }
-.data-table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 14px; color: #1b2a40; font-variant-numeric: tabular-nums; }
-.data-table th, .data-table td { padding: 6px 10px; text-align: left; border-bottom: 1px solid #e4e9f1; }
-.data-table th { color: #53647b; font-weight: 500; background: #f6f8fb; }
-.data-table tbody tr:hover { @apply bg-brand-50; }
-.data-table .col-idx { position: sticky; left: 0; text-align: center; min-width: 48px; color: #53647b; }
-.data-table td.col-idx { background: white; }
-.col-time { color: #53647b; font-size: 13px; }
-.data-table td.col-action { padding-block: 0; }
-.delete-btn { @apply px-2 h-9 rounded-md text-rose-600 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed; }
+.empty { @apply py-12 text-center text-[13px] text-ink-muted; }
+.empty-box { @apply rounded-2xl border border-dashed border-line-soft bg-surface-soft/50 px-5 py-8 text-center; }
+
+.tables-wrap { @apply space-y-4; }
+
+.step-table-section {
+  @apply rounded-xl border border-line-soft bg-white overflow-hidden;
+}
+.step-table-head {
+  @apply flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-line-soft bg-surface-soft/30;
+}
+.step-badge {
+  @apply text-[11px] font-bold px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 shrink-0;
+}
+.step-title { @apply text-[13px] font-semibold text-ink-strong flex-1 min-w-0; }
+.step-count { @apply text-[11px] text-ink-faint tabular-nums; }
+
+.table-scroll { @apply overflow-x-auto; }
+.data-table {
+  @apply w-full text-[12.5px] border-collapse;
+  min-width: 100%;
+}
+.data-table thead { @apply bg-surface-soft/60; }
+.data-table th {
+  @apply px-3 py-2 text-left font-semibold text-ink-muted whitespace-nowrap
+    border-b border-line-soft;
+}
+.data-table td {
+  @apply px-3 py-2 text-ink-strong border-b border-line-soft/60 whitespace-nowrap;
+}
+.data-table tbody tr:last-child td { @apply border-b-0; }
+.data-table tbody tr:hover { @apply bg-brand-50/30; }
+.col-idx {
+  @apply w-12 text-center text-ink-muted font-semibold tabular-nums sticky left-0 bg-inherit;
+}
+.col-val { @apply tabular-nums font-medium; }
+.col-time { @apply text-ink-muted text-[11.5px] min-w-[5.5rem]; }
+.col-action { @apply text-right w-16; }
+.delete-btn {
+  @apply px-2 py-1 rounded-md text-[11px] font-semibold text-rose-600 hover:bg-rose-50
+    disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+}
 </style>

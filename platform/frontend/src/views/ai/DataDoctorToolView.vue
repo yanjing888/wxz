@@ -3,7 +3,8 @@
     :agent="agent"
     :tool="tool"
     v-model:experiment="experimentCode"
-    empty-title="导入或填写数据后开始检查"
+    empty-title="先做一次本地体检"
+    empty-hint="粘贴或导入一组重复测量值，系统会立即给出离散度、离群值与有效数字检查结果，无需等待 AI。"
   >
     <template #input>
       <section v-if="numericSeries.length">
@@ -56,7 +57,7 @@
 
       <button
         type="button"
-        class="btn-brand w-full py-2.5 min-h-9 rounded-md text-sm font-semibold"
+        class="btn-brand w-full py-2.5 rounded-xl text-sm font-semibold"
         :disabled="!parsedCount"
         @click="runLocalCheck"
       >
@@ -95,15 +96,18 @@
             {{ loading ? '分析中…' : aiText ? '重新分析' : '让 AI 判断' }}
           </button>
         </div>
+        <p v-if="!aiText && !loading" class="field-hint">
+          本地体检只看数据本身。点击后 AI 会结合本实验的典型量级与常见错误，判断这组数据在物理上是否说得通。
+        </p>
         <div v-if="aiText" class="chat-md" v-html="renderMd(aiText)" />
       </div>
 
       <div class="next-row">
         <button type="button" class="btn-ghost px-4 py-2 rounded-lg text-[13px]" @click="goDataLab">
-          计算不确定度
+          去「数据处理」算不确定度
         </button>
         <button type="button" class="btn-ghost px-4 py-2 rounded-lg text-[13px]" @click="goTrace">
-          误差溯源
+          偏差较大？去「误差溯源」
         </button>
       </div>
     </template>
@@ -233,7 +237,7 @@ function renderMd(text) {
 .field-label { @apply block text-[13px] font-bold text-ink-strong mb-2; }
 .field-input { @apply w-full rounded-lg border border-line-soft px-3 py-2 text-[14px]; }
 .field-textarea { @apply w-full rounded-lg border border-line-soft px-3 py-2 text-[14px]; }
-.field-hint { @apply text-sm text-[#53647b] mt-1.5 leading-relaxed; }
+.field-hint { @apply text-[12px] text-ink-faint mt-1.5 leading-relaxed; }
 .err-text { @apply text-[12px] text-rose-600; }
 
 .chip-row { @apply flex flex-wrap gap-2; }

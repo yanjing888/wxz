@@ -66,7 +66,7 @@ const experimentName = computed(
 )
 
 const experimentOptions = computed(() =>
-  assigned.value.map((row) => ({ code: row.experimentCode, name: row.experimentName, category: row.category }))
+  assigned.value.map((row) => ({ code: row.experimentCode, name: row.experimentName }))
 )
 
 const activeNode = computed(() => {

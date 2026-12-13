@@ -6,24 +6,25 @@
           <label class="field-label">选择实验</label>
           <select v-model="experimentCode" class="field-input">
             <option value="">请选择</option>
-            <ExperimentOptions :items="experiments" />
+            <option v-for="exp in experiments" :key="exp.code" :value="exp.code">{{ exp.name }}</option>
           </select>
-          <button type="button" class="btn-brand px-4 py-2 min-h-9 rounded-md text-sm font-semibold mt-4" :disabled="loading || !experimentCode" @click="generate">
+          <button type="button" class="btn-brand px-4 py-2 rounded-xl text-sm font-semibold mt-4" :disabled="loading || !experimentCode" @click="generate">
             {{ loading ? '生成中…' : '生成预习任务' }}
           </button>
         </section>
 
-        <section v-if="checklist.length" class="panel">
+        <section class="panel">
           <h3 class="panel-title">预习清单</h3>
-          <ul class="check-list">
+          <ul v-if="checklist.length" class="check-list">
             <li v-for="(item, index) in checklist" :key="index">{{ item }}</li>
           </ul>
+          <p v-else class="empty-tip">生成后将显示目标与注意事项</p>
         </section>
       </div>
 
-      <section v-if="questions.length" class="panel mt-5">
+      <section class="panel mt-5">
         <h3 class="panel-title">自测题</h3>
-        <div class="space-y-4">
+        <div v-if="questions.length" class="space-y-4">
           <div v-for="question in questions" :key="question.id" class="quiz-item">
             <p class="quiz-stem">{{ question.id }}. {{ question.stem }}</p>
             <div v-if="question.type === 'choice'" class="space-y-2 mt-2">
@@ -34,10 +35,11 @@
             </div>
             <textarea v-else v-model="answers[question.id]" class="field-textarea mt-2" rows="2" />
           </div>
-          <button type="button" class="btn-brand px-4 py-2 min-h-9 rounded-md text-sm font-semibold" :disabled="grading" @click="grade">
+          <button type="button" class="btn-brand px-4 py-2 rounded-xl text-sm font-semibold" :disabled="grading" @click="grade">
             {{ grading ? '批改中…' : '提交自测' }}
           </button>
         </div>
+        <p v-else class="empty-tip">生成后将出现自测题</p>
       </section>
 
       <section v-if="resultText" class="panel mt-5 result-panel">
@@ -48,7 +50,6 @@
 </template>
 
 <script setup>
-import ExperimentOptions from '../../components/layout/ExperimentOptions.vue'
 import { onMounted, ref } from 'vue'
 import AiToolShell from '../../components/ai/AiToolShell.vue'
 import { aiToolApi, experimentApi } from '../../api'
@@ -117,16 +118,17 @@ function renderMd(text) {
 </script>
 
 <style scoped>
-.tool-page { @apply max-w-[1080px] mx-auto w-full px-4 py-3 overflow-y-auto h-full; }
+.tool-page { @apply max-w-[1080px] mx-auto w-full px-6 py-6 overflow-y-auto h-full; }
 .panel-grid { @apply grid grid-cols-1 lg:grid-cols-2 gap-5; }
-.panel { @apply bg-white; }
-.panel + .panel { @apply border-t border-[#e4e9f1] pt-4; }
+.panel { @apply rounded-2xl border border-line-soft bg-white p-5; }
 .panel-title { @apply text-[15px] font-bold text-ink-strong mb-3; }
-.field-label { @apply block w-auto text-sm font-semibold text-[#53647b] mb-1; }
-.field-input { @apply w-full h-9 rounded-md border border-[#e4e9f1] px-3 py-1 text-sm text-left font-normal; }
+.field-label { @apply block text-[13px] font-semibold text-ink-muted mb-2; }
+.field-input { @apply w-full rounded-xl border border-line-soft px-3 py-2 text-[14px]; }
 .field-textarea { @apply w-full rounded-xl border border-line-soft px-3 py-2 text-[14px]; }
 .check-list { @apply space-y-2 text-[14px] text-ink-base list-disc pl-5; }
-.quiz-item + .quiz-item { @apply border-t border-[#e4e9f1] pt-4; }
+.quiz-item { @apply rounded-xl border border-line-soft p-4; }
 .quiz-stem { @apply text-[14px] font-semibold text-ink-strong; }
 .choice-row { @apply flex items-center gap-2 text-[14px] text-ink-base; }
+.empty-tip { @apply text-[13px] text-ink-faint; }
+.result-panel { @apply bg-surface-soft/40; }
 </style>

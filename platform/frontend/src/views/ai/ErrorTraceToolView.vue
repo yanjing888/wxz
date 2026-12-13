@@ -4,6 +4,7 @@
     :tool="tool"
     v-model:experiment="experimentCode"
     empty-title="选择实验会话开始溯源"
+    empty-hint="这个智能体会读取你本次实验每一步的提交数据、纠错记录与环境检查结果，反推偏差来自哪一步。"
   >
     <template #input>
       <section>
@@ -42,7 +43,7 @@
 
       <button
         type="button"
-        class="btn-brand w-full py-2.5 min-h-9 rounded-md text-sm font-semibold"
+        class="btn-brand w-full py-2.5 rounded-xl text-sm font-semibold"
         :disabled="loading || !sessionId"
         @click="runTrace"
       >
@@ -219,7 +220,7 @@ function renderMd(text) {
 .field-label { @apply block text-[13px] font-bold text-ink-strong mb-2; }
 .field-input { @apply w-full rounded-lg border border-line-soft px-3 py-2 text-[14px]; }
 .field-textarea { @apply w-full rounded-lg border border-line-soft px-3 py-2 text-[14px]; }
-.field-hint { @apply text-sm text-[#53647b] mt-1.5 leading-relaxed; }
+.field-hint { @apply text-[12px] text-ink-faint mt-1.5 leading-relaxed; }
 .err-text { @apply text-[12px] text-rose-600; }
 .deviation-box {
   @apply rounded-lg bg-amber-50 border border-amber-100 px-3 py-2 text-[13px] font-semibold text-amber-800;

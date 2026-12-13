@@ -2,10 +2,12 @@
   <StagePanel
     layout="single"
     title="本次实验"
+    desc="实验课时间有限：先看步骤，尽快进实验台操作；预习与报告不挡上课。"
   >
     <section class="hero">
       <div class="min-w-0">
-        <h2 class="hero-title">{{ experimentName }}</h2>
+        <p class="hero-title">准备好就开始做实验</p>
+        <p class="hero-desc">AI 指导、拍照纠错、读数识别都在实验台里，边做边用。</p>
       </div>
       <router-link :to="labRoute" class="btn-brand px-6 py-2.5 rounded-xl text-[14px] font-bold shrink-0">
         进入实验台
@@ -25,7 +27,7 @@
 
     <div class="quick-row">
       <button type="button" class="quick-btn" :class="{ 'quick-btn--on': panel === 'ask' }" @click="toggle('ask')">
-        实验答疑
+        问 AI
       </button>
       <button type="button" class="quick-btn" :class="{ 'quick-btn--on': panel === 'materials' }" @click="toggle('materials')">
         本实验资料
@@ -112,11 +114,12 @@ function toggle(key) {
 
 <style scoped>
 .hero {
-  @apply flex flex-wrap items-center justify-between gap-4 rounded-lg bg-brand-600 text-white p-5 mb-4;
+  @apply flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-brand-600 text-white p-5 mb-4;
 }
 .hero-title { @apply text-[16px] font-bold; }
+.hero-desc { @apply text-[13px] text-white/85 mt-1; }
 
-.card { @apply rounded-lg border border-line-soft bg-white p-5 mb-4; }
+.card { @apply rounded-2xl border border-line-soft bg-white p-5 mb-4; }
 .card-title { @apply text-[14px] font-bold text-ink-strong mb-3; }
 .empty-text { @apply text-[13px] text-ink-faint; }
 
@@ -137,12 +140,12 @@ function toggle(key) {
 
 .panel-slot { @apply mb-4; }
 
-.prep-fold { @apply rounded-lg border border-dashed border-line-soft bg-surface-soft/40 p-4; }
-.prep-summary { @apply text-[14px] font-semibold text-ink-muted cursor-pointer select-none; }
-.prep-hint { @apply text-[13px] text-ink-faint mt-2 mb-3; }
+.prep-fold { @apply rounded-2xl border border-dashed border-line-soft bg-surface-soft/40 p-4; }
+.prep-summary { @apply text-[13.5px] font-semibold text-ink-muted cursor-pointer select-none; }
+.prep-hint { @apply text-[12.5px] text-ink-faint mt-2 mb-3; }
 .prep-tabs { @apply flex flex-wrap gap-2 mb-3; }
 .prep-tab {
-  @apply px-3 py-1.5 rounded-md text-[14px] text-ink-muted border border-line-soft bg-white;
+  @apply px-3 py-1.5 rounded-lg text-[12.5px] text-ink-muted border border-line-soft bg-white;
 }
 .prep-tab--on { @apply bg-brand-50 border-brand-300 text-brand-700 font-semibold; }
 </style>

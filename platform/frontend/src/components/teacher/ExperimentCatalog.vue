@@ -67,7 +67,7 @@
         <button v-if="!loading && (search || category)" @click="category = ''; search = ''">清除筛选</button>
       </div>
     </div>
-    <ListPagination v-if="total" v-model:page="page" v-model:page-size="pageSize" :total="total" />
+    <ExperimentPagination v-if="total" v-model:page="page" v-model:page-size="pageSize" :total="total" />
   </div>
 </template>
 
@@ -75,7 +75,7 @@
 import { computed, ref, watch } from 'vue'
 import { categoryLabel, matchesExperiment, subjectKey } from '../../utils/experimentCategories'
 import { usePagination } from '../../composables/usePagination'
-import ListPagination from '../common/ListPagination.vue'
+import ExperimentPagination from './ExperimentPagination.vue'
 
 const props = defineProps({ groups: { type: Array, required: true }, loading: Boolean })
 defineEmits(['create', 'refresh', 'open', 'simulation'])

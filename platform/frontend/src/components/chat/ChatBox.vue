@@ -7,7 +7,7 @@
       :class="msg.role === 'user' ? 'flex-row-reverse' : ''"
     >
       <div
-        class="w-7 h-7 flex flex-shrink-0 items-center justify-center text-xs font-bold"
+        class="w-7 h-7 flex flex-shrink-0 items-center justify-center text-[10px] font-bold shadow-card"
         :class="[
           msg.role === 'ai'
             ? (assistantAvatar ? 'rounded-full overflow-hidden' : 'rounded-lg brand-gradient text-white')
@@ -55,10 +55,9 @@
         </div>
         <div
           v-if="canRate(msg)"
-          class="mt-1.5 flex items-center gap-2 flex-wrap"
-          role="group"
-          aria-label="评价本次回答"
+          class="mt-2 pt-2 border-t border-line-soft flex items-center gap-2 flex-wrap"
         >
+          <span class="text-[10px] text-ink-faint">本次回答是否有帮助？</span>
           <button
             type="button"
             class="feedback-btn"
@@ -80,9 +79,9 @@
           v-else-if="msg.feedbackRating && msg.role === 'ai' && !msg.streaming"
           class="mt-2 pt-2 border-t border-line-soft flex items-center gap-1.5"
         >
-          <span class="text-sm text-ink-muted">已评价</span>
+          <span class="text-[10px] text-ink-faint">已评价：</span>
           <span
-            class="text-sm font-semibold px-1.5 py-0.5 rounded"
+            class="text-[10px] font-semibold px-1.5 py-0.5 rounded"
             :class="msg.feedbackRating === 'HELPFUL' ? 'text-emerald-600 bg-emerald-50' : 'text-rose-500 bg-rose-50'"
           >
             {{ msg.feedbackRating === 'HELPFUL' ? '有帮助' : '无帮助' }}
@@ -100,9 +99,11 @@
       </div>
     </div>
 
-    <p v-if="!messages.length && !loading" class="text-sm text-ink-muted py-2">
-      {{ welcomeSubtitle || '可以在这里提问。' }}
-    </p>
+    <div v-if="!messages.length && !loading" class="flex flex-col items-center justify-center py-10 px-6 text-center fade-in-up">
+      <div class="w-14 h-14 rounded-2xl brand-gradient flex items-center justify-center text-white text-base font-bold mb-3 shadow-brand chat-loading-avatar">智</div>
+      <p class="text-[15px] font-bold text-ink-strong mb-1.5">你好，我是物小智</p>
+      <p class="text-[11px] text-ink-muted leading-relaxed max-w-[320px]">{{ welcomeSubtitle || '可以根据当前实验步骤为你纠错、答疑、复盘。' }}</p>
+    </div>
   </div>
 </template>
 
@@ -139,9 +140,9 @@ const props = defineProps({
   assistantAvatar: String
 })
 
-const bubbleBaseClass = 'px-3 py-2 rounded-lg leading-relaxed border chat-md'
-const aiBubbleClass = 'w-[min(78%,680px)] bg-white text-[#1b2a40] border-[#e4e9f1] rounded-tl-sm text-sm'
-const userBubbleClass = 'max-w-[88%] brand-gradient-soft text-[#1b2a40] border-brand-100 rounded-tr-sm text-sm'
+const bubbleBaseClass = 'px-3 py-2.5 rounded-2xl leading-relaxed border chat-md shadow-card'
+const aiBubbleClass = 'w-[min(78%,680px)] bg-white text-ink-base border-line-soft rounded-tl-sm text-[13px]'
+const userBubbleClass = 'max-w-[88%] brand-gradient-soft text-ink-base border-brand-100 rounded-tr-sm text-[12px]'
 
 const hasStreaming = computed(() => props.messages.some(m => m.streaming))
 
@@ -211,18 +212,27 @@ async function submitFeedback(msg, rating) {
 
 <style scoped>
 .feedback-btn {
-  @apply px-2 h-9 rounded-md text-sm text-[#53647b] hover:text-brand-700 hover:bg-brand-50 transition-colors;
+  @apply px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-line-soft text-ink-muted bg-white hover:bg-surface-soft transition-colors;
+}
+.feedback-btn--active {
+  @apply border-brand-200 bg-brand-50 text-brand-700;
+}
+.feedback-btn--active-danger {
+  @apply border-red-200 bg-red-50 text-red-600;
 }
 .feedback-btn:disabled {
   @apply opacity-60 cursor-not-allowed;
 }
+</style>
+
+<style scoped>
 .chat-rich-reply {
   width: auto;
   flex: 1;
   min-width: 0;
   border: 1px solid #e8eaee;
-  border-radius: 8px;
-  background: white;
+  border-radius: 14px;
+  background: #f7f8fa;
   box-shadow: none;
   font-size: 14px;
 }
