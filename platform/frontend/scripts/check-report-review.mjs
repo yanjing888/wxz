@@ -34,6 +34,8 @@ const students = [
   { userId: 1, username: '2026001', studentName: '张明', studentClass: '物理二班' }
 ].map((s, i) => ({ ...s, displayName: s.studentName, experimentCode: 'newton_rings', assignedExperimentCodes: ['newton_rings'], sessionId: 100 + i, reportCompleted: i !== 2 }))
 const reports = students.filter(s => s.reportCompleted).map(s => ({ ...s, startTime: '2026-10-15T10:00:00', endTime: '2026-10-15T11:00:00', gradingCompleted: s.sessionId === 103, aiReviewScore: 75, aiReviewComment: '原 AI 建议', teacherScore: s.sessionId === 103 ? 80 : null }))
+// Reports without a username must still display the student ID from the current class.
+delete reports.find(r => r.sessionId === 103).username
 let reviewWait, previewWait, saveCalls = []
 const classSelections = { newton_rings: '物理一班' }
 const classOptions = {}
@@ -237,7 +239,10 @@ assert.ok(!state.simulationResults.some(row => row.userId === 999), 'Late supple
 assert.equal(state.simulationError, '')
 const originalTabs = state.navTabs.map(tab => tab.label)
 state.experiments.push(...['gamma', 'relativity'].map(code => ({ code, simulation: { standalone: true } })))
-state.students = students.map(s => ({ ...s, assignedExperimentCodes: ['gamma', 'relativity'] }))
+const ordinaryClassroom = teacherApi.classroom
+teacherApi.classroom = scope => scope.experimentCode === 'newton_rings' ? ordinaryClassroom(scope)
+  : { data: { students: students.map(({ userId, username, studentClass, studentName }) =>
+    ({ userId, username, studentClass, studentName, experimentCode: scope.experimentCode })) } }
 const graded = { userId: 1, studentClass: '物理一班', experimentCode: 'gamma', id: 'first', attemptNo: 1, status: 'SUBMITTED', passed: true, score: 95 }
 const retry = { ...graded, id: 'second', attemptNo: 2, status: 'ACTIVE', score: null, passed: false, completedSteps: 2 }
 teacherApi.physicsLabAttempts = async () => ({ data: [retry, graded] })
@@ -252,6 +257,12 @@ assert.equal(state.reportPage, 'list')
 assert.equal(state.overviewStudents.length, 4)
 assert.equal(state.selectedStudent.simulation.totalScore, 95)
 assert.equal(state.selectedStudent.latest.completedSteps, 2)
+const evaluated = state.reportsByClass.flatMap(group => group.students)
+assert.equal(evaluated.length, 4)
+assert.equal(evaluated[0].latest.id, 'second')
+assert.equal(evaluated[0].simulation.totalScore, 95)
+assert.equal(evaluated[0].submitted, false)
+assert.equal(evaluated[3].simulation.totalScore, undefined)
 assert.equal(state.studentsByClass[1].students[0].latestStatus, 'missing')
 state.progressFilter = 'active'
 assert.equal(state.overviewStudents.length, 1)
@@ -274,6 +285,7 @@ teacherApi.physicsLabAttempts = async () => { throw new Error('offline') }
 await state.loadExperimentData()
 assert.ok(state.simulationError)
 assert.equal(state.classroomStudents.length, 0, 'A failed fetch cannot turn everyone into nonparticipants')
+assert.equal(state.reportsByClass.flatMap(group => group.students).length, 4, 'The evaluation roster survives a failed simulation request')
 await state.onExperimentChange('newton_rings')
 assert.equal(state.simulationError, '')
 assert.equal(state.reports.length, reports.length)

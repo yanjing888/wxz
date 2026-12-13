@@ -30,7 +30,7 @@ export function bestAttempt(list) {
 // The roster may contain the same student in several teaching classes.
 const key = row => JSON.stringify([row.studentClass || '未分班', row.userId])
 
-export function studentResults(students, attempts, code) {
+export function studentResults(classroom, attempts, code) {
   const history = new Map()
   for (const attempt of attempts) {
     if (attempt.experimentCode !== code) continue
@@ -38,12 +38,13 @@ export function studentResults(students, attempts, code) {
     if (!history.has(id)) history.set(id, [])
     history.get(id).push(attempt)
   }
-  return students.filter(s => s.assignedExperimentCodes?.includes(code)).map(student => {
+  return classroom.filter(s => s.experimentCode === code).map(student => {
     const list = (history.get(key(student)) || []).sort((a, b) => b.attemptNo - a.attemptNo)
     const latest = list[0], best = bestAttempt(list)
     return {
-      userId: student.userId, studentClass: student.studentClass || '未分班',
-      studentName: student.displayName || student.username, username: student.username,
+      ...student,
+      studentClass: student.studentClass || '未分班',
+      startTime: student.startTime ?? latest?.startedAt,
       attempts: list, latest, best,
       // A new attempt changes progress immediately, but only a submission can change the grade.
       latestStatus: statusOf(latest),

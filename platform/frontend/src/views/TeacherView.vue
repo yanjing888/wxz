@@ -384,8 +384,8 @@
       <PhysicsLabDetail v-if="standalone && simulationRow" :row="simulationRow" :experiment-name="currentExperimentName" @close="simulationRow = null" />
       <SimulationResultDialog v-else-if="simulationRow" :row="simulationRow" :experiment-code="selectedExpCode" @close="simulationRow = null" />
       <TeacherReportTable v-show="activeTab === 'report' && reportPage === 'list'" :key="selectedExpCode"
-        :rows="standalone ? classroomStudents : reportsByClass.flatMap(group => group.students)"
-        :standalone="standalone" :loading="loading" :exporting="exportingEvaluation"
+        :rows="reportsByClass.flatMap(group => group.students)"
+        :standalone="standalone" :has-simulation="!!selectedExperiment?.simulation?.url" :loading="loading" :exporting="exportingEvaluation"
         :export-error="exportError" :simulation-error="simulationError" :load-error="loadError"
         @simulation="simulationRow = $event" @lab-detail="openLabDetail" @assign="activeTab = 'students'"
         @review="openReportReview" @review-all="openAllReports"
@@ -562,8 +562,8 @@ async function exportEvaluation(kind, selection) {
   const code = selectedExpCode.value, name = currentExperimentName.value
   exportingEvaluation.value = kind; exportError.value = ''
   try {
-    if (standalone.value) {
-      if (kind !== 'grades' || loading.value || loadError.value || simulationError.value || !selection?.rows.length) return
+    if (standalone.value && kind === 'grades') {
+      if (loading.value || loadError.value || simulationError.value || !selection?.rows.length) return
       const { exportPhysicsGrades } = await import('../components/teacher/physicsLabWorkbook.js')
       exportPhysicsGrades(name, selection.scope, selection.rows)
       return
@@ -692,7 +692,7 @@ const currentExperimentName = computed(() =>
 const classroomStudents = computed(() => {
   if (!standalone.value) return classroom.value?.students || []
   if (labAttempts.value == null || loadError.value) return []
-  return studentResults(students.value, labAttempts.value, selectedExpCode.value)
+  return studentResults(classroom.value?.students || [], labAttempts.value, selectedExpCode.value)
 })
 const overviewStudents = computed(() => studentsByClass.value.flatMap(group => group.students))
 
@@ -730,8 +730,6 @@ function overviewReportStatus(student) {
 const currentFeedback = computed(() =>
   feedbackList.value.filter((f) => f.experimentCode === selectedExpCode.value)
 )
-
-const cameraStudents = computed(() => classroomStudents.value)
 
 const selectedStudent = computed(() =>
   overviewStudents.value.find((s) => s.userId === selectedUserId.value && (!selectedStudentClass.value || s.studentClass === selectedStudentClass.value)) || null
@@ -777,7 +775,9 @@ const reportsByClass = computed(() => {
     const key = (r.userId || r.studentName)+'|'+(r.studentClass||'未分班')
     reportMap.set(key, r)
   })
-  const allStudents = cameraStudents.value.filter(student => evaluationClasses.value.includes(student.studentClass || '未分班'))
+  // Keep the report roster available even if the simulation service is unavailable.
+  const roster = standalone.value && simulationError.value ? classroom.value?.students || [] : classroomStudents.value
+  const allStudents = roster.filter(student => evaluationClasses.value.includes(student.studentClass || '未分班'))
   const classMap = new Map()
   allStudents.forEach((s) => {
     const cls = s.studentClass || '未分班'
@@ -790,7 +790,7 @@ const reportsByClass = computed(() => {
     group.students.push({
       ...s,
       report: report || null,
-      simulation: simulationResults.value.find(item => item.userId === s.userId && item.studentClass === cls) || null,
+      simulation: standalone.value ? s.simulation : simulationResults.value.find(item => item.userId === s.userId && item.studentClass === cls) || null,
       submitted
     })
     group.total++
@@ -809,7 +809,7 @@ function toggleClassExpand(className) {
 
 const selectedReportItem = computed(() => {
   const fromList = sortedReports.value.find((r) => r.sessionId === selectedReportId.value)
-  if (fromList) return { ...fromList, username: fromList.username || cameraStudents.value.find(s => s.userId === fromList.userId && s.studentClass === fromList.studentClass)?.username }
+  if (fromList) return { ...fromList, username: fromList.username || classroomStudents.value.find(s => s.userId === fromList.userId && s.studentClass === fromList.studentClass)?.username }
   for (const grp of reportsByClass.value) {
     for (const stu of grp.students) {
       const sid = stu.report?.sessionId || stu.sessionId
@@ -922,35 +922,31 @@ async function loadExperimentData() {
   if (!code) return
   const scope = { experimentCode: code }
   simulationError.value = ''
-  if (standalone.value) {
-    // These assignments have attempts, not bench sessions or report submissions.
-    loadLabFeedback(scope, sequence)
-    await loadLabAttempts(scope, sequence)
-    return
-  }
-  // Supplemental results must never block the existing overview or report roster.
-  loadSimulationResults(code, sequence)
-  const [overviewRes, classroomRes, reportRes, feedbackRes, contextRes] = await Promise.all([
+  // All experiments share the evaluation roster and report workflow.
+  loadFeedback(scope, sequence)
+  if (!standalone.value) loadSimulationResults(code, sequence)
+  const [overviewRes, classroomRes, reportRes, contextRes] = await Promise.all([
     teacherApi.overview(),
     teacherApi.classroom(scope),
     teacherApi.reports(scope),
-    teacherApi.feedback(scope),
-    teacherApi.teachingContext(code)
+    teacherApi.teachingContext(code),
+    standalone.value ? loadLabAttempts(scope, sequence) : null
   ])
   if(sequence!==teachingLoadSequence)return
   overview.value = overviewRes.data
   evaluationClasses.value = contextRes.data.classes || []
   classroom.value = classroomRes.data
   reports.value = reportRes.data || []
-  feedbackList.value = feedbackRes.data || []
-  selectedUserId.value = overviewStudents.value[0]?.userId || null
-  selectedStudentClass.value = overviewStudents.value[0]?.studentClass || ''
+  if (!standalone.value || !selectedStudent.value) {
+    selectedUserId.value = overviewStudents.value[0]?.userId || null
+    selectedStudentClass.value = overviewStudents.value[0]?.studentClass || ''
+  }
   const visibleIds = reportNavigation.value
   if (!visibleIds.includes(selectedReportId.value)) selectedReportId.value = visibleIds[0] || null
   await loadPreviewReport(selectedReportId.value)
 }
 
-async function loadLabFeedback(scope, sequence) {
+async function loadFeedback(scope, sequence) {
   feedbackError.value = ''
   try {
     const { data } = await teacherApi.feedback(scope)
