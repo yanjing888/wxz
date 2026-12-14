@@ -8,6 +8,15 @@
           {{ group.label }} <span>{{ group.count }}</span>
         </button>
       </nav>
+      <label class="category-picker">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[category] || icons.all" /></svg>
+        <select aria-label="选择实验分类" :value="category" @change="chooseGroup($event.target.value)">
+          <option v-for="group in tabs" :key="group.key" :value="group.key">
+            {{ group.key ? group.label : '全部分类' }}（{{ group.count }}）
+          </option>
+        </select>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </label>
       <button class="refresh" type="button" title="刷新" aria-label="刷新" :disabled="loading" @click="$emit('refresh')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>
       </button>
@@ -56,7 +65,7 @@ const props = defineProps({ groups: { type: Array, required: true }, loading: Bo
 defineEmits(['create', 'refresh', 'open', 'simulation'])
 const icons = {
   all: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-  optics: 'M7 19 13 5l7 14zM2 9l9 3 6-1 5-3M17 11l5 1M17 11l5 5',
+  optics: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM14.3 8H2.84M16.62 12l-5.74-9.94M14.3 16l5.74-9.94M9.7 16h11.46M7.38 12l5.74 9.94M9.7 8l-5.74 9.94',
   electromagnetism: 'M4 4v10a8 8 0 0 0 16 0V4h-5v10a3 3 0 0 1-6 0V4zM4 9h5m6 0h5',
   thermal: 'M9 14V5a3 3 0 1 1 6 0v9a5 5 0 1 1-6 0ZM12 9v9m6-12h3m-3 4h2',
   modern_physics: 'M12 11a1 1 0 1 1-.01 2A1 1 0 0 1 12 11ZM3 12a9 3.8 0 1 0 18 0 9 3.8 0 1 0-18 0M7 4c-6 4 5 19 10 16S12 1 7 4ZM17 4C12 1 1 17 7 20S23 7 17 4Z',
@@ -102,13 +111,19 @@ watch(() => props.groups, groups => {
 .catalog { --ink:#172c48; --muted:#566981; --rule:#dfe6ef; --accent:#334dcc; flex:1; min-height:0; display:flex; flex-direction:column; color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums; container:catalog / inline-size }
 .toolbar,.subjects,.toolbar button,.search,.records button,.records h2 { display:flex; align-items:center }
 .toolbar { padding:0 24px; gap:10px; background:#fff; border-bottom:1px solid var(--rule) }
-.subjects { flex:1; min-width:0; gap:clamp(16px,2.1vw,42px); overflow:auto; scrollbar-width:thin }
+.subjects { flex:1; min-width:0; gap:clamp(14px,1.65vw,36px); overflow:auto; scrollbar-width:thin }
 .toolbar button { flex:none; gap:7px; font-weight:500; min-height:36px; border-radius:7px; white-space:nowrap; justify-content:center }
 .subjects button { position:relative; color:var(--muted); min-height:60px; border-radius:0 }
 .subjects span { font-size:13px; font-weight:500 }
 .subjects button[aria-pressed=true],.subjects button:hover { color:var(--accent); font-weight:650 }
 .subjects button[aria-pressed=true]::after { position:absolute; content:""; height:3px; border-radius:2px 2px 0 0; background:currentColor; inset:auto 0 0 }
 svg { width:18px; height:18px; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7; fill:none; flex:none }
+.category-picker { position:relative; width:196px; min-width:0; color:var(--muted) }
+.category-picker select { appearance:none; width:100%; min-height:36px; padding:0 28px 0 34px; border:1px solid var(--rule); border-radius:7px; background:white; font:inherit; color:var(--ink); cursor:pointer; text-overflow:ellipsis }
+.category-picker select:focus-visible { outline:2px solid var(--accent) }
+.category-picker svg { position:absolute; top:50%; transform:translateY(-50%); pointer-events:none }
+.category-picker svg:first-child { left:10px; color:var(--accent) }
+.category-picker svg:last-child { right:8px; width:15px }
 .refresh { width:36px; border:1px solid var(--rule); color:var(--muted) }
 .refresh:hover { background:#f0f4fa }
 .create { background:var(--accent); color:white; padding:0 14px }
@@ -134,26 +149,30 @@ button:focus-visible { outline:2px solid #506ce8; outline-offset:-2px }
 button:hover .arrow,button[aria-current] .arrow,button:focus-visible .arrow { opacity:1 }
 .empty { padding:50px 12px; text-align:center; color:var(--muted) }
 .empty button { color:var(--accent); justify-content:center }
-@container catalog (max-width:1050px) {
+@container catalog (max-width:1180px) {
   .toolbar { padding:0 18px; gap:8px }
   .subjects { gap:14px }
   .subjects button { gap:4px }
-  .subjects svg { display:none }
+  .subjects svg { width:16px }
+}
+@container catalog (max-width:1050px) {
   .workspace { padding:12px; gap:10px; grid-template-columns:300px minmax(0,1fr) }
+  .toolbar { padding:10px 16px }
+  .subjects { display:none }
+  .category-picker { margin-right:auto }
+  .category-picker select,.toolbar button { min-height:40px }
 }
 @container catalog (max-width:780px) {
   .workspace { display:flex; flex-direction:column; padding:10px }
-  .toolbar { flex-wrap:wrap; padding:9px 18px 0; justify-content:flex-end; gap:0 8px }
-  .subjects { order:3; flex:1 0 100%; flex-wrap:wrap; gap:0 15px; max-height:120px }
-  .subjects button { min-height:40px }
   .index { flex:1 }
   .records button { font-size:15px; min-height:50px }
   .arrow { opacity:1 }
   .catalog:not(.inspecting) .workspace :deep(.preview),.inspecting .index,.inspecting .toolbar { display:none }
-  .toolbar::before { content:'实验目录'; margin-right:auto; font-size:17px; font-weight:600 }
 }
-@container catalog (max-width:535px) {
-  .subjects { display:grid; grid-template-columns:1fr 1fr 1.6fr; gap:0 6px; padding-top:5px }
-  .subjects button { font-size:13px; justify-self:start; min-height:38px }
+@container catalog (max-width:420px) {
+  .toolbar { padding-inline:10px; gap:6px }
+  .category-picker { flex:1 }
+  .create { padding:0 9px }
+  .refresh { width:40px }
 }
 </style>
