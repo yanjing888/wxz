@@ -69,8 +69,16 @@ pre{white-space:pre-wrap;font:inherit;line-height:1.85;overflow-wrap:anywhere}
 .application-title .menu>div button{display:block;width:100%;text-align:left}
 .application-actions .attention{border:1px solid #dce5e0;color:#54716e;background:#f0f5f3;min-height:28px;font-size:12px;padding:3px 12px;white-space:nowrap}
 .application-actions a[hidden]{display:none!important}
-.statusbar{white-space:nowrap}
-.statusbar #message{flex:1}
+.statusbar{display:flex;white-space:nowrap}
+.statusbar #pan-hint{flex:none;color:#37465e}
+.statusbar #message{flex:1;max-width:none;padding-left:12px;border-left:1px solid #ced6e0}
+@media(max-width:720px){
+  .statusbar{gap:10px;padding:0 10px}
+  .statusbar #pan-hint{margin-right:auto}
+  .statusbar #message{display:none}
+}
+@media(max-width:440px){.statusbar #status{display:none}}
+@media(max-width:320px){.statusbar #save-state{display:none}}
 .session-clock output{display:block;text-align:center}
 #application .session-clock button{white-space:nowrap;padding:2px 4px}
 #application .session-clock>div{display:grid;grid-template-columns:1fr 1fr;gap:4px}

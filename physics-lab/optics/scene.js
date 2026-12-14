@@ -32,18 +32,41 @@ export async function createScene(host,w,parts,onPick,{operate,enabled,continuou
   const lamp=new T.PointLight(0xffb126,0,.185)
   lamp.position.set(-.12,.06,0)
   scene.add(lamp)
-  // Cut away architecture on the camera side when orbiting outside the room.
-  const cutaways=[],backRow=[]
+  // OrbitControls keeps the requested framing. Move the actual eye inside
+  // the room rather than switching off entire walls or occupied benches.
+  const eyeCamera=camera.clone()
+  const interior=new T.Box3(new T.Vector3(-1.27,-.39,-1.29),new T.Vector3(1.27,1,1.18))
+  const panBounds=new T.Box3(new T.Vector3(-1.19,-.29,-1.18),new T.Vector3(1.19,.9,1.08))
+  const sightline=new T.Ray(),limit=new T.Vector3()
   function render(){
-    for(const [group,axis,sign,limit] of cutaways)
-      group.visible=camera.position[axis]*sign<limit
-    for(const group of backRow){
-      const {z,y}=camera.position
-      group.visible=z<.51||y>.12+z*.38
+    camera.updateMatrixWorld() // OrbitControls also uses the orbit basis for panning.
+    eyeCamera.copy(camera)
+    const eye=eyeCamera.position,target=controls.target
+    if(!interior.containsPoint(eye)){
+      const distance=eye.distanceTo(target)
+      sightline.origin.copy(target)
+      sightline.direction.subVectors(eye,target).normalize()
+      if(sightline.intersectBox(interior,limit)){
+        eye.copy(limit)
+        eyeCamera.zoom=Math.max(.3,eye.distanceTo(target)/distance)
+        eyeCamera.updateProjectionMatrix()
+      }
     }
-    renderer.render(scene,camera)
+    // Raise a low orbit gradually before reaching the second row of microscopes.
+    const lift=T.MathUtils.smoothstep(eye.z,.48,.71)
+    if(lift>0 && eye.y<.36*eye.z+.055){
+      eye.y=T.MathUtils.lerp(eye.y,.36*eye.z+.055,lift)
+      eyeCamera.lookAt(target)
+    }
+    renderer.render(scene,eyeCamera)
   }
-  controls.addEventListener('change',render)
+  controls.addEventListener('change',()=>{
+    // Keep a panned target within the lab, leaving space for the near plane.
+    panBounds.clampPoint(controls.target,limit)
+    camera.position.add(limit.sub(controls.target))
+    controls.target.add(limit)
+    render()
+  })
   const loader=new GLTFLoader()
   async function asset(name,data) {
     if(location.protocol!=='file:')return loader.loadAsync(name)
@@ -58,19 +81,9 @@ export async function createScene(host,w,parts,onPick,{operate,enabled,continuou
   delete window.opticsRoom
   room.scene.traverse(o=>{if(o.isMesh)o.receiveShadow=true})
   scene.add(room.scene)
-  for(const name of ['后排牛顿环','后排实验桌椅']){
-    const group=room.scene.getObjectByName(name)
-    if(group)backRow.push(group)
-  }
+  const stations=room.scene.getObjectByName('后排牛顿环')?.children.filter(o=>o.name.startsWith('牛顿环工位_'))??[]
   const tabletop=room.scene.getObjectByName('近景实验桌_001')
   if(tabletop)tabletop.castShadow=true
-  for(const [name,axis,sign,limit] of [
-    ['东侧窗墙','x',1,1.235],['西侧窗墙','x',-1,1.235],
-    ['黑板墙','z',1,1.197],['顶部照明','y',1,1.03]
-  ]){
-    const group=room.scene.getObjectByName(name)
-    if(group)cutaways.push([group,axis,sign,limit])
-  }
   // Capture the working room once. Luminous panels give brushed metal and
   // coated glass distinct reflections even when the camera moves close.
   const envTarget=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType})
@@ -96,6 +109,16 @@ export async function createScene(host,w,parts,onPick,{operate,enabled,continuou
   pmrem.dispose()
   envTarget.dispose()
 
+  // The Blender scene is open on the viewer's side. Continue just the
+  // plaster, wainscot and trim there, with no door or second blackboard.
+  for(const name of ['黑板墙_151','黑板墙_152','黑板墙_153']){
+    const wall=room.scene.getObjectByName(name)?.clone()
+    if(!wall)continue
+    wall.name='入口侧墙面_'+name.slice(-3)
+    wall.position.z*=-1
+    room.scene.add(wall)
+  }
+
   // Soft contact at the fixed feet complements the directional shadow map.
   if(tabletop){
     const surface=tabletop.material=tabletop.material.clone()
@@ -118,12 +141,12 @@ export async function createScene(host,w,parts,onPick,{operate,enabled,continuou
     return new T.MeshBasicMaterial({map:new T.CanvasTexture(bitmap),transparent:true,depthWrite:false})
   }
   const flat=contact(false),disc=contact(true)
-  for(const [x,z] of [[0,0],...[-.94,-.32,.36,.98].map(n=>[n+.075,.773])]){
+  for(const station of [scene,...stations]){
     for(const [cx,cz,dx,dz,mat] of [[.006,0,.108,.068,flat],[-.146,0,.06,.06,disc],[-.216,-.005,.065,.064,flat]]){
       const shadow=new T.Mesh(new T.PlaneGeometry(dx*1.56,dz*1.56),mat)
       shadow.rotation.x=-Math.PI/2
-      shadow.position.set(x+cx,-.00042,z+cz)
-      scene.add(shadow)
+      shadow.position.set(cx,-.00042-station.position.y,cz)
+      station.add(shadow)
     }
   }
   const windowLight=new T.PointLight(0xe1efff,.116,.8)
@@ -231,12 +254,12 @@ export async function createScene(host,w,parts,onPick,{operate,enabled,continuou
     }
   }
   function screen(point){
-    const r=renderer.domElement.getBoundingClientRect(),p=point.clone().project(camera)
+    const r=renderer.domElement.getBoundingClientRect(),p=point.clone().project(eyeCamera)
     return {x:r.left+(p.x+1)*r.width/2,y:r.top+(1-p.y)*r.height/2}
   }
   function pointerRay(e){
     const r=renderer.domElement.getBoundingClientRect()
-    ray.setFromCamera({x:(e.clientX-r.left)*2/r.width-1,y:1-(e.clientY-r.top)*2/r.height},camera)
+    ray.setFromCamera({x:(e.clientX-r.left)*2/r.width-1,y:1-(e.clientY-r.top)*2/r.height},eyeCamera)
   }
   function lift(){
     if(!enabled('mounted')||carrying)return
@@ -263,7 +286,7 @@ export async function createScene(host,w,parts,onPick,{operate,enabled,continuou
     else if(dest)specimen.position.set(dest.parking.x,.012,dest.parking.z)
     else{
       pointerRay(e)
-      const path=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(vec()),seat)
+      const path=new T.Plane().setFromNormalAndCoplanarPoint(eyeCamera.getWorldDirection(vec()),seat)
       const v=ray.ray.intersectPlane(path,vec())
       if(v)specimen.position.copy(v.clamp(vec(-.32,.012,-.19),vec(.19,.18,.19)))
     }
@@ -373,7 +396,8 @@ export async function createScene(host,w,parts,onPick,{operate,enabled,continuou
   }
   let drag=null
   host.addEventListener('pointerdown',e=>{
-    if(e.button!==0||drag||!state)return
+    // A Shift drag belongs to OrbitControls even over an instrument part.
+    if(e.button!==0||e.shiftKey||drag||!state)return
     if(carrying){
       e.stopPropagation();e.preventDefault()
       drop(e)
