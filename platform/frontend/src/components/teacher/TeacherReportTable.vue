@@ -20,11 +20,11 @@
         </button>
       </div>
       <div class="batch-actions">
-        <button :disabled="loading || !!exporting || !rows.length || (standalone && (!!loadError || !!simulationError || !visibleRows.length))" @click="exportGrades">
+        <button class="export-grades" :disabled="loading || !!exporting || !rows.length || (standalone && (!!loadError || !!simulationError || !visibleRows.length))" @click="exportGrades">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>
           {{ exporting === 'grades' ? '导出中…' : '导出成绩' }}
         </button>
-        <button title="导出全部实验报告" :disabled="loading || !!exporting || !submittedCount" @click="emit('export-reports')">
+        <button class="export-reports" title="导出全部实验报告" :disabled="loading || !!exporting || !submittedCount" @click="emit('export-reports')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v6h16v-6"/></svg>
           {{ exporting === 'reports' ? '打包中…' : '导出全部报告' }}
         </button>
@@ -341,10 +341,15 @@ svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-lineca
 .search-field input { min-width: 0; width: 100%; color: var(--ink); outline: none; }
 .search-field:focus-within { border-color: #8584e2; box-shadow: 0 0 0 2px #eef2ff; }
 .refresh { width: 34px; padding: 0; }
-.refresh:hover:not(:disabled), .batch-actions button:hover:not(:disabled) { background: #f3f5fc; color: var(--accent); }
+.refresh:hover:not(:disabled) { background: #f3f5fc; color: var(--accent); }
+.batch-actions button { font-weight: 600; }
+.batch-actions .export-grades { background: #cef3e9; border-color: #78cbb7; color: #086352; }
+.batch-actions .export-grades:hover:enabled { background: #adebd9; border-color: #38aa91; }
+.batch-actions .export-reports { background: #dceaff; border-color: #91b8f5; color: #1b50a5; }
+.batch-actions .export-reports:hover:enabled { background: #c4dcff; border-color: #6196ec; }
 .batch-actions .primary { background: #5146d7; color: white; border-color: transparent; }
-.batch-actions .primary:disabled { opacity: .55; }
-.batch-actions .primary:hover:not(:disabled) { background: #4338bb; color: white; }
+.batch-actions .primary:hover:enabled { background: #4338bb; }
+.batch-actions button:disabled { background: #f1f4f8; border-color: #dce2eb; color: #758298; cursor: not-allowed; }
 .export-error { padding: 8px 18px; background: #fff5f5; color: #b42318; }
 
 .table-scroll { overflow: auto; min-height: 0; flex: 1; scrollbar-width: thin; }
