@@ -3,7 +3,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js'
 import { GLTFLoader } from '../vendor/GLTFLoader.js'
 import {pitch,radius,wavelength} from './course.js'
 
-export async function createScene(host,w,parts,onPick,{operate,enabled,continuous,inspect,putDown,notify,refresh},progress) {
+export async function createScene(host,w,parts,onPick,{operate,enabled,continuous,inspect,putDown,notify,refresh}) {
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(33,1,.001,6)
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
@@ -45,13 +45,13 @@ export async function createScene(host,w,parts,onPick,{operate,enabled,continuou
   }
   controls.addEventListener('change',render)
   const loader=new GLTFLoader()
-  async function asset(name,data,onProgress) {
-    if(location.protocol!=='file:')return loader.loadAsync(name,onProgress)
+  async function asset(name,data) {
+    if(location.protocol!=='file:')return loader.loadAsync(name)
     const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),v=>v.charCodeAt(0))
     return loader.parseAsync(bytes.buffer,'')
   }
   const [glb,room]=await Promise.all([
-    asset(w?'NewtonRings_ALL2.glb':'NewtonRings_ALL.glb',window.opticsModel,progress),
+    asset(w?'NewtonRings_ALL2.glb':'NewtonRings_ALL.glb',window.opticsModel),
     asset(w?'lab-wedge.glb':'lab-rings.glb',window.opticsRoom)
   ])
   delete window.opticsModel

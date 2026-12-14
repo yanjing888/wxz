@@ -9,11 +9,16 @@
 <link rel="stylesheet" href="../gamma/src/scrollbars.css">
 <link rel="stylesheet" href="../gamma/src/student-ui.css">
 <link rel="stylesheet" href="../gamma/src/session-confirmation.css">
+<link rel="stylesheet" href="../gamma/src/laboratory-entry.css">
 <link rel="stylesheet" href="style.css">
+<script>
+  const labMode=new URLSearchParams(location.search).get('mode')==='wedge'?'wedge':'rings'
+  document.documentElement.style.setProperty('--lab-preview','url("preview-'+labMode+'.jpg")')
+</script>
 <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
 </head>
 <body>
-<div class="application" id="application">
+<div class="application lab-starting" id="application">
 <header class="application-title">
   <h1></h1>
   <nav class="menubar" aria-label="实验程序菜单">
@@ -48,7 +53,10 @@
   </div>
 </header>
 <main class="work-area">
-  <div id="scene"><div id="loading" role="status">正在载入光学实验室…</div></div>
+  <div id="scene"><div id="loading"><div class="loading-state">
+    <span id="load-status" role="status">正在载入实验室与仪器……</span>
+    <button id="reload-lab" type="button" hidden>重新加载</button>
+  </div></div></div>
   <aside class="session-clock"><span id="clock-label">实验已进行：</span><output><time>00:00:00</time></output>
     <div><button id="records" data-open="record">记录数据</button><button id="clock-stop" data-stop>结束实验</button></div></aside>
   <div id="layer" class="window-layer"></div>
@@ -58,6 +66,36 @@
   <span id="message">左键拖动旋转 · 右键拖动平移 · 滚轮缩放</span>
   <span id="device">光源关闭</span><span id="status"></span><span id="save-state"></span>
 </div>
+<dialog id="optics-entry" class="admission-backdrop" aria-labelledby="admission-title">
+  <section class="admission-dialog">
+    <header>
+      <div><span class="admission-eyebrow">开始实验前 · 请先阅读</span>
+        <h2 id="admission-title"></h2><p>实验注意事项</p>
+      </div>
+      <button class="admission-close" type="button" aria-label="关闭注意事项">×</button>
+    </header>
+    <div class="admission-reading" tabindex="0" autofocus>
+      <section class="admission-priority">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v7m0 3v1"/></svg>
+        <div><h3>调焦时避免物镜碰到玻璃</h3><p>从侧面观察物镜与样品的间距。通过目镜观察时，缓慢升高镜筒，直到条纹清晰。</p></div>
+      </section>
+      <div class="admission-chapters">
+        <section><h3>开始之前</h3>
+          <h4>安放样品</h4><p>拿住样品边框，避免触碰玻璃。将样品放到物镜下方，收起底镜。</p>
+          <h4>调整光路</h4><p>打开钠光灯，调整半反镜使视场明亮均匀，再转动目镜调清叉丝。</p>
+        </section>
+        <section><h3>实验过程中</h3>
+          <h4 id="measurement-heading"></h4><p id="measurement-note"></p>
+          <h4>保持同向测量</h4><p>转动测微鼓轮，让叉丝依次对准测点。若越过测点，先退回一段距离，再沿原方向逼近。</p>
+        </section>
+      </div>
+      <section class="admission-finish"><h3>结束实验</h3><p>关闭钠光灯，收好样品并整理台面。核对数据后，点击“提交实验记录”或“结束实验”，确认后查看成绩和预习报告。</p></section>
+    </div>
+    <footer><div><strong id="entry-read-state" role="status">正在载入实验室与仪器……</strong><span>阅读期间不计入实验用时</span></div>
+      <button id="enter-laboratory" type="button" disabled>确认已读，开始实验</button>
+    </footer>
+  </section>
+</dialog>
 <dialog id="score-dialog" aria-labelledby="score-title">
   <header><h2 id="score-title">本次仿真成绩</h2><button id="score-close" aria-label="关闭成绩">×</button></header>
   <section aria-live="polite">
@@ -72,16 +110,23 @@
 </dialog>
 </div>
 <script>
+const retry=document.querySelector('#reload-lab')
+retry.onclick=()=>location.reload()
+function loadFailed(){
+  document.querySelector('#load-status').textContent=location.protocol==='file:'?'请从完整的 physics-lab 目录打开练习。':'实验室加载失败，请检查网络后重试。'
+  retry.hidden=false
+}
 if(location.protocol==='file:'){
   const model=document.createElement('script')
-  model.src=new URLSearchParams(location.search).get('mode')==='wedge'?'offline-wedge.js':'offline-rings.js'
+  model.src='offline-'+labMode+'.js'
   model.onload=()=>{
     const app=document.createElement('script')
+    app.onerror=loadFailed
     app.src='offline-runtime.js'
     document.body.append(app)
   }
-  model.onerror=()=>document.querySelector('#loading').textContent='请从完整的 physics-lab 目录打开练习。'
+  model.onerror=loadFailed
   document.body.append(model)
-}else import('./app.js')
+}else import('./app.js').catch(error=>{console.error(error);loadFailed()})
 </script>
 </body></html>
