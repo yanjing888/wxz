@@ -60,6 +60,8 @@ public class SimulationResultService {
             row.put("completed", p.isSimulationCompleted());
             if (saved != null) {
                 for (String key : List.of("knowledgeScore", "challengeScore", "totalScore", "passed", "quizDone", "syncedAt")) row.set(key, saved.get(key));
+                long startedAt = saved.path("startedAt").asLong();
+                if (startedAt > 0) row.put("startedAt", startedAt);
                 row.put("hasResult", true);
             } else row.put("hasResult", false);
             result.add(row);
