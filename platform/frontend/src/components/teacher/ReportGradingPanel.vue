@@ -143,6 +143,7 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px
 .ai-content { position: relative; flex-shrink: 0; }
 /* Preserve the analysis layout's natural height in every review state. */
 .ai-analysis.is-placeholder { visibility: hidden; pointer-events: none; }
+.is-placeholder .analysis-wave i, .is-placeholder .report-scan > span, .is-placeholder .analysis-track span { animation: none; }
 .ai-result { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; animation: review-result-enter 220ms ease-out; }
 .ai-result .ai-comment { flex: 1; min-height: 0; max-height: none; }
 @keyframes analysis-wave { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
@@ -150,7 +151,7 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px
 @keyframes analysis-travel { from { transform: translateX(-110%); } to { transform: translateX(390%); } }
 @keyframes review-result-enter { from { opacity: .5; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) {
-  .analysis-wave i, .report-scan > span, .analysis-track span, .ai-result { animation: none; }
-  .report-scan > span { top: 28px; }
+  /* Keep progress feedback during a manually requested review, skip the result transition. */
+  .ai-result { animation: none; }
 }
 </style>
