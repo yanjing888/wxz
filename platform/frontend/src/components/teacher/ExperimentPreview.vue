@@ -26,71 +26,44 @@
         </div>
         <img v-if="preview" :src="preview" :alt="item.name + '仿真场景'" />
       </section>
+      <dl class="summary">
+        <div><dt>实验步骤</dt><dd>{{ steps.length }} <small>步</small></dd></div>
+        <div><dt>采集读数</dt><dd>{{ readingCount }} <small>步</small></dd></div>
+        <div><dt>必交图片</dt><dd>{{ photoCount }} <small>步</small></dd></div>
+        <div><dt>教师评分</dt><dd>{{ reviewCount }} <small>步</small></dd></div>
+      </dl>
+      <section class="flow">
+        <header><h3>实验流程</h3><span>采集与提交</span><span>过程分值</span></header>
+        <details v-for="step in steps" :key="step.id">
+          <summary>
+            <span class="step"><span class="number">{{ step.id }}</span>{{ step.title }}</span>
+            <span class="requirements">{{ step.submission }}</span>
+            <span class="score" v-if="step.points != null">
+              <span class="bar"><i :style="{width: step.points / maxScore * 100 + '%'}" /></span>{{ step.points }} 分
+            </span>
+            <span v-else class="score score-note">{{ step.scoreNote }}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="instructions">
+            <p v-if="step.desc">{{ step.desc }}</p>
+            <p v-if="step.record"><strong>记录与检查</strong>{{ step.record }}</p>
+            <p v-for="rule in step.rules" :key="rule.label" class="criterion">
+              <strong>{{ rule.label }}</strong>{{ rule.maxPoints }} 分
+              <span v-if="rule.qualityLabel">（其中 {{ rule.qualityPoints }} 分要求{{ rule.qualityLabel }}）</span>
+            </p>
+            <p v-if="step.dataFields?.length"><strong>读数字段</strong>{{ step.dataFields.map(fieldLabel).join('、') }}</p>
+            <p v-if="step.assessmentCriteria?.length"><strong>评分要点</strong>{{ step.assessmentCriteria.join('、') }}</p>
+            <p v-if="step.assessmentBlocking">本步需教师通过后才能继续。</p>
+            <button type="button" :disabled="loading" @click="$emit('open', false, step.id)">查看步骤指引 →</button>
+          </div>
+        </details>
+      </section>
       <template v-if="item.simulation?.standalone">
-        <section v-if="guide.length" class="guide">
-          <h3>实验流程</h3>
-          <ol>
-            <li v-for="(stage, index) in guide" :key="stage.title">
-              <button type="button" :disabled="loading" @click="$emit('open', false, String(index + 1))">
-                <span class="number">{{ index + 1 }}</span>
-                <span>{{ stage.title }}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-              </button>
-            </li>
-          </ol>
-        </section>
-        <section v-if="rubric.length" class="rubric">
-          <header>
-            <h3>仿真评分</h3>
-            <span>{{ rubric.length }} 项必做 · 满分 {{ rubricTotal }} 分</span>
-          </header>
-          <ol>
-            <li v-for="(rule, index) in rubric" :key="rule.label">
-              <span class="number">{{ index + 1 }}</span>
-              <div>{{ rule.label }}
-                <p v-if="rule.qualityLabel">其中 {{ rule.qualityPoints }} 分要求{{ rule.qualityLabel }}</p>
-              </div>
-              <span class="score">
-                <span class="bar"><i :style="{width: rule.maxPoints / maxRubric * 100 + '%'}" /></span>
-                {{ rule.maxPoints }} 分
-              </span>
-            </li>
-          </ol>
-          <p>学生完成所有必做项并提交后才能通过。仿真成绩单独记录，无需提交实验报告。</p>
-        </section>
-        <section v-else>
-          <h3>仿真任务</h3>
-          <p v-for="[id, step] in steps" :key="id">{{ step.desc }}</p>
-        </section>
-      </template>
-      <template v-else>
-        <dl class="summary">
-          <div><dt>实验步骤</dt><dd>{{ steps.length }} <small>步</small></dd></div>
-          <div><dt>采集读数</dt><dd>{{ readingCount }} <small>步</small></dd></div>
-          <div><dt>必交图片</dt><dd>{{ photoCount }} <small>步</small></dd></div>
-          <div><dt>教师评分</dt><dd>{{ reviewed.length }} <small>步</small></dd></div>
-        </dl>
-        <section class="flow">
-          <header><h3>实验流程</h3><span>采集与提交</span><span>过程分值</span></header>
-          <details v-for="[id, step] in steps" :key="id">
-            <summary>
-              <span class="step"><span class="number">{{ id }}</span>{{ step.title }}</span>
-              <span class="requirements">{{ requirements(step) }}</span>
-              <span class="score" v-if="step.assessmentRequired !== false">
-                <span class="bar"><i :style="{width: score(step) / maxScore * 100 + '%'}" /></span>{{ score(step) }} 分
-              </span>
-              <span v-else class="score">不计分</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-            </summary>
-            <div class="instructions">
-              <p v-if="step.desc">{{ step.desc }}</p>
-              <p v-if="step.dataFields?.length"><strong>读数字段</strong>{{ step.dataFields.map(fieldLabel).join('、') }}</p>
-              <p v-if="step.assessmentCriteria?.length"><strong>评分要点</strong>{{ step.assessmentCriteria.join('、') }}</p>
-              <p v-if="step.assessmentBlocking">本步需教师通过后才能继续。</p>
-              <button type="button" :disabled="loading" @click="$emit('open', false, id)">查看步骤指引 →</button>
-            </div>
-          </details>
-        </section>
+        <p v-for="rule in flow.extraRules" :key="rule.label">{{ rule.label }}（{{ rule.maxPoints }} 分）</p>
+        <p class="note">
+          <template v-if="rubric.length">系统按 {{ rubric.length }} 个必做项评分，满分 {{ rubricTotal }} 分。</template>
+          学生完成全部必做项并提交后才能通过，无需另交实验报告。
+        </p>
       </template>
     </div>
   </article>
@@ -98,6 +71,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { experimentFlow } from '../../utils/experimentPreview'
 import { categoryLabel } from '../../utils/experimentCategories'
 
 const props = defineProps({ item: { type: Object, required: true }, loading: Boolean })
@@ -112,24 +86,15 @@ const simulation = computed(() => {
   if (sim?.url?.trim()) return sim.required ? '仿真预习必修' : '仿真预习选修'
   return ''
 })
-const steps = computed(() => Object.entries(props.item.steps || {}))
-const guide = computed(() => props.item.simulation?.guideSteps || [])
+const flow = computed(() => experimentFlow(props.item))
+const steps = computed(() => flow.value.rows)
 const rubric = computed(() => props.item.simulation?.rubric || [])
 const rubricTotal = computed(() => rubric.value.reduce((sum, rule) => sum + rule.maxPoints, 0))
-const maxRubric = computed(() => Math.max(1, ...rubric.value.map(rule => rule.maxPoints)))
-const hasData = step => step.dataSource === 'device' || step.dataFields?.length
-const readingCount = computed(() => steps.value.filter(([, step]) => hasData(step)).length)
-const photoCount = computed(() => steps.value.filter(([, step]) => step.imageRequired !== false).length)
-const reviewed = computed(() => steps.value.filter(([, step]) => step.assessmentRequired !== false))
-// Mirrors ProcessAssessmentService.maxScore for older configurations.
-const score = step => step.assessmentMaxScore > 0 ? step.assessmentMaxScore : 10
-const maxScore = computed(() => Math.max(1, ...reviewed.value.map(([, step]) => score(step))))
+const readingCount = computed(() => steps.value.filter(step => step.reading).length)
+const photoCount = computed(() => steps.value.filter(step => step.photo).length)
+const reviewCount = computed(() => steps.value.filter(step => step.reviewed).length)
+const maxScore = computed(() => Math.max(1, ...steps.value.map(step => step.points || 0)))
 const fieldLabel = field => field.label + (field.unit ? '（' + field.unit + '）' : '')
-function requirements(step) {
-  const data = step.dataSource === 'device' ? '仪器采集' : step.dataSource === 'image' ? '图像读数' : '手动记录'
-  return [hasData(step) && data, step.imageRequired !== false && '图片', step.tableRequired && '表格']
-    .filter(Boolean).join(' · ') || '—'
-}
 </script>
 
 <style scoped>
@@ -159,16 +124,8 @@ dt,.flow header span { font-size:13px; color:var(--muted) }
 dd { font-size:24px; line-height:1.25; font-weight:550; margin-top:5px }
 small { font-weight:400; font-size:13px; color:var(--muted) }
 .flow { margin-top:26px }
-.guide { margin-bottom:22px }
-.guide ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; margin-top:6px }
-.guide button { display:flex; align-items:center; width:100%; height:100%; gap:12px; text-align:left; padding:11px 4px; border-bottom:1px solid var(--rule) }
-.guide button:hover { color:var(--accent); background:#f7faff }
-.guide svg { margin-left:auto; color:var(--muted); flex:none }
-.rubric header { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:14px 18px; background:#f2f6fb; border-radius:8px }
-.rubric header span { color:var(--muted); font-size:13px }
-.rubric li { display:grid; grid-template-columns:20px minmax(0,1fr) minmax(90px,20%); gap:12px; align-items:center; padding:14px 18px; border-bottom:1px solid var(--rule); font-size:15px; font-weight:550 }
-.rubric p { font-size:13px; font-weight:400; margin-top:14px }
-.rubric li p { margin-top:3px }
+.note { font-size:13px; margin-top:16px }
+.score-note { color:var(--muted); text-align:right }
 h3 { font-size:17px; font-weight:650 }
 .flow header,summary { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(135px,1fr) minmax(100px, .65fr) 18px; align-items:center; column-gap:14px }
 .flow header { padding:0 4px 14px; border-bottom:1px solid var(--rule) }
@@ -190,7 +147,6 @@ details[open] summary svg { transform:rotate(180deg) }
 .instructions strong { color:var(--ink); margin-right:12px }
 .instructions button { color:var(--accent); min-height:32px }
 @container preview (max-width:655px) {
-  .guide ol { grid-template-columns:1fr }
   .heading { padding:14px 16px 0; gap:8px }
   .actions { gap:6px }
   .actions button,.return { padding:0 9px }
@@ -199,12 +155,11 @@ details[open] summary svg { transform:rotate(180deg) }
   .intro img { display:none }
   .flow header { display:block; padding-bottom:10px }
   .flow header span { display:none }
-  .rubric li { padding:12px 0; gap:7px; font-size:14px; grid-template-columns:18px minmax(0,1fr) 62px }
-  .rubric header { padding:12px 8px }
-  summary { grid-template-columns:minmax(0,1fr) 65px 16px; gap:5px 8px }
+  summary { grid-template-columns:minmax(0,1fr) 82px 16px; gap:5px 8px }
   .step { gap:10px }
   .requirements { grid-row:2; grid-column:1; padding-left:26px }
   summary .score { grid-column:2; grid-row:1/3 }
+  summary .score-note { font-size:12px; white-space:normal }
   summary svg { grid-column:3; grid-row:1/3 }
   .instructions { padding:0 12px 12px 30px }
   .summary div { padding:0; text-align:center }
