@@ -34768,7 +34768,7 @@ function DRACOWorker() {
 async function createScene(host, kind2, onPart2, onMove, api) {
   const scene2 = new Scene();
   scene2.background = new Color("#e5ebef");
-  scene2.fog = new Fog("#e5ebef", 8, 18);
+  scene2.fog = new Fog("#e5ebef", 3.6, 13.5);
   const camera = new PerspectiveCamera(42, 1, 8e-4, 30), renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = SRGBColorSpace;
@@ -34959,8 +34959,12 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     }
     cameraTween = { from: camera.position.clone(), to: position, targetFrom: controls.target.clone(), targetTo: target, time: performance.now() };
   }
+  function overviewPosition() {
+    const distance = Math.min(3.75, Math.max(2.22, 0.5 + 1.54 / camera.aspect));
+    return new Vector3(0.02, 0.12 + 0.36 * distance, distance);
+  }
   function home() {
-    fly(new Vector3(0.02, 0.92, 2.3), new Vector3(-0.03, 0.08, 0));
+    fly(overviewPosition(), new Vector3(-0.03, 0.12, 0));
   }
   function showEntrance() {
     entryLocked = true;
@@ -34992,6 +34996,12 @@ async function createScene(host, kind2, onPart2, onMove, api) {
   function focus(role) {
     if (!parts.has(role) && !roles.has(role)) return;
     const c = center(role);
+    if (kind2 === "relativity" && (role === "probe" || role === "scale")) {
+      const target = new Vector3(parts.get("probe").position.x, 0.2, -0.055);
+      const distance = role === "scale" ? 0.27 : 0.48;
+      fly(target.clone().add(new Vector3(0, distance, distance * 0.62)), target);
+      return;
+    }
     if (role === "lecture_board") {
       const d2 = Math.max(2.4, 1.6 / Math.max(0.35, camera.aspect));
       fly(c.clone().add(new Vector3(-d2, 0.04, 0.05)), c);
@@ -35020,7 +35030,7 @@ async function createScene(host, kind2, onPart2, onMove, api) {
         const c = center("hv").lerp(center("lower"), 0.5);
         fly(c.clone().add(new Vector3(0, 0.07, 0.52)), c);
       } else focus("probe");
-    } else if (name === "samples") fly(new Vector3(-0.55, 0.6, 0.95), new Vector3(-0.55, 0.08, 0.1));
+    } else if (name === "samples") fly(new Vector3(-0.565, 0.62, 0.54), new Vector3(-0.565, 0.065, 0.11));
     else if (name === "detector") focus("inspect_probe");
     else if (name === "rear") {
       if (kind2 === "relativity") {
@@ -35038,8 +35048,8 @@ async function createScene(host, kind2, onPart2, onMove, api) {
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
-  camera.position.set(0.02, 0.92, 2.3);
-  controls.target.set(-0.03, 0.08, 0);
+  camera.position.copy(overviewPosition());
+  controls.target.set(-0.03, 0.12, 0);
   controls.update();
   function ray(e) {
     const r = renderer.domElement.getBoundingClientRect();

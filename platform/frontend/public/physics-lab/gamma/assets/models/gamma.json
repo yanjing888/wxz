@@ -91,8 +91,8 @@
     0.095,
     0.164
   ],
-  "objects": 125,
-  "triangles": 279813,
+  "objects": 139,
+  "triangles": 299429,
   "rigs": {
     "hv": {
       "gesture": "rotate",
@@ -871,7 +871,7 @@
     "sourceUpdated": true
   },
   "computerDesktopRevision": "R3-symbol-only",
-  "assetRevision": "26cb0ec03043ebe9",
+  "assetRevision": "be1dd3ad3e116343",
   "sampleCounts": {
     "Fe": 10,
     "Al": 7,
@@ -881,11 +881,16 @@
   "materialSheetRevision": "clean-transcription-20261211",
   "ironReference": "Pure Fe approximation: https://physics.nist.gov/PhysRefData/XrayMassCoef/ElemTab/z26.html; steel composition unknown",
   "roomEnvironment": {
-    "revision": "compact-bay-r8",
+    "revision": "daylight-lab-v5-d",
     "frontOpen": true,
     "entryDoor": false,
-    "stools": false,
-    "widthM": 5.016,
-    "depthM": 3.5640000000000005
+    "stools": true,
+    "widthM": 8.4,
+    "depthM": 7.6,
+    "layout": "D",
+    "sidePreparationBench": true,
+    "windowCabinets": false,
+    "heightM": 3.57,
+    "dimensionsSource": "教学场景设计值，非现场实测"
   }
 }
