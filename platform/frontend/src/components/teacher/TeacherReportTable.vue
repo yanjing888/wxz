@@ -9,7 +9,7 @@
       <div class="filters">
         <label class="search-field">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-          <input v-model.trim="search" type="search" placeholder="姓名或学号" aria-label="搜索报告名单" />
+          <input v-model.trim="search" type="search" placeholder="搜索姓名或学号" aria-label="搜索报告名单" />
         </label>
         <select v-model="className" aria-label="报告列表班级" :title="className || '全部班级'">
           <option value="">全部班级</option>
@@ -26,7 +26,7 @@
         </button>
         <button title="导出全部实验报告" :disabled="loading || !!exporting || !submittedCount" @click="emit('export-reports')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v6h16v-6"/></svg>
-          {{ exporting === 'reports' ? '打包中…' : '导出报告' }}
+          {{ exporting === 'reports' ? '打包中…' : '导出全部报告' }}
         </button>
         <button class="primary" :disabled="loading || !submittedCount" @click="emit('review-all')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15v5Z"/></svg>
@@ -42,36 +42,54 @@
     </header>
     <p v-if="exportError" class="export-error" role="alert">{{ exportError }}</p>
     <p v-if="simulationError" class="export-error" role="status">{{ simulationError }}</p>
-    <div class="table-scroll" @scroll="closeActions">
-      <table aria-label="学生实验评价">
+    <div class="table-scroll">
+      <table aria-label="学生实验评价" :class="{ standalone }">
+        <colgroup v-for="group in groups" :key="group.key">
+          <col v-for="column in group.columns" :key="column.key" :style="{ width: (column.width * 100 / tableWidth) + '%' }" />
+        </colgroup>
         <thead>
-          <tr>
-            <th v-for="column in columns" :key="column.key" :class="column.key" scope="col"
-              :aria-sort="column.sort === sortField ? (descending ? 'descending' : 'ascending') : undefined">
-              <button v-if="column.sort" :title="column.title || column.label" @click="sort(column.sort)">
-                {{ column.label }}
-                <svg viewBox="0 0 12 16" aria-hidden="true" class="sort-icon">
-                  <path d="m3 6 3-3 3 3" :class="{ chosen: sortField === column.sort && !descending }" />
-                  <path d="m3 10 3 3 3-3" :class="{ chosen: sortField === column.sort && descending }" />
-                </svg>
-              </button>
-              <template v-else>{{ column.label }}</template>
+          <tr class="groups">
+            <th v-for="group in groups" :key="group.key" :class="group.key" scope="colgroup" :colspan="group.columns.length">
+              {{ group.label }}
             </th>
+          </tr>
+          <tr class="fields">
+            <template v-for="group in groups" :key="group.key">
+              <th v-for="(column, index) in group.columns" :key="column.key" scope="col"
+                :class="[column.key, { 'group-start': index === 0 }]"
+                :aria-sort="column.sort === sortField ? (descending ? 'descending' : 'ascending') : undefined">
+                <button v-if="column.sort" :title="column.title || column.label" @click="sort(column.sort)">
+                  {{ column.label }}
+                  <svg viewBox="0 0 12 16" aria-hidden="true" class="sort-icon">
+                    <path d="m3 6 3-3 3 3" :class="{ chosen: sortField === column.sort && !descending }" />
+                    <path d="m3 10 3 3 3-3" :class="{ chosen: sortField === column.sort && descending }" />
+                  </svg>
+                </button>
+                <template v-else>{{ column.label }}</template>
+              </th>
+            </template>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(row, index) in reportItems" :key="row.userId + '|' + row.studentClass">
+          <tr v-for="({ row, simulationStart, labStart, reportSubmission }, index) in displayRows" :key="row.userId + '|' + row.studentClass">
             <td class="student">
-              <div class="identity">
+              <div class="student-info">
                 <span class="row-index">{{ String(reportOffset + index + 1).padStart(2, '0') }}</span>
                 <div>
                   <strong :title="row.studentName">{{ row.studentName }}</strong>
                   <span class="student-id" :title="row.username">{{ row.username || '—' }}</span>
-                  <span class="inline-class" :title="row.studentClass">{{ row.studentClass || '未分班' }}</span>
                 </div>
               </div>
             </td>
             <td class="class-name"><span :title="row.studentClass">{{ row.studentClass || '未分班' }}</span></td>
+            <td class="date-cell group-start simulationStart" data-label="仿真开始" data-group="仿真预习">
+              <time v-if="simulationStart" :datetime="simulationStart.iso">
+                <span>{{ simulationStart.day }}</span>
+                <strong>{{ simulationStart.clock }}</strong>
+              </time>
+              <span v-else class="missing">—</span>
+            </td>
+            <td v-if="standalone" class="duration" data-label="仿真用时">{{ duration(row.latest?.durationSeconds) }}</td>
             <td class="simulation-progress" data-label="仿真进度">
               <button v-if="row.latest" class="lab-attempt" :aria-label="row.studentName + '的最近仿真进度'" @click="emit('lab-detail', row, row.latest)">
                 <span>第 {{ row.latest.attemptNo }} 次 · {{ statusLabels[row.latestStatus] }}</span>
@@ -85,7 +103,7 @@
             <td class="simulation-score" data-label="仿真总分">
               <button v-if="row.best" class="lab-score" :title="row.best.passed ? '已通过 · 查看计分记录' : '未通过 · 查看计分记录'" :aria-label="row.studentName + '的仿真详情'" @click="emit('lab-detail', row, row.best)">
                 {{ row.simulation.totalScore }}
-                <span>第 {{ row.best.attemptNo }} 次</span>
+                <span>第 {{ row.best.attemptNo }} 次计分</span>
               </button>
               <button v-else-if="row.simulation?.hasResult && row.simulation.totalScore != null" class="lab-score" title="查看仿真详情"
                 :aria-label="row.studentName + '的仿真详情'" @click="emit('simulation', row)">{{ row.simulation.totalScore }}</button>
@@ -96,39 +114,40 @@
                 @click="standalone ? emit('lab-detail', row, row.latest) : emit('simulation', row)">查看详情</button>
               <span v-else class="missing" :title="simulationError || undefined">—</span>
             </td>
-            <td class="process" data-label="过程分">
+            <td class="date-cell group-start labStart" data-label="实验开始" data-group="实验过程">
+              <time v-if="labStart" :datetime="labStart.iso">
+                <span>{{ labStart.day }}</span>
+                <strong>{{ labStart.clock }}</strong>
+              </time>
+              <span v-else class="missing">—</span>
+            </td>
+            <td class="duration" data-label="实验用时">{{ row.sessionId ? sessionDuration(row.minutesOnSession) : '—' }}</td>
+            <td class="process" data-label="过程考核">
               <button v-if="sessionId(row)" class="process-score" title="过程考核详情"
                 :class="{ ungraded: (row.report?.processScore ?? row.processScore) == null }" @click="emit('process', row)">
                 {{ row.report?.processScore ?? row.processScore ?? '待评价' }}
               </button>
               <span v-else class="missing">—</span>
             </td>
-            <td class="teacher" data-label="报告分" :class="{ missing: row.report?.teacherScore == null }">{{ row.report?.teacherScore ?? '—' }}</td>
-            <td class="ai" data-label="AI 评分" :class="{ missing: row.report?.aiReviewScore == null }">{{ row.report?.aiReviewScore ?? '—' }}</td>
-            <td v-for="(stamp, key) in timestamps(row)" :key="key" class="date-cell" :data-label="key">
-              <time v-if="stamp" :datetime="stamp" :title="time(stamp)">
-                {{ time(stamp).slice(11, 16) }}
-                <span>{{ time(stamp).slice(0, 10) }}</span>
+            <td class="actions process-actions" data-label="过程操作">
+              <button :disabled="!sessionId(row)" @click="emit('process', row)">过程详情</button>
+              <ProcessRecordDownload :disabled="row.report?.status !== 'FINISHED' && row.status !== 'FINISHED'" :session-id="sessionId(row)" teacher compact />
+            </td>
+            <td class="date-cell group-start reportSubmission" data-label="提交时间" data-group="实验报告">
+              <time v-if="reportSubmission" :datetime="reportSubmission.iso">
+                <span>{{ reportSubmission.day }}</span>
+                <strong>{{ reportSubmission.clock }}</strong>
               </time>
               <span v-else class="missing">—</span>
             </td>
-            <td class="duration" data-label="用时">{{ row.sessionId ? sessionDuration(row.minutesOnSession) : duration(row.latest?.durationSeconds) }}</td>
-            <td class="report-state">
+            <td class="report-state" data-label="批改状态">
               <span class="state" :class="resultStatus(row)">{{ row.report?.gradingCompleted ? '已批改' : row.submitted ? '待批改' : '未提交' }}</span>
             </td>
-            <td class="actions">
-              <div class="action-links">
-                <button class="row-review" :disabled="!row.submitted" @click="emit('review', row)">{{ row.report?.gradingCompleted ? '查看报告' : '去批改' }}</button>
-                <button class="more" :aria-label="row.studentName + '的更多操作'" title="更多操作"
-                  :popovertarget="menuId + index" @click="placeActions">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-                </button>
-                <div :id="menuId + index" popover="auto" class="action-panel" @toggle="trackActions">
-                  <button :disabled="!sessionId(row)" @click="closeActions(); emit('process', row)">过程详情</button>
-                  <ProcessRecordDownload :disabled="row.report?.status !== 'FINISHED' && row.status !== 'FINISHED'" :session-id="sessionId(row)" teacher compact />
-                  <button :disabled="!row.submitted" @click="closeActions(); emit('download', row)">下载报告</button>
-                </div>
-              </div>
+            <td class="teacher" data-label="教师评分" :class="{ missing: row.report?.teacherScore == null }">{{ row.report?.teacherScore ?? '—' }}</td>
+            <td class="ai" data-label="AI 评分" :class="{ missing: row.report?.aiReviewScore == null }">{{ row.report?.aiReviewScore ?? '—' }}</td>
+            <td class="actions report-actions" data-label="报告操作">
+              <button class="row-review" :disabled="!row.submitted" @click="emit('review', row)">{{ row.report?.gradingCompleted ? '查看报告' : '去批改' }}</button>
+              <button class="download" :disabled="!row.submitted" @click="emit('download', row)">下载报告</button>
             </td>
           </tr>
           <tr v-if="!visibleRows.length">
@@ -152,53 +171,68 @@
 import ProcessRecordDownload from '../experiment/ProcessRecordDownload.vue'
 import ListPagination from '../common/ListPagination.vue'
 import { usePagination } from '../../composables/usePagination'
-import { computed, ref, useId } from 'vue'
+import { computed, ref } from 'vue'
 import PhysicsLabProgress from './PhysicsLabProgress.vue'
 import { duration, statusLabels } from '../../utils/physicsLabResults.js'
 const props = defineProps({ rows: { type: Array, default: () => [] }, standalone: Boolean, hasSimulation: Boolean, loading: Boolean, exporting: String, exportError: String, simulationError: String, loadError: String })
 const emit = defineEmits(['review', 'review-all', 'export-grades', 'export-reports', 'process', 'download', 'refresh', 'simulation', 'lab-detail', 'assign'])
-const columns = [
-  { key: 'student', label: '学生' },
-  { key: 'class-name', label: '班级' },
-  { key: 'simulation-progress', label: '仿真进度' },
-  { key: 'simulation-score', label: '仿真总分', sort: 'totalScore', title: '仿真总分（满分 100）' },
-  { key: 'prep-analysis', label: '预习分析' },
-  { key: 'process', label: '过程分', sort: 'processScore', title: '过程考核总分' },
-  { key: 'teacher', label: '报告分', sort: 'teacherScore', title: '实验报告得分' },
-  { key: 'ai', label: 'AI 评分', sort: 'aiReviewScore' },
-  { key: 'start', label: '开始时间', sort: 'startTime' },
-  { key: 'submit', label: '提交时间', sort: 'reportSubmittedAt', title: '报告提交时间' },
-  { key: 'duration', label: '用时' },
-  { key: 'report-state', label: '报告状态' },
-  { key: 'actions', label: '操作' }
-]
+// A simulation attempt, a hands-on session and a submitted report have separate clocks.
+const groups = computed(() => [
+  { key: 'student', label: '学生信息', columns: [
+    { key: 'identity', label: '姓名 / 学号', width: 132 },
+    { key: 'class-name', label: '教学班', width: 94 }
+  ] },
+  { key: 'simulation', label: '仿真预习', columns: [
+    { key: 'simulation-time', label: '仿真开始', sort: 'simulationStartedAt', width: 94 },
+    ...(props.standalone ? [{ key: 'simulation-duration', label: '仿真用时', width: 78 }] : []),
+    { key: 'progress', label: '仿真进度', width: props.standalone ? 116 : 98 },
+    { key: 'simulation-score', label: '仿真总分', sort: 'totalScore', title: '仿真总分（满分 100）', width: 86 },
+    { key: 'analysis', label: '预习分析', width: 80 }
+  ] },
+  { key: 'lab', label: '实验过程', columns: [
+    { key: 'start', label: '实验开始', sort: 'startTime', width: 94 },
+    { key: 'duration', label: '实验用时', width: 80 },
+    { key: 'process', label: '过程考核', sort: 'processScore', title: '过程考核总分', width: 88 },
+    { key: 'process-actions', label: '过程操作', width: 80 }
+  ] },
+  { key: 'report', label: '实验报告', columns: [
+    { key: 'submit', label: '提交时间', sort: 'reportSubmittedAt', title: '报告提交时间', width: 94 },
+    { key: 'status', label: '批改状态', width: 84 },
+    { key: 'teacher', label: '教师评分', sort: 'teacherScore', title: '实验报告得分', width: 88 },
+    { key: 'ai', label: 'AI 评分', sort: 'aiReviewScore', width: 78 },
+    { key: 'report-actions', label: '报告操作', width: 88 }
+  ] }
+])
+const columns = computed(() => groups.value.flatMap(group => group.columns))
 
-function timestamps(row) {
-  return { 开始时间: row.startTime, 提交时间: row.submitted ? row.report?.reportSubmittedAt : null }
+const tableWidth = computed(() => columns.value.reduce((sum, column) => sum + column.width, 0))
+
+function eventTime(row, field) {
+  if (field === 'simulationStartedAt') return props.standalone ? row.latest?.startedAt : row.simulation?.startedAt
+  if (field === 'reportSubmittedAt') return row.submitted ? row.report?.reportSubmittedAt : null
+  // Standalone rosters can use the latest simulation as startTime when there is no lab session.
+  if (field === 'startTime') {
+    if (row.report?.startTime) return row.report.startTime
+    return row.sessionId ? row.startTime : null
+  }
+}
+function timestamp(value) {
+  if (!value) return null
+  const ms = new Date(value).getTime()
+  return Number.isFinite(ms) && ms > 0 ? ms : null
+}
+function displayTime(row, field) {
+  const ms = timestamp(eventTime(row, field))
+  if (ms == null) return null
+  const date = new Date(ms)
+  const pad = n => String(n).padStart(2, '0')
+  const day = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
+  const clock = [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(':')
+  return { day, clock, iso: date.toISOString() }
 }
 function progressClass(result) {
   if (result?.totalScore != null && result.passed != null) return result.passed ? 'passed' : 'failed'
   return result?.quizDone || result?.hasResult ? 'in-progress' : ''
-}
-
-// Native popovers escape the scrolling table and support Escape and outside clicks.
-const menuId = useId() + '-evaluation-'
-let activePanel
-function placeActions(event) {
-  const trigger = event.currentTarget
-  const rect = trigger.getBoundingClientRect()
-  const panel = trigger.nextElementSibling
-  const above = window.innerHeight - rect.bottom < 150 && rect.top > 150
-  panel.style.right = Math.max(8, window.innerWidth - rect.right) + 'px'
-  panel.style.top = above ? 'auto' : rect.bottom + 4 + 'px'
-  panel.style.bottom = above ? window.innerHeight - rect.top + 4 + 'px' : 'auto'
-}
-function trackActions(event) {
-  if (event.newState === 'open') activePanel = event.target
-  else if (activePanel === event.target) activePanel = null
-}
-function closeActions() {
-  activePanel?.hidePopover()
 }
 
 const submittedCount = computed(() => props.rows.filter(row => row.submitted).length)
@@ -232,8 +266,8 @@ const statuses = computed(() => {
 function value(row) {
   const field = sortField.value
   if (field === 'totalScore') return row.simulation?.totalScore
-  const raw = row.report?.[field] ?? row[field]
-  return field.endsWith('Time') || field.endsWith('At') ? (raw ? new Date(raw).getTime() : null) : raw
+  if (field === 'startTime' || field === 'simulationStartedAt' || field === 'reportSubmittedAt') return timestamp(eventTime(row, field))
+  return row.report?.[field] ?? row[field]
 }
 const visibleRows = computed(() => filtered.value.filter(row => status.value === 'all' || resultStatus(row) === status.value).sort((a, b) => {
   const av = value(a), bv = value(b)
@@ -249,9 +283,14 @@ function exportGrades() {
 }
 const sessionId = row => row.report?.sessionId || row.sessionId
 function sort(field) { descending.value = sortField.value === field ? !descending.value : true; sortField.value = field }
-function time(value) { return value ? String(value).replace('T', ' ').slice(0, 19) : '—' }
 function sessionDuration(minutes) { if (minutes == null) return '—'; return minutes < 60 ? `${minutes} 分钟` : `${Math.floor(minutes / 60)}时${minutes % 60}分` }
 const { page: reportPage, pageSize: reportSize, total: reportTotal, offset: reportOffset, items: reportItems } = usePagination(visibleRows, [search, className, status, sortField, descending])
+const displayRows = computed(() => reportItems.value.map(row => ({
+  row,
+  simulationStart: displayTime(row, 'simulationStartedAt'),
+  labStart: displayTime(row, 'startTime'),
+  reportSubmission: displayTime(row, 'reportSubmittedAt')
+})))
 </script>
 <style scoped>
 .report-table-page {
@@ -302,118 +341,87 @@ svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-lineca
 .search-field input { min-width: 0; width: 100%; color: var(--ink); outline: none; }
 .search-field:focus-within { border-color: #8584e2; box-shadow: 0 0 0 2px #eef2ff; }
 .refresh { width: 34px; padding: 0; }
-.refresh:hover:not(:disabled), .batch-actions button:hover:not(:disabled), .more:hover, .more:focus-visible { background: #f3f5fc; color: var(--accent); }
+.refresh:hover:not(:disabled), .batch-actions button:hover:not(:disabled) { background: #f3f5fc; color: var(--accent); }
 .batch-actions .primary { background: #5146d7; color: white; border-color: transparent; }
 .batch-actions .primary:disabled { opacity: .55; }
 .batch-actions .primary:hover:not(:disabled) { background: #4338bb; color: white; }
 .export-error { padding: 8px 18px; background: #fff5f5; color: #b42318; }
-.table-scroll { overflow: auto; min-height: 0; flex: 1; }
-table { text-align: left; width: 100%; border-spacing: 0; border-collapse: separate; table-layout: fixed; min-width: 1110px; }
-th,td { padding: 10px 9px; vertical-align: middle; border-bottom: 1px solid #edf0f5; }
-th { height: 45px; position: sticky; top: 0; z-index: 2; background: #f7f9fc; color: #52627a; font-weight: 500; white-space: nowrap; }
-th button { display: inline-flex; align-items: center; gap: 2px; min-height: 28px; }
-.sort-icon { width: 12px; height: 16px; color: #a0adbf; }
-.sort-icon .chosen, th button:hover, th[aria-sort] { color: var(--accent); }
-td { height: 65px; background: #fff; line-height: 1.5; }
-tbody tr:hover td { background: #f8faff; }
-.student { width: 13%; padding-left: 18px; }
-.class-name { width: 9%; }
-.simulation-progress { width: 10.5%; }
-.simulation-score, .prep-analysis, .process, .teacher, .ai, .report-state { text-align: center; }
-.simulation-score { width: 8%; }
-.prep-analysis { width: 7%; }
-.process, .teacher, .ai { width: 6%; }
-.start, .submit { width: 8%; }
-.duration { width: 7%; }
-.report-state { width: 7.5%; }
-.actions { width: 10%; padding-right: 14px; text-align: right; }
-th.actions { padding-right: 28px; }
-.identity, .action-links { display: flex; align-items: center; gap: 10px; }
-.identity > div { min-width: 0; }
-.identity strong, .student-id, .class-name span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.identity strong { color: #172640; font-size: 14px; font-weight: 600; }
-.student-id, .date-cell time span, .lab-score span { display: block; color: var(--muted); font-weight: 400; font-size: 12px; margin-top: 2px; }
-.row-index { color: #8997ac; font-size: 12px; min-width: 18px; }
+
+.table-scroll { overflow: auto; min-height: 0; flex: 1; scrollbar-width: thin; }
+table { width: 100%; min-width: 1170px; border-spacing: 0; border-collapse: separate; table-layout: fixed; text-align: center; }
+table.standalone { min-width: 1230px; }
+thead { position: sticky; top: 0; z-index: 3; }
+th, td { vertical-align: middle; padding: 8px 5px; border-bottom: 1px solid var(--rule); }
+.groups th { height: 38px; font-size: 14px; font-weight: 600; color: #354661; background: #eef2f7; }
+.groups .simulation { color: #304f9b; background: #e9f0ff; }
+.groups .lab { color: #19675f; background: #e5f4f1; }
+.groups .report { color: #504199; background: #efedff; }
+.groups th + th, .group-start:not(:first-child) { border-left: 1px solid #dbe3ed; }
+.fields th { height: 41px; background: #f8fafc; color: #43536b; font-weight: 500; white-space: nowrap; }
+.fields button { display: inline-flex; justify-content: center; align-items: center; min-height: 26px; }
+.sort-icon { width: 11px; height: 16px; color: #94a2b8; }
+.sort-icon .chosen, .fields button:hover, .fields th[aria-sort] { color: var(--accent); }
+td { height: 72px; background: #fff; line-height: 1.55; }
+tbody tr:hover td, tbody tr:focus-within td { background: #f7faff; }
+.student-info { display: flex; align-items: center; text-align: left; gap: 9px; padding-left: 7px; }
+.student-info > div { min-width: 0; }
+.student-info strong, .student-id { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-info strong { color: #192942; font-size: 14px; font-weight: 600; }
+.student-id, .lab-score span, .date-cell time span { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.student-id { margin-top: 2px; }
+.row-index { color: #8997ac; font-size: 12px; }
+.class-name span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .class-name, .duration { color: #46566d; }
 .date-cell { white-space: nowrap; }
-.date-cell time { font-weight: 500; }
-.lab-attempt { display: grid; gap: 4px; text-align: left; max-width: 100%; }
-.lab-attempt > span, .simulation-progress { font-size: 13px; }
-.simulation-progress :deep(.lab-progress) { gap: 6px; font-size: 12px; }
-.simulation-progress :deep(progress) { width: 56px; min-width: 32px; height: 5px; accent-color: #5248d3; }
-.simulation-progress .passed { color: #087052; }
+.date-cell time strong { font-weight: 500; font-size: 13px; }
+.lab-attempt { display: inline-grid; justify-items: center; gap: 5px; max-width: 100%; font-size: 12px; white-space: normal; }
+.simulation-progress :deep(.lab-progress) { justify-content: center; gap: 5px; font-size: 12px; }
+.simulation-progress :deep(progress) { flex: 0 1 48px; min-width: 30px; width: 48px; height: 5px; }
+.simulation-progress .passed { color: #097457; }
 .simulation-progress .failed { color: #b53a2e; }
-.simulation-progress .in-progress { color: #975a0b; }
-.simulation-score, .process, .teacher, .ai { font-size: 14px; font-weight: 600; }
-th.simulation-score, th.process, th.teacher, th.ai { font-size: 13px; font-weight: 500; }
-.prep-state, .process-score, .lab-score, .row-review, .empty button { color: var(--accent); min-height: 32px; }
-.prep-state:hover, .process-score:hover, .lab-score:hover, .row-review:not(:disabled):hover, .lab-attempt:hover { text-decoration: underline; }
+.simulation-progress .in-progress { color: #965608; }
+td.simulation-score, td.process, td.teacher, td.ai { font-size: 15px; font-weight: 600; }
+td.ai { color: #57677f; }
+.prep-state, .process-score, .lab-score, .empty button { color: var(--accent); min-height: 32px; }
+.lab-score span { margin-top: 2px; }
+.prep-state:hover, .process-score:hover, .lab-score:hover, .lab-attempt:hover { text-decoration: underline; }
 .ungraded { font-size: 13px; font-weight: 400; }
-.missing { color: #94a3b8; font-weight: 400; }
-.state { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
-.state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #a8b3c4; }
-.state.graded { color: #0c7257; }
-.state.graded::before { background: #18a779; }
-.state.pending { color: #a45c09; }
-.state.pending::before { background: #e89121; }
-.action-links { justify-content: flex-end; gap: 6px; }
-.row-review { min-width: 54px; text-align: center; }
-.more { width: 30px; height: 30px; display: grid; place-items: center; color: #53627a; border-radius: 5px; }
-.more svg { width: 18px; stroke: none; fill: currentColor; }
-.action-panel {
-  margin: 0;
-  position: fixed;
-  inset: auto;
-  width: 152px;
-  max-height: min(250px, 80dvh);
-  padding: 5px;
-  background: #fff;
-  border: 1px solid #dfe5ee;
-  border-radius: 8px;
-  box-shadow: 0 6px 24px #15264a1f;
-  color: var(--ink);
-}
-.action-panel button, .action-panel :deep(.record-actions > button) { display: block; text-align: left; font-size: 13px; color: inherit; width: 100%; padding: 8px 12px; border-radius: 5px; }
-.action-panel :deep(.record-actions) { display: flex; }
-.action-panel :deep(button:not(:disabled):hover) { background: #f3f5fc; color: var(--accent); text-decoration: none; }
-.action-panel :deep(button:disabled) { color: #99a5b7; }
+.missing, td.missing { font-size: 13px; color: #94a3b8; font-weight: 400; }
+.state { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border-radius: 5px; padding: 3px 7px; font-size: 12px; white-space: nowrap; background: #f1f4f8; color: #586880; }
+.state::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.state.graded { color: #0b7258; background: #e9f8f1; }
+.state.pending { color: #975607; background: #fff4dc; }
+td.actions > button, td.actions :deep(.record-actions > button) { display: block; width: 100%; min-height: 26px; padding: 0; color: var(--accent); font-size: 13px; }
+td.actions :deep(.record-actions) { width: 100%; justify-content: center; vertical-align: top; }
+td.actions :deep(button:hover:not(:disabled)) { text-decoration: underline; }
+td.actions :deep(button:disabled) { color: #a0acbd; }
+td.actions .row-review { font-weight: 600; }
 .empty { height: 160px; text-align: center; color: var(--muted); }
 .table-footer { border-top: 1px solid var(--rule); padding-left: 18px; justify-content: space-between; }
 .class-count { white-space: nowrap; font-size: 12px; color: var(--muted); }
 .table-footer :deep(.list-pagination) { border-top: 0; flex-shrink: 1; }
-@container evaluation (max-width: 1250px) {
-  th, td { padding-inline: 6px; }
-  .student { padding-left: 12px; }
-  .identity { gap: 6px; }
-  .simulation-progress :deep(progress) { width: 42px; }
-  .actions { padding-right: 8px; }
-  .status-tabs { gap: 14px; }
+.mobile-sort { display: none; }
+@container evaluation (max-width: 1320px) {
+  th, td { padding-inline: 3px; }
+  .row-index { display: none; }
+  .fields th, .duration { font-size: 12px; }
   .table-toolbar { gap: 12px; padding-inline: 14px; }
+  .status-tabs { gap: 14px; }
   .batch-actions button { padding-inline: 8px; }
 }
-@container evaluation (max-width: 1110px) {
+@container evaluation (max-width: 1150px) {
   .table-toolbar { flex-wrap: wrap; gap: 10px; padding-block: 12px; }
   .filters { order: 3; width: 100%; }
   .search-field { width: 220px; }
   .filters select { width: 160px; }
   .refresh { margin-left: auto; }
   .status-tabs { min-height: 36px; }
-  .student { position: sticky; left: 0; box-shadow: 1px 0 #e6ebf2; z-index: 1; }
-  th.student { z-index: 3; }
 }
-.mobile-sort, .inline-class { display: none; }
-@container evaluation (min-width: 791px) and (max-width: 1110px) {
-  table { min-width: 958px; }
-  .row-index, .class-name { display: none; }
-  .inline-class { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .simulation-progress { width: 12%; }
-  .simulation-score { width: 9%; }
-  .process, .teacher, .ai { width: 7%; }
-  .actions { position: sticky; right: 0; width: 11%; box-shadow: -1px 0 #e6ebf2; }
-  .action-links { gap: 2px; }
-  .lab-attempt > span, .date-cell time span, th, th.process, th.teacher, th.ai, th.simulation-score { font-size: 12px; }
+@container evaluation (min-width: 1111px) and (max-width: 1230px) {
+  th.student, .fields th.identity, td.student { position: sticky; left: 0; z-index: 1; }
+  .fields th.identity, td.student { box-shadow: 1px 0 #dbe3ed; }
 }
-@container evaluation (max-width: 790px) {
+@container evaluation (max-width: 1110px) {
   .table-toolbar { padding: 0 12px 12px; }
   .status-tabs { width: 100%; justify-content: space-between; min-height: 44px; gap: 4px; }
   .status-tabs button { height: 44px; gap: 4px; }
@@ -423,37 +431,75 @@ th.simulation-score, th.process, th.teacher, th.ai { font-size: 13px; font-weigh
   .batch-actions { order: 3; flex: 1; justify-content: end; }
   .batch-actions button { min-height: 36px; }
   .batch-actions svg { display: none; }
-  .mobile-sort { display: flex; order: 4; gap: 4px; color: var(--muted); align-items: center; }
+  .mobile-sort { display: flex; order: 4; color: var(--muted); align-items: center; }
   .mobile-sort select { min-width: 0; background: #fff; }
   .mobile-sort button { width: 30px; height: 34px; justify-content: center; }
-  .table-scroll { background: #f5f7fa; }
-  table, tbody { display: block; min-width: 0; }
-  thead { display: none; }
-  tbody tr { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 14px; gap: 12px 8px; background: #fff; }
-  tbody tr + tr { margin-top: 8px; }
-  .report-table-page tbody td, tbody td.student, tbody td.actions { position: static; min-width: 0; width: auto; height: auto; padding: 0; border: none; box-shadow: none; text-align: left; background: transparent; }
-  tbody tr:hover td { background: transparent; }
-  td.student { grid-column: 1/3; grid-row: 1; }
-  td.report-state { grid-area: 1/3; justify-self: end; }
-  td.class-name { grid-column: 1/4; grid-row: 2; margin-top: -6px; }
-  td.class-name span { white-space: normal; overflow-wrap: anywhere; }
-  td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-bottom: 4px; }
-  .lab-attempt > span, .lab-attempt, .duration { white-space: normal; font-size: 12px; }
-  .simulation-progress :deep(.lab-progress) { flex-wrap: wrap; gap: 2px; }
-  .row-index { display: none; }
-  .identity strong, .student-id { overflow-wrap: anywhere; white-space: normal; }
+  .table-scroll { background: #eef2f7; }
+  table, table.standalone, tbody { display: block; min-width: 0; }
+  colgroup, thead { display: none; }
+  tbody tr { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); padding: 12px 14px; gap: 10px 8px; background: white; }
+  tbody tr + tr { margin-top: 10px; }
+  tbody td, tbody td.group-start:not(:first-child) { position: relative; min-width: 0; height: auto; padding: 0; border: none; background: transparent; grid-column: span 2; text-align: left; }
+  tbody tr:hover td, tbody tr:focus-within td { background: transparent; }
+  td.student, td.class-name { grid-column: span 3; }
+  .student-info { padding: 0; }
+  .student-id, .student-info strong { overflow-wrap: anywhere; white-space: normal; }
+  td.class-name span { display: block; text-align: right; }
+  td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-bottom: 3px; }
+  .date-cell time strong { font-size: 13px; }
+  tbody td.group-start:not(:first-child), td.group-start + td { margin-top: 34px; }
+  td.group-start::after { content: attr(data-group); position: absolute; left: 0; top: -34px; text-align: left; font-weight: 600; background: #edf3ff; color: #304f9b; padding: 3px 8px; border-radius: 4px; width: calc(300% + 16px); }
+  td.labStart::after { background: #e5f4f1; color: #19675f; }
+  td.reportSubmission::after { background: #efedff; color: #504199; }
+  tbody td.simulationStart:not(:first-child), td.simulationStart + td, tbody td.reportSubmission:not(:first-child), td.report-state,
+  table:not(.standalone) td.simulation-score, table:not(.standalone) td.prep-analysis { grid-column: span 3; }
+  td.simulationStart::after, td.reportSubmission::after { width: calc(200% + 8px); }
+  .lab-attempt { justify-items: start; }
+  .simulation-progress :deep(.lab-progress) { justify-content: flex-start; }
   .prep-state, .process-score, .lab-score { min-height: 0; }
-  td.actions, td.empty { grid-column: 1/-1; }
-  .action-links { border-top: 1px solid var(--rule); padding-top: 8px; gap: 12px; }
-  .more { width: 38px; height: 36px; }
+  td.actions.process-actions { display: flex; gap: 24px; align-items: center; grid-column: 1/-1; }
+  td.actions.process-actions::before { display: none; }
+  td.actions > button, td.actions :deep(.record-actions > button) { text-align: left; width: auto; }
+  td.actions :deep(.record-actions) { width: auto; }
+  td.empty { grid-column: 1/-1; text-align: center; }
   .class-count { display: none; }
   .table-footer { padding: 0; justify-content: center; }
+}
+@container evaluation (min-width: 670px) and (max-width: 1110px) {
+  .table-toolbar { display: grid; grid-template-columns: 1fr auto; }
+  .status-tabs { width: auto; gap: 16px; justify-content: flex-start; }
+  .batch-actions { order: 2; }
+  .filters { order: 3; }
+  .mobile-sort { justify-content: flex-end; }
+  tbody tr { grid-template-columns: repeat(20, minmax(0,1fr)); padding: 12px 18px; gap: 6px 0; }
+  tbody td.student, tbody td.class-name { grid-column: span 10; }
+  .student-info > div { display: flex; align-items: baseline; gap: 12px; }
+  .student-id { margin: 0; }
+  tbody td[data-label], tbody td.group-start:not(:first-child), tbody td.actions.process-actions {
+    grid-column: span 4;
+    padding: 6px;
+    text-align: center;
+    margin: 0;
+    background: #f8fafc;
+  }
+  tbody td.group-start:not(:first-child) { padding-left: 85px; grid-column: span 4; }
+  table.standalone td.simulationStart:not(:first-child), tbody td.reportSubmission:not(:first-child) { grid-column: span 5; }
+  tbody td.group-start::after { left: 0; top: 0; width: 76px; height: 100%; box-sizing: border-box; text-align: center; display: grid; place-content: center; }
+  table:not(.standalone) tbody td.simulationStart:not(:first-child), tbody td.labStart:not(:first-child) { grid-column: span 7; }
+  table:not(.standalone) tbody td.simulation-progress, tbody td.labStart + td { grid-column: span 5; }
+  table:not(.standalone) tbody td.simulation-score, table:not(.standalone) tbody td.prep-analysis { grid-column: span 4; }
+  tbody td.actions.process-actions, tbody td.report-actions { display: flex; flex-direction: column; gap: 0; justify-content: center; align-items: center; }
+  tbody td.actions.report-actions::before { display: none; }
+  tbody td.simulationStart + td.duration, tbody td.report-state { grid-column: span 3; }
 }
 @container evaluation (max-width: 550px) {
   .batch-actions { width: 100%; flex: auto; }
   .batch-actions button { flex: 1; padding-inline: 4px; }
   .mobile-sort { width: 100%; justify-content: end; height: 24px; font-size: 12px; }
   .filters, .batch-actions { gap: 6px; }
+}
+@container evaluation (max-width: 669px) {
+  td.labStart + td + td { margin-top: 34px; }
 }
 @media (max-width: 1100px) { .report-table-page { margin: 10px; } }
 </style>

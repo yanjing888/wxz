@@ -73,6 +73,35 @@ class SimulationResultServiceTest {
         service.save(1L,"newton_rings",input);
         assertTrue(p.isSimulationCompleted());
     }
+    @Test void listKeepsStartTimeSeparateFromSyncTimeWithoutExposingDetails() throws Exception {
+        User teacher = new User(), student = new User();
+        student.setId(1L);
+        when(roster.scope(teacher, null)).thenReturn("A班");
+        when(roster.students(teacher, "A班")).thenReturn(List.of(student));
+        var p = new StudentExperimentProgress();
+        p.setUserId(1L);
+        when(progress.findByExperimentCodeAndUserIdIn("newton_rings", List.of(1L))).thenReturn(List.of(p));
+
+        var saved = service.normalize(submission());
+        saved.put("studentClass", "A班");
+        saved.put("startedAt", 1_735_689_600_123L);
+        saved.put("syncedAt", "2025-01-01T08:14:52");
+        p.setSimulationResultJson(saved.toString());
+        var row = service.list(teacher, "newton_rings", null).get(0);
+        assertEquals(1_735_689_600_123L, row.path("startedAt").longValue());
+        assertEquals("2025-01-01T08:14:52", row.path("syncedAt").asText());
+        assertFalse(row.has("answers"));
+        assertFalse(row.has("challenge"));
+        assertFalse(row.has("installed"));
+
+        saved.put("startedAt", 0);
+        p.setSimulationResultJson(saved.toString());
+        assertFalse(service.list(teacher, "newton_rings", null).get(0).has("startedAt"));
+        saved.remove("startedAt");
+        p.setSimulationResultJson(saved.toString());
+        assertFalse(service.list(teacher, "newton_rings", null).get(0).has("startedAt"));
+        verify(progress, never()).save(any());
+    }
     @Test void multiClassStudentCannotLeakOtherClassResult() throws Exception {
         User teacher=new User(), student=new User(); student.setId(1L);
         when(roster.scope(teacher,null)).thenReturn("A班");
