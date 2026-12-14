@@ -169,11 +169,12 @@ pre{white-space:pre-wrap;font:inherit;line-height:1.85;overflow-wrap:anywhere}
 #score-dialog footer button{min-height:34px;padding:6px 12px;border:1px solid #c7d0e0;border-radius:7px;background:white;color:#34465f}
 #score-dialog footer button.primary,#layer #table #submit-record{background:#5046db;color:white;border:0}
 #score-dialog footer button:hover,#layer #table #submit-record:hover{filter:brightness(.94)}
-#layer [data-window=record]>.window-body{padding-bottom:0}
-#table .record-submit{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #c5d1e4;background:#f5f8fdf2;padding:8px 10px;margin:4px -9px 0;z-index:2}
+#table{display:flex;flex-direction:column;height:100%;gap:9px}
+#table .record-content{flex:1;min-height:0;overflow:auto}
+#table .record-submit{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
 #table .record-submit button{min-height:30px;border-radius:7px;font-size:13px;padding:5px 14px}
 #table #submit-record:disabled{opacity:.55;cursor:not-allowed}
 
 #table .actions:empty{display:none}
-#table .record-submit #csv{border:1px solid #ccd4e0;color:#425065;background:white}
+#layer #table .record-submit #csv{border:1px solid #ffffff80;color:#263650;background:#ffffff94;min-height:32px}
 #layer #table #submit-record{border-radius:7px;padding:5px 14px;min-height:32px}
