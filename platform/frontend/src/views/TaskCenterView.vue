@@ -39,10 +39,7 @@
                 : "教师未设置报告截止时间"
             }}</span
             ><router-link class="task-primary" :to="currentRoute">{{
-              tasks.current.simulationRequired &&
-              !tasks.current.simulationCompleted
-                ? "开始仿真预习"
-                : tasks.current.activeSessionId
+              tasks.current.activeSessionId
                   ? "继续实验"
                   : "进入实验台"
             }}</router-link>
@@ -187,19 +184,12 @@ const queued = computed(() =>
   ),
 );
 const currentRoute = computed(() =>
-  tasks.current?.simulationRequired && !tasks.current.simulationCompleted
-    ? {
-        name: "prep-simulation",
-        params: { code: tasks.current.experimentCode },
-      }
-    : { name: "lab", query: { exp: tasks.current?.experimentCode } },
+  ({ name: "lab", query: { exp: tasks.current?.experimentCode } }),
 );
 const currentHint = computed(() =>
-  tasks.current?.simulationRequired && !tasks.current.simulationCompleted
-    ? "先完成仿真预习，再进入真实实验。"
-    : tasks.current?.activeSessionId
+  tasks.current?.activeSessionId
       ? "你已经开始本次实操，可继续完成并保存数据。"
-      : "按内置实验步骤完成实操并保存数据，结束后再提交报告。",
+      : "可直接进入实验台，也可以先进行仿真预习。",
 );
 const time = (value) =>
   new Date(value).toLocaleString("zh-CN", {

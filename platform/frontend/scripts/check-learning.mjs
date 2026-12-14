@@ -98,8 +98,8 @@ const tab = mount('../src/components/layout/StudentTabBar.vue', {
   '../../stores/tasks': { useTaskStore: () => ({ current: { experimentCode: 'newton_rings' } }) },
   '../../api': { studentExperimentApi: { getProgress: async () => ({ data: { labCompleted: false } }) } },
   '../../utils/experimentFlow': { lastExperiment: () => '' },
-  '../../utils/prepSimulation': { requiresSimulation: () => true, simulationPrepRoute: code => ({ name: 'prep-simulation', params: { code } }) }
+  '../../utils/prepSimulation': { simulationPrepRoute: code => ({ name: 'prep-simulation', params: { code } }) }
 })
-await settle(); assert.equal(tab.state.simulationLocked, true); assert(tab.state.tabs.some(t => t.key === 'learning')); assert(!tab.state.tabs.some(t => t.key === 'lab')); assert(tab.state.isActive({ key: 'learning' }))
+await settle(); assert(tab.state.tabs.some(t => t.key === 'learning')); assert(tab.state.tabs.some(t => t.key === 'lab')); assert(tab.state.isActive({ key: 'learning' }))
 tab.app.unmount()
-console.log('Passed: learning tasks and routes, stale dashboard/detail protection, feedback revision handling, missing radar evidence, and learning navigation through simulation gating.')
+console.log('Passed: learning tasks and routes, stale dashboard/detail protection, feedback revision handling, missing radar evidence, and learning navigation without simulation gating.')

@@ -34,7 +34,7 @@ public class ExperimentProgressDto {
     private boolean preLabCompleted;
     /** 虚拟仿真预习已完成 */
     private boolean simulationCompleted;
-    /** 该实验是否配置为必须完成仿真后才能进实验台 */
+    /** 是否已配置仿真任务，不限制进入实物实验台 */
     private boolean simulationRequired;
     /** 仿真页面 URL（相对前端 public 根路径） */
     private String simulationUrl;

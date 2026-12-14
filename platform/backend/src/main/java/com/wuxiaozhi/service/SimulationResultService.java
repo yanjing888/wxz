@@ -91,7 +91,7 @@ public class SimulationResultService {
                 if (saved.path("version").asInt()==4) {
                     row.put("reportReady", true);
                     if (saved.has("durationSeconds")) row.set("durationSeconds", saved.get("durationSeconds"));
-                    row.put("completedSteps", 7);
+                    row.put("completedSteps", saved.path("endedAtStep").asInt(7));
                     row.put("totalSteps", 7);
                 }
                 var attempts = row.putArray("attempts");

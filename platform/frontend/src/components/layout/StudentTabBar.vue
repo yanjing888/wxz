@@ -18,12 +18,11 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTaskStore } from '../../stores/tasks'
-import { studentExperimentApi } from '../../api'
 import { lastExperiment } from '../../utils/experimentFlow'
-import { requiresSimulation, simulationPrepRoute } from '../../utils/prepSimulation'
+import { simulationPrepRoute } from '../../utils/prepSimulation'
 
 const route = useRoute()
 const tasks = useTaskStore()
@@ -31,37 +30,6 @@ const tasks = useTaskStore()
 const currentCode = computed(() =>
   String(route.query.exp || route.params.code || '').trim() || tasks.current?.experimentCode || lastExperiment() || ''
 )
-
-const simulationLocked = ref(false)
-
-async function refreshSimulationState(code) {
-  if (!code) {
-    simulationLocked.value = false
-    return
-  }
-  try {
-    const { data } = await studentExperimentApi.getProgress(code)
-    simulationLocked.value = !data?.labCompleted && requiresSimulation(data)
-  } catch {
-    simulationLocked.value = false
-  }
-}
-
-watch(currentCode, refreshSimulationState, { immediate: true })
-
-function onSimulationUpdated(event) {
-  const code = event.detail?.code
-  if (!code || code === currentCode.value) {
-    refreshSimulationState(currentCode.value)
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('wxz-simulation-updated', onSimulationUpdated)
-})
-onUnmounted(() => {
-  window.removeEventListener('wxz-simulation-updated', onSimulationUpdated)
-})
 
 const simulationTab = (code) => ({
   key: 'simulation',
@@ -112,9 +80,7 @@ const tabs = computed(() => {
     }
   )
 
-  return simulationLocked.value && code
-    ? items.filter(item => ['experiments', 'simulation', 'report', 'learning'].includes(item.key))
-    : items
+  return items
 })
 
 const LAB_ROUTES = ['lab']

@@ -59,15 +59,31 @@ export function drawDrum(canvas,x){
   ctx.fillStyle='#fff';ctx.font='16px Arial';ctx.fillText('0.01 mm',642,232)
 }
 
+// A worksheet can be filled in any order. The instrument cursor only moves on a verified measurement.
+export function worksheet(w,s){
+  const read=(key,i)=>{
+    const v=s.cells?.[key+i]??(key==='x'?s.readings:s.counts)[i]
+    return v===''||!Number.isFinite(Number(v))||v==null?null:Number(v)
+  }
+  return {readings:Array.from({length:w?20:16},(_,i)=>read('x',i)),
+    counts:Array.from({length:w?5:0},(_,i)=>read('n',i))}
+}
 export function dataTable(w,s){
-  const n=s.readings.length, read=i=>s.readings[i]
+  const {readings,counts}=worksheet(w,s)
   const fmt=v=>Number.isFinite(v)?v.toFixed(2):'—'
-  const cell=(i,value=fmt(read(i)))=>`<td class="${n===i&&s.step===4?'pending':''}">${n===i&&s.step===4?'待读':value}</td>`
   const headers=w?['组','x₁','x₂','n′','x棱','x片','L′','L']:['暗环级数','左侧','右侧','直径 D']
   const rows=Array.from({length:w?5:8},(_,i)=>{
     const j=i*4
-    return w?`<tr><th>${i+1}</th>${cell(j)}${cell(j+1)}<td>${s.counts[i]??'—'}</td>${cell(j+2)}${cell(j+3)}<td>${fmt(read(j+1)-read(j))}</td><td>${fmt(read(j+3)-read(j+2))}</td></tr>`:
-      `<tr><th>${12-i}</th>${cell(i)}${cell(15-i)}<td>${fmt(read(15-i)-read(i))}</td></tr>`
+    const cell=(k,col,key='x')=>{
+      const count=key==='n',value=count?counts[k]:readings[k]
+      if(s.step===7)return `<td>${count?value??'—':fmt(value)}</td>`
+      const pending=s.step===4&&s.readings.length===(count?k*4+1:k)
+      const label=(w?'第'+(i+1)+'组':'第'+(12-i)+'级')+headers[col]
+      return `<td class="writable${pending?' pending':''}"><input data-cell="${key+k}" aria-label="${label}" inputmode="${count?'numeric':'decimal'}" maxlength="${count?5:10}" placeholder="—"></td>`
+    }
+    const diff=(l,r)=>`<td data-pair="${l},${r}">${readings[r]==null||readings[l]==null?'—':fmt(readings[r]-readings[l])}</td>`
+    return w?`<tr><th>${i+1}</th>${cell(j,1)}${cell(j+1,2)}${cell(i,3,'n')}${cell(j+2,4)}${cell(j+3,5)}${diff(j,j+1)}${diff(j+2,j+3)}</tr>`:
+      `<tr><th>${12-i}</th>${cell(i,1)}${cell(15-i,2)}${diff(i,15-i)}</tr>`
   }).join('')
   return `<div class="table-title">${w?'薄片厚度 · 5 组':'暗环直径 · 8 级'}<small>长度单位 mm</small></div>
     <table><thead><tr>${headers.map(k=>'<th>'+k+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table>`

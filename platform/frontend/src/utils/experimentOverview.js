@@ -17,9 +17,6 @@ export function experimentAction(item) {
     label: state === 'report' ? '继续写报告' : state === 'done' ? '查看评价' : '查看报告',
     to: { name: 'after-center', params: { code: item.experimentCode } }
   }
-  if (item.simulationRequired && !item.simulationCompleted) return {
-    label: '开始仿真预习', to: { name: 'prep-simulation', params: { code: item.experimentCode } }
-  }
   return { label: item.activeSessionId ? '继续实验' : '开始实验', to: { name: 'lab', query: { exp: item.experimentCode } } }
 }
 export function orderedExperiments(items) {

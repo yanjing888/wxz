@@ -27,6 +27,6 @@ public class ExperimentConfig {
     private DataCollectionConfig dataCollection;
     /** Dify 侧配置：知识库 ID 等 */
     private ExperimentDifyConfig dify;
-    /** 虚拟仿真预习（完成后再进真实实验台） */
+    /** 虚拟仿真预习（可独立于实物实验开展） */
     private SimulationConfig simulation;
 }

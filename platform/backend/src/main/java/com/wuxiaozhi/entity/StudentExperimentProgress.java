@@ -26,7 +26,7 @@ public class StudentExperimentProgress {
     @Column(nullable = false)
     private boolean preLabCompleted;
 
-    /** 虚拟仿真预习已完成（部分实验进实验台前必做） */
+    /** 虚拟仿真预习已完成 */
     @Column(nullable = false)
     private boolean simulationCompleted;
 

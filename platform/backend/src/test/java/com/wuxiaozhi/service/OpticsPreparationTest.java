@@ -48,6 +48,10 @@ class OpticsPreparationTest {
             assertEquals(result.get("readings"),service.detail(teacher,code,7L).get("readings"));
             assertTrue(service.save(7L,code,input).get("passed").asBoolean());
             verify(repo,times(1)).save(progress);
+            service.save(7L,code,input.deepCopy().put("revision",501).put("endedAtStep",3));
+            var early=service.list(teacher,code,null).get(0);
+            assertEquals(3,early.get("completedSteps").asInt());
+            assertFalse(early.get("passed").asBoolean());
             var wrong=OpticsPreparation.grade(code,input.put("value",1),mapper);
             assertFalse(wrong.get("passed").asBoolean());
             assertEquals(80,wrong.get("totalScore").asInt());
@@ -67,6 +71,27 @@ class OpticsPreparationTest {
             assertThrows(ResponseStatusException.class,()->OpticsPreparation.grade(code,input,mapper));
         }
     }
+    @Test void explicitEndKeepsUnfinishedWorksheetsWithoutCreditingMissingWork() throws Exception {
+        for(String mode:List.of("rings","wedge")){
+            var input=sample(mode).put("endedAtStep",7);
+            String code=input.get("experiment").asText();
+            assertEquals(100,OpticsPreparation.grade(code,input,mapper).get("totalScore").asInt());
+            input.put("endedAtStep",6).put("clean",false);
+            var beforeCleanup=OpticsPreparation.grade(code,input,mapper);
+            assertEquals(90,beforeCleanup.path("totalScore").asInt());
+            assertFalse(beforeCleanup.path("passed").asBoolean());
+            input.put("endedAtStep",0).put("totalScore",100).putNull("value").put("note","");
+            input.putArray("seen");
+            input.putArray("answers");
+            input.withArray("readings").set(2,mapper.nullNode());
+            var early=OpticsPreparation.grade(code,input,mapper);
+            assertEquals(0,early.get("totalScore").asInt());
+            assertEquals(input.get("readings"),early.get("readings"));
+            assertFalse(early.path("passed").asBoolean());
+            assertFalse(early.has("mean"));
+        }
+    }
+
     @Test void activeTimeIsOptionalAndBoundedByWallTime() throws Exception {
         var input=sample("rings").put("revision",71000);
         assertFalse(OpticsPreparation.grade("newton_rings",input,mapper).has("durationSeconds"));
