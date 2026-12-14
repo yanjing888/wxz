@@ -37,8 +37,8 @@
     0.0
   ],
   "plateCenter": [],
-  "objects": 64,
-  "triangles": 352798,
+  "objects": 73,
+  "triangles": 367483,
   "rigs": {
     "probe": {
       "gesture": "rail",
@@ -289,7 +289,7 @@
     ],
     "wholeRangeChecked": true
   },
-  "assetRevision": "da0c333a25c29bec",
+  "assetRevision": "4384ed1a6cf4f663",
   "baseAlignment": {
     "revision": "R10",
     "basis": "Photo estimates; physical travel not measured",
@@ -409,11 +409,16 @@
     "sourcePhoto": "83b0f8f943a769e12fe7c7f61c4ad74c_origin(1).jpg"
   },
   "roomEnvironment": {
-    "revision": "compact-bay-r8",
+    "revision": "daylight-lab-v5-d",
     "frontOpen": true,
     "entryDoor": false,
-    "stools": false,
-    "widthM": 5.016,
-    "depthM": 3.5640000000000005
+    "stools": true,
+    "widthM": 8.4,
+    "depthM": 7.6,
+    "layout": "D",
+    "sidePreparationBench": true,
+    "windowCabinets": false,
+    "heightM": 3.57,
+    "dimensionsSource": "教学场景设计值，非现场实测"
   }
 }

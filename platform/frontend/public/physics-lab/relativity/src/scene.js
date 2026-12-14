@@ -6,7 +6,7 @@ import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {DRACOLoader} from '../vendor/DRACOLoader.js';
 
 export async function createScene(host,kind,onPart,onMove,api){
-  const scene=new THREE.Scene();scene.background=new THREE.Color('#e5ebef');scene.fog=new THREE.Fog('#e5ebef',8,18);
+  const scene=new THREE.Scene();scene.background=new THREE.Color('#e5ebef');scene.fog=new THREE.Fog('#e5ebef',3.6,13.5);
   const camera=new THREE.PerspectiveCamera(42,1,.0008,30),renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);
   const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=.008;controls.zoomToCursor=true;controls.maxDistance=4.5;controls.maxPolarAngle=Math.PI*.53;
@@ -53,14 +53,27 @@ export async function createScene(host,kind,onPart,onMove,api){
   const hint=text=>{const el=document.querySelector('#part-hint');el.textContent=text;el.title=text;};
   const safe=fn=>{try{return fn();}catch(e){api.notice(e.message);return false;}};
   function fly(position,target){if(matchMedia('(prefers-reduced-motion: reduce)').matches){cameraTween=null;camera.position.copy(position);controls.target.copy(target);controls.update();return;}cameraTween={from:camera.position.clone(),to:position,targetFrom:controls.target.clone(),targetTo:target,time:performance.now()};}
-  function home(){fly(new THREE.Vector3(.02,.92,2.3),new THREE.Vector3(-.03,.08,0));}
+  function overviewPosition(){
+    // Keep the full bench visible in narrower embedded viewports.
+    const distance=Math.min(3.75,Math.max(2.22,.5+1.54/camera.aspect));
+    return new THREE.Vector3(.02,.12+.36*distance,distance);
+  }
+  function home(){fly(overviewPosition(),new THREE.Vector3(-.03,.12,0));}
   function showEntrance(){entryLocked=true;cancelCarry();controls.enabled=false;home();}
   function enterLaboratory(){entryLocked=false;controls.enabled=true;home();}
   function center(role){if(role==='cover'&&coverHandle)return coverHandle.getWorldPosition(new THREE.Vector3());if(role==='inspect_probe'){const bodies=(roles.get(role)||[]).map(o=>new THREE.Box3().setFromObject(o)).sort((a,b)=>b.getSize(new THREE.Vector3()).y-a.getSize(new THREE.Vector3()).y);if(bodies.length){const p=bodies[0].getCenter(new THREE.Vector3());p.y=bodies[0].min.y+(bodies[0].max.y-bodies[0].min.y)*.2;return p;}}const object=parts.get(role);if(object)return new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());const box=new THREE.Box3();for(const o of roles.get(role)||[])box.expandByObject(o);return box.getCenter(new THREE.Vector3());}
-  function focus(role){if(!parts.has(role)&&!roles.has(role))return;const c=center(role);if(role==='lecture_board'){const d=Math.max(2.4,1.6/Math.max(.35,camera.aspect));fly(c.clone().add(new THREE.Vector3(-d,.04,.05)),c);return;}if(role==='material_sheet'){const distance=Math.max(.33,.16/Math.max(.35,camera.aspect));fly(c.clone().add(new THREE.Vector3(0,distance,.015)),c);return;}const panel=['hv','gain','power','lower','upper'].includes(role),d=role==='computer'?.32:panel?.27:role.startsWith('plate')||role.startsWith('tweezers')?.44:.70;fly(c.clone().add(new THREE.Vector3(0,panel?.035:d*.6,panel?d:d*.85)),c);}
-  function view(name){if(name==='overview')home();else if(name==='spectrometer')focus('cover');else if(name==='pump')focus('pump');else if(name==='probe')focus('probe');else if(name==='material-sheet')focus('material_sheet');else if(name==='top')fly(new THREE.Vector3(-.12,1.3,.08),new THREE.Vector3(-.12,.02,0));else if(name==='bench'){if(kind==='relativity')fly(new THREE.Vector3(0,.85,1.95),new THREE.Vector3(0,.15,0));else fly(new THREE.Vector3(-.08,.68,1.55),new THREE.Vector3(-.12,.15,0));}else if(name==='panel'){if(kind==='gamma'){const c=center('hv').lerp(center('lower'),.5);fly(c.clone().add(new THREE.Vector3(0,.07,.52)),c);}else focus('probe');}else if(name==='samples')fly(new THREE.Vector3(-.55,.60,.95),new THREE.Vector3(-.55,.08,.10));else if(name==='detector')focus('inspect_probe');else if(name==='rear'){if(kind==='relativity'){const c=center('probe');fly(c.clone().add(new THREE.Vector3(0,.3,-.85)),c);}else fly(new THREE.Vector3(-.48,.43,-.75),new THREE.Vector3(-.43,.12,.10));}}
+  function focus(role){if(!parts.has(role)&&!roles.has(role))return;const c=center(role);
+    if(kind==='relativity'&&(role==='probe'||role==='scale')){
+      // Look straight across the pointer centreline so the reading stays aligned.
+      const target=new THREE.Vector3(parts.get('probe').position.x,.20,-.055);
+      const distance = role === 'scale' ? .27 : .48;
+      fly(target.clone().add(new THREE.Vector3(0,distance,distance*.62)),target);
+      return;
+    }
+    if(role==='lecture_board'){const d=Math.max(2.4,1.6/Math.max(.35,camera.aspect));fly(c.clone().add(new THREE.Vector3(-d,.04,.05)),c);return;}if(role==='material_sheet'){const distance=Math.max(.33,.16/Math.max(.35,camera.aspect));fly(c.clone().add(new THREE.Vector3(0,distance,.015)),c);return;}const panel=['hv','gain','power','lower','upper'].includes(role),d=role==='computer'?.32:panel?.27:role.startsWith('plate')||role.startsWith('tweezers')?.44:.70;fly(c.clone().add(new THREE.Vector3(0,panel?.035:d*.6,panel?d:d*.85)),c);}
+  function view(name){if(name==='overview')home();else if(name==='spectrometer')focus('cover');else if(name==='pump')focus('pump');else if(name==='probe')focus('probe');else if(name==='material-sheet')focus('material_sheet');else if(name==='top')fly(new THREE.Vector3(-.12,1.3,.08),new THREE.Vector3(-.12,.02,0));else if(name==='bench'){if(kind==='relativity')fly(new THREE.Vector3(0,.85,1.95),new THREE.Vector3(0,.15,0));else fly(new THREE.Vector3(-.08,.68,1.55),new THREE.Vector3(-.12,.15,0));}else if(name==='panel'){if(kind==='gamma'){const c=center('hv').lerp(center('lower'),.5);fly(c.clone().add(new THREE.Vector3(0,.07,.52)),c);}else focus('probe');}else if(name==='samples')fly(new THREE.Vector3(-.565,.62,.54),new THREE.Vector3(-.565,.065,.11));else if(name==='detector')focus('inspect_probe');else if(name==='rear'){if(kind==='relativity'){const c=center('probe');fly(c.clone().add(new THREE.Vector3(0,.3,-.85)),c);}else fly(new THREE.Vector3(-.48,.43,-.75),new THREE.Vector3(-.43,.12,.10));}}
   function resize(){if(host.clientWidth<1||host.clientHeight<1)return;renderer.setSize(host.clientWidth,host.clientHeight,false);camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();}
-  const observer=new ResizeObserver(resize);observer.observe(host);resize();camera.position.set(.02,.92,2.3);controls.target.set(-.03,.08,0);controls.update();
+  const observer=new ResizeObserver(resize);observer.observe(host);resize();camera.position.copy(overviewPosition());controls.target.set(-.03,.12,0);controls.update();
   function ray(e){const r=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);raycaster.setFromCamera(mouse,camera);}
   // Translate along the cursor ray, independently of the old orbit pivot.
   // Keep a small physical surface clearance instead of stopping at min orbit radius.
