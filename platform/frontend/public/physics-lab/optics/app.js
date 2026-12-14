@@ -287,7 +287,7 @@ function arrange(reset=false){
   const sheetW=Math.min(608,W-16)
   rect('sheet',(W-sheetW)/2,9,sheetW,Math.min(H-20,660))
   rect('optic',W-lens-15,122,lens,lens+38)
-  rect('record',8,9,reading?Math.min(W*.315,w?460:388):Math.min(W-16,510),Math.min(h-18,w?320:409))
+  rect('record',8,9,reading?Math.min(W*.315,w?460:388):Math.min(W-16,510),Math.min(h-18,w?346:409))
   rect('drum',W*.51-dw/2,h-dh-6,dw,dh)
   if(reading&&!narrow){
     const tw=Math.min(W*.321,w?460:402)
@@ -439,7 +439,8 @@ function readingInputs(inTable){
 function showTable(){
   const i=s.readings.length
   const active=s.step===4&&goals[i]
-  $('#table').innerHTML=dataTable(w,s)+
+  const scroll=$('#table .record-content')?.scrollTop??0
+  $('#table').innerHTML='<div class="record-content">'+dataTable(w,s)+
     (active?`<div class="capture"><strong>${goals[i].label}</strong>${readingInputs(true)}<div class="error" role="status" id="table-error"></div></div>`:'')+
     `<small>已记录 ${i} / ${goals.length} 个位置　·　λ = 589.3 nm</small>
      <div class="actions">${active?button('查看鼓轮','show-drum'):''}${active&&i?button('重测上一点','undo'):''}</div>
@@ -448,8 +449,9 @@ function showTable(){
        <textarea id="memo" rows="2" maxlength="1500" placeholder="记录观察到的现象、操作或读数，自动保存到本机"></textarea>
        <small>观察记录和待复核数据可导出，不计入成绩。</small>
        <div id="raw-log"></div>
-     </details><p>${c.formula}</p>
+     </details><p>${c.formula}</p></div>
      <div class="record-submit">${button('导出 CSV','csv')}<button id="submit-record" ${s.step<5?'disabled':''}>${s.step===7?'查看成绩':'提交实验记录'}</button></div>`
+  $('#table .record-content').scrollTop=scroll
   const pending=$('#table .pending')
   if(pending){
     const focus=document.createElement('button')

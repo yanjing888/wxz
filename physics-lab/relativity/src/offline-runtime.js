@@ -37360,10 +37360,10 @@ submitRecord.type = "button";
 submitRecord.className = "primary";
 submitRecord.textContent = "\u63D0\u4EA4\u5B9E\u9A8C\u8BB0\u5F55";
 submitRecord.onclick = endSession;
-var submitFooter = document.createElement("div");
-submitFooter.className = "record-submit";
-submitFooter.append(submitRecord);
-wm.windows.get("record").body.append(submitFooter);
+var recordFooter = wm.windows.get("record").body.querySelector(".record-footer");
+var recordActions = recordFooter.querySelector(".form-actions");
+recordActions.append(submitRecord);
+recordFooter.append(recordActions);
 channel?.attach(lab);
 lab.on(() => {
   dirty = true;
