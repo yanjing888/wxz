@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="../gamma/src/workspace-polish.css">
 <link rel="stylesheet" href="../gamma/src/scrollbars.css">
 <link rel="stylesheet" href="../gamma/src/student-ui.css">
+<link rel="stylesheet" href="../gamma/src/session-confirmation.css">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
 </head>
@@ -57,7 +58,18 @@
   <span id="message">左键拖动旋转 · 右键拖动平移 · 滚轮缩放</span>
   <span id="device">光源关闭</span><span id="status"></span><span id="save-state"></span>
 </div>
-<dialog id="confirm-end"><h2>结束实验</h2><p></p><form method="dialog"><button class="primary" value="ok">确认</button><button value="cancel">返回实验</button></form></dialog>
+<dialog id="score-dialog" aria-labelledby="score-title">
+  <header><h2 id="score-title">本次仿真成绩</h2><button id="score-close" aria-label="关闭成绩">×</button></header>
+  <section aria-live="polite">
+    <div id="score-meta"></div>
+    <div class="score-line"><strong id="score-value"></strong><span>/ 100 分</span><b id="score-status"></b></div>
+    <p id="score-note"></p>
+    <pre id="score-report" hidden></pre>
+  </section>
+  <footer><button id="preview" aria-controls="score-report">预习报告</button><button id="download" hidden>下载报告</button>
+    <button id="restart" hidden>重新开始实验</button><button class="primary" id="submit">提交实验记录</button>
+    <button class="primary" id="enter" hidden>进入实验台</button></footer>
+</dialog>
 </div>
 <script>
 if(location.protocol==='file:'){

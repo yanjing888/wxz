@@ -180,6 +180,18 @@ class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
             var detail=call("GET",teacher+"/"+id+query,admin,null,200);
             assertThat(detail.get("readings")).isEqualTo(input.get("readings"));
             call("GET",teacher+"/"+id+query,other,null,404);
+            input.put("revision", 80100L).put("value", 1);
+            for (int retry=0; retry<2; retry++) call("PUT",student+"/simulation-result",login,input,200);
+            var summary=call("GET",teacher+query+"&className="+cls,admin,null,200).get(0);
+            assertThat(summary.path("attemptCount").asInt()).isEqualTo(2);
+            assertThat(summary.path("totalSteps").asInt()).isEqualTo(7);
+            assertThat(summary.at("/attempts/0/score").asInt()).isEqualTo(100);
+            assertThat(summary.at("/attempts/1/score").asInt()).isEqualTo(80);
+            String prior=teacher+"/"+id+query+"&revision=70100";
+            assertThat(call("GET",prior,admin,null,200).path("totalScore").asInt()).isEqualTo(100);
+            call("GET",prior,other,null,404);
+            call("GET",teacher+"/"+id+query+"&revision=101",admin,null,404);
+            call("PUT",student+"/simulation-result",login,input.put("revision",70100L),409);
         }
     }
 

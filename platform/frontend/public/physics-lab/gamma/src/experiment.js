@@ -92,7 +92,16 @@ $('record-current').onclick=()=>act('record');$('monitor-save').hidden=kind!=='g
 $('apply-import').onclick=()=>safe(()=>{lab.importData(JSON.parse($('import-text').value));message('教师数据已导入。重新采集后用于动量处理。');});
 $('import-file').onchange=async()=>{try{const file=$('import-file').files[0];if(file){if(file.size>2_000_000)throw Error('数据文件应小于2MB');$('import-text').value=await file.text();}}catch(e){message(e.message,true);}};
 const endConfirmation=createSessionConfirmation($('application'),()=>{
- scene?.cancelCarry();lab.endSession();dirty=true;const saved=persist();$('session-end-save').textContent=saved?'已保存至本机':'保存失败，请先导出记录';
+ commitDiscussion();
+ scene?.cancelCarry();lab.endSession();dirty=true;
+ if(channel){
+   dirty=false;
+   channel.submit();
+   message('实验已结束，正在提交本次记录…');
+   render();
+   return;
+ }
+ const saved=persist();$('session-end-save').textContent=saved?'已保存至本机':'保存失败，请先导出记录';
  message('本次实验已结束，采集与计时已停止。记录已保留，后续操作需重新开始实验。');open('session-end');render();
 });
 function endSession(){
@@ -100,6 +109,8 @@ function endSession(){
  if(lab.s.sessionEnded){open('session-end');return;}
  if(kind==='relativity'&&!lab.s.cover){message('防护罩已打开：请先合上防护罩。',true);return;}
  document.querySelectorAll('.menu[open]').forEach(m=>m.open=false);
+ commitDiscussion();
+ if(!channel)$('end-confirm-description').textContent='请确认实验数据已记录完整、正确。确认后结束本次练习并保存在本机。';
  endConfirmation.show();
 }
 $('restart-session').onclick=()=>{
@@ -212,6 +223,11 @@ function render(){
  document.querySelectorAll('[data-feature]').forEach(b=>{b.title=CS_FEATURES[b.dataset.feature]?.description||'';b.setAttribute('aria-pressed',String(b.dataset.feature===s.activeFeature));b.disabled=s.running||s.elapsed<=0;});
  $('feature-summary').textContent=Object.entries(s.features).map(([k,v])=>`${{photopeak:'全能峰',compton:'康普顿边缘',backscatter:'反散射峰',xray:'X射线峰'}[k]}：${fmt(v.channel,2)} CH${v.energy!=null?' / '+fmt(v.energy,4)+' MeV':''}`).join('；');const resolution=s.resolutionRecords?.at(-1);$('resolution-summary').textContent=resolution?`ΔCH=${fmt(resolution.fwhmCH,2)}；ΔE=${fmt(resolution.deltaEnergy,4)} MeV；R=${fmt(resolution.resolution*100,2)}%（已保存）`:'';$('save-resolution').disabled=s.running;
  const secs=Math.floor(s.sessionSeconds||0);$('session-time').textContent=[Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(v=>String(v).padStart(2,'0')).join(':');
+ const submitButton=$('submit-record');
+ if(submitButton){
+   submitButton.disabled=!s.records.length&&!s.sessionEnded;
+   submitButton.textContent=s.sessionEnded?'查看结束结果':'提交实验记录';
+ }
  $('run-state').textContent=s.sessionEnded?'本次实验已结束':s.running?'正在采集':'实验进行中';$('clock-label').textContent=s.sessionEnded?'本次实验已结束':'实验已进行：';$('clock-stop').textContent=s.sessionEnded?'查看结束':'结束实验';$('end-session').textContent=s.sessionEnded?'查看结束结果':'结束实验';const required=lab.checklist().filter(c=>!c.optional);$('session-end-summary').textContent=`操作用时 ${$('session-time').textContent}，保留 ${s.records.length} 次测量记录。`;$('session-end-progress').textContent=`必做环节完成 ${required.filter(c=>c.done).length} / ${required.length}。${required.some(c=>!c.done)?'尚有环节未完成；本次已结束，重新开始后可再次练习。':'可查看记录并导出数据。'}`;
  if(performance.now()>noticeUntil)$('message').textContent=`${s.power?'主机开启':'主机关闭'}　${s.running?'采集':'停止'} ${fmt(s.elapsed,1)} s　教学仿真`;
  $('scale-readout').textContent=`钢尺/模型/弹窗 x = ${fmt(s.x,2)} cm\nΔx = ${fmt(Math.abs(s.x-s.x0),2)} cm　R = ${fmt(Math.abs(s.x-s.x0)/2,2)} cm`;
@@ -260,6 +276,16 @@ function persist(){
   dirty=false;return true;
  }
  try{localStorage.setItem(storageKey,JSON.stringify({...lab.s,running:false,manipulating:false}));$('save-state').textContent=`本机已保存 ${lab.s.records.length} 次测量`;dirty=false;return true;}catch{$('save-state').textContent='保存失败，请导出记录';return false;}}
+const submitRecord=document.createElement('button');
+submitRecord.id='submit-record';
+submitRecord.type='button';
+submitRecord.className='primary';
+submitRecord.textContent='提交实验记录';
+submitRecord.onclick=endSession;
+const submitFooter=document.createElement('div');
+submitFooter.className='record-submit';
+submitFooter.append(submitRecord);
+wm.windows.get('record').body.append(submitFooter);
 channel?.attach(lab);
 lab.on(()=>{dirty=true;render();});setInterval(persist,1500);window.addEventListener('beforeunload',persist);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(lab.s.running)act('stop');if(channel)channel.checkpoint(false,true);else persist();}});

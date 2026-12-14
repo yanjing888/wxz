@@ -16,7 +16,7 @@ class SimulationResultServiceTest {
     final UserRepository users = mock(UserRepository.class);
     final StudentExperimentAccessService access = mock(StudentExperimentAccessService.class);
     final ClassRosterService roster = mock(ClassRosterService.class);
-    final SimulationResultService service = new SimulationResultService(progress, users, access, roster, mapper);
+    final SimulationResultService service = new SimulationResultService(progress, users, access, roster, mapper, mock(com.wuxiaozhi.repository.OpticsSubmissionRepository.class));
 
     ObjectNode submission() throws Exception {
         return (ObjectNode) mapper.readTree("""
