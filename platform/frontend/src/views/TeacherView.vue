@@ -344,7 +344,7 @@
       </div>
       <!-- ========== Tab 5: 报告分析 ========== -->
       <SimulationResultDialog v-if="simulationRow" :row="simulationRow" :experiment-code="selectedExpCode" @close="simulationRow = null" />
-      <TeacherReportTable v-show="activeTab === 'report' && reportPage === 'list'" :key="selectedExpCode" :rows="reportsByClass.flatMap(group => group.students)" :loading="loading" :exporting="exportingEvaluation" :export-error="exportError" :simulation-error="simulationError" @simulation="simulationRow = $event" @review="openReportReview" @review-all="openAllReports" @export-grades="exportEvaluation('grades')" @export-reports="exportEvaluation('reports')" @process="openProcessDetail" @download="downloadReportRow" @refresh="refresh" />
+      <TeacherReportTable v-show="activeTab === 'report' && reportPage === 'list'" :key="selectedExpCode" :rows="reportsByClass.flatMap(group => group.students)" :has-simulation="!!selectedExperiment?.simulation?.url" :loading="loading" :exporting="exportingEvaluation" :export-error="exportError" :simulation-error="simulationError" @simulation="simulationRow = $event" @review="openReportReview" @review-all="openAllReports" @export-grades="exportEvaluation('grades')" @export-reports="exportEvaluation('reports')" @process="openProcessDetail" @download="downloadReportRow" @refresh="refresh" />
       <div v-show="activeTab === 'report' && reportPage === 'review'" class="tab-panel report-workspace" :class="{ immersive: reportImmersive, 'compact-list': reportCompactList, 'single-review': reviewStudentId != null }">
         <div class="report-workspace-toolbar">
           <button type="button" :disabled="reportBusy" @click="reportPage = 'list'">← 返回评价列表</button><span>{{ reviewStudentId != null ? '单份报告批阅' : '全部报告 · ' + submittedReportCount + ' 份已提交' }}</span>
@@ -619,8 +619,9 @@ watch([gradeScore, gradeComment], () => {
 
 const experimentOptions = computed(() => experiments.value)
 
+const selectedExperiment = computed(() => experimentOptions.value.find(item => item.code === selectedExpCode.value))
 const currentExperimentName = computed(() =>
-  experimentOptions.value.find((e) => e.code === selectedExpCode.value)?.name
+  selectedExperiment.value?.name
     || classroom.value?.experimentName
     || selectedExpCode.value
     || '实验'
