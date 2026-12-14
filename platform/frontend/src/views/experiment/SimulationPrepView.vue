@@ -156,8 +156,7 @@ function onFrameMessage(event) {
     return
   }
   if (data?.type === 'wxz-enter-lab' && data.experiment === code.value) {
-    if (simulationCompleted.value && !saving.value && !pendingResult) enterLab()
-    else if (pendingResult) { syncResult() }
+    enterLab()
     return
   }
   if (!data || data.type !== 'wxz-simulation-complete') return

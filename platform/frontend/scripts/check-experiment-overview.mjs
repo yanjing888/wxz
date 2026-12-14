@@ -14,7 +14,7 @@ const rows = [
 assert.deepEqual(overview.orderedExperiments(rows).map(x => x.experimentCode), ['current', 'report', 'queued', 'submitted', 'done'])
 assert.equal(overview.experimentAction(rows[0]), null, 'Queued work must not offer a misleading entry link')
 assert.equal(overview.experimentAction(rows[1]).to.query.exp, 'current')
-assert.equal(overview.experimentAction({ ...rows[1], simulationRequired: true }).to.name, 'prep-simulation')
+assert.equal(overview.experimentAction({ ...rows[1], simulationRequired: true }).to.name, 'lab')
 assert.equal(overview.experimentAction(rows[2]).to.params.code, 'report')
 assert.equal(overview.experimentState(rows[3]), 'submitted', 'Submitted reports are not graded work')
 assert.equal(overview.experimentState(rows[4]), 'done', 'Zero score is still a graded result')

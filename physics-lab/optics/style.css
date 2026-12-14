@@ -112,8 +112,11 @@ pre{white-space:pre-wrap;font:inherit;line-height:1.85;overflow-wrap:anywhere}
 @container(max-width:236px){#layer .instrument-list svg{width:23px}#layer .instrument-list span{font-size:11px}}
 @container(min-width:380px){#layer .instrument-list{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,1fr)}#layer .instrument-list button{flex-direction:column;justify-content:center}}
 #layer .floating-steps .step-name{font-size:12px}
-#table .pending{padding:0!important}
-#table .pending button{background:transparent;min-height:18px;padding:0 5px;font-size:12px;color:#75490c;border:0;box-shadow:none}
+#layer #table td.writable{padding:0}
+#layer #table input[data-cell]{display:block;min-width:39px;width:100%;height:22px;min-height:0;padding:1px 2px;font:inherit;font-variant-numeric:tabular-nums;text-align:center;border:none;border-radius:0;background:transparent;color:#263650}
+#layer #table input[data-cell]:hover{background:#5046db0c}
+#layer #table input[data-cell]:focus{background:#f5f4ff;outline:2px solid #665be7;outline-offset:-2px}
+#table input[data-cell]::placeholder{color:#96a2b2}
 #table .capture{margin:7px 0 4px;padding:6px 8px;background:#f1f5ff;border-radius:8px;font-size:12px}
 #table .manual label{display:flex;align-items:center;gap:4px;padding:1px 0}
 #table-entry{width:100px}

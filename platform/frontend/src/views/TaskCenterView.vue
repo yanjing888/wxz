@@ -43,9 +43,6 @@
             ><router-link class="task-primary" :to="currentRoute">{{
               tasks.current.simulationOnly
                 ? "进入仿真"
-                : tasks.current.simulationRequired &&
-              !tasks.current.simulationCompleted
-                ? "开始仿真预习"
                 : tasks.current.activeSessionId
                   ? "继续实验"
                   : "进入实验台"
@@ -188,19 +185,14 @@ const queued = computed(() => tasks.queued);
 const currentRoute = computed(() =>
   tasks.current?.simulationOnly
     ? { name: "physics-lab", params: { code: tasks.current.experimentCode } }
-    : tasks.current?.simulationRequired && !tasks.current.simulationCompleted
-    ? {
-        name: "prep-simulation",
-        params: { code: tasks.current.experimentCode },
-      }
     : { name: "lab", query: { exp: tasks.current?.experimentCode } },
 );
 const currentHint = computed(() =>
-  tasks.current?.simulationRequired && !tasks.current.simulationCompleted
-    ? "先完成仿真预习，再进入真实实验。"
+  tasks.current?.simulationOnly
+    ? "进入仿真，完成测量并提交实验记录。"
     : tasks.current?.activeSessionId
       ? "你已经开始本次实操，可继续完成并保存数据。"
-      : "按内置实验步骤完成实操并保存数据，结束后再提交报告。",
+      : "可直接进入实验台，也可以先进行仿真预习。",
 );
 const time = (value) =>
   new Date(value).toLocaleString("zh-CN", {

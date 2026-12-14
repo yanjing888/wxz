@@ -23,7 +23,7 @@ import { useRoute } from 'vue-router'
 import { useTaskStore } from '../../stores/tasks'
 import { studentExperimentApi } from '../../api'
 import { lastExperiment } from '../../utils/experimentFlow'
-import { physicsLabRoute, requiresSimulation, simulationPrepRoute } from '../../utils/prepSimulation'
+import { physicsLabRoute, simulationPrepRoute } from '../../utils/prepSimulation'
 
 const route = useRoute()
 const tasks = useTaskStore()
@@ -37,23 +37,16 @@ const currentCode = computed(() => {
   return lastExperiment() || ''
 })
 
-const simulationLocked = ref(false)
 const standaloneCode = ref('')
 
 async function refreshSimulationState(code) {
   standaloneCode.value = ''
-  if (!code) {
-    simulationLocked.value = false
-    return
-  }
+  if (!code) return
   try {
     const { data } = await studentExperimentApi.getProgress(code)
     if (code !== currentCode.value) return
     if (data?.simulationOnly) standaloneCode.value = code
-    simulationLocked.value = !data?.labCompleted && requiresSimulation(data)
-  } catch {
-    if (code === currentCode.value) simulationLocked.value = false
-  }
+  } catch { /* The task list also identifies standalone simulations. */ }
 }
 
 watch(currentCode, refreshSimulationState, { immediate: true })
@@ -128,9 +121,7 @@ const tabs = computed(() => {
   )
 
   if (standalone) return items.filter(item => ['experiments', 'simulation', 'learning'].includes(item.key))
-  return simulationLocked.value && code
-    ? items.filter(item => ['experiments', 'simulation', 'report', 'learning'].includes(item.key))
-    : items
+  return items
 })
 
 const LAB_ROUTES = ['lab']

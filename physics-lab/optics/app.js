@@ -1,10 +1,10 @@
 import {createSessionConfirmation} from '../gamma/src/session-confirmation.js'
 import {createWorkspace} from '../gamma/src/workspace.js'
 import {illustration} from './icons.js'
-import {codes,course,targets,analysis,report,formatTime} from './course.js'
+import {codes,course,targets,analysis,report,formatTime,gradePractice} from './course.js'
 import {createScene,field} from './scene.js'
 import {WindowManager} from './window-manager.js'
-import {drawDrum,dataTable} from './micrometer.js'
+import {drawDrum,dataTable,worksheet} from './micrometer.js'
 
 const $=q=>document.querySelector(q)
 const query=new URLSearchParams(location.search)
@@ -16,7 +16,7 @@ const message=(type,result)=>parent.postMessage({type,experiment,result},locatio
 const initial=()=>({
   step:0, startedAt:Date.now(), seen:[], answers:[], readings:[], counts:[], elapsed:0,
   mounted:false,folded:false,power:false,mirror:37,sight:-5,focus:8,align:w?8:.4,
-  offsetX:0,offsetY:0,crossAngle:0,x:w?14:25, raw:[], draft:{}, memo:'', value:null,note:'',clean:false
+  offsetX:0,offsetY:0,crossAngle:0,x:w?14:25, raw:[], cells:{}, draft:{}, memo:'', value:null,note:'',clean:false
 })
 let s=initial(), scene, part=-1, noStore=false, last=performance.now(), visible=!document.hidden
 try{ s=JSON.parse(localStorage.getItem(key))||s }catch{noStore=true}
@@ -32,6 +32,11 @@ s.crossAngle??=0
 s.raw??=[]
 s.memo??=''
 s.draft??={}
+s.cells??={}
+if(s.step===4)for(const k of Object.keys(s.draft)){
+  const key=currentField(k)
+  if(key)s.cells[key]??=s.draft[k]
+}
 function tick(){
   const now=performance.now()
   if(scene&&visible&&s.step<7&&!s.finished)s.elapsed=(s.elapsed||0)+now-last
@@ -39,7 +44,7 @@ function tick(){
   s.durationSeconds=Math.floor((s.elapsed||0)/1000)
   $('#run-state').textContent=s.step===7?'实验已结束':scene?'实验进行中':'准备实验'
   $('#clock-stop').textContent=s.step===7?'查看成绩':'结束实验'
-  $('#save-state').textContent='已记录 '+s.readings.length+' / '+goals.length+' 个位置'
+  $('#save-state').textContent='已填写 '+worksheet(w,s).readings.filter(Number.isFinite).length+' / '+goals.length+' 个位置'
   $('#device').textContent=s.power?'光源开启':'光源关闭'
   $('time').textContent=formatTime(s.durationSeconds)
   $('#clock-label').textContent=s.step===7?'实验结束':scene?'实验已进行：':'准备实验'
@@ -121,19 +126,24 @@ document.addEventListener('fullscreenchange',()=>{
 })
 const scoreDialog=$('#score-dialog')
 const endPrompt=createSessionConfirmation($('#application'),()=>{
-  if(s.step!==6||action()||scene?.isCarrying())return
-  next()
+  if(s.step===7)return
+  tick()
+  s.endedAtStep=s.step===6&&!action()&&!scene?.isCarrying()?7:s.step
+  s.finished=true
+  s.step=7
+  render()
+  layout()
   submit()
 })
 function finish(){
   if(s.step===7)return showResult()
-  const ready=s.step===6&&!action()&&!scene?.isCarrying()
-  $('#end-confirm-description').textContent=ready
-    ?'请确认实验数据已记录完整、正确。确认后将停止计时并'+(online?'提交本次实验记录。':'显示练习评分。')
-    :`当前为「${c.steps[s.step]}」。${s.step===6?'请关闭钠光灯，收回样品，单击载物台完成整理。':'请先完成测量、计算和仪器复原。'}进度已保存在本机。`
-  $('#confirm-end-session').hidden=!ready
-  $('#confirm-end-session').textContent='结束并提交'
+  document.querySelectorAll('.menu[open]').forEach(menu=>menu.open=false)
+  if(!online)$('#end-confirm-description').textContent='请确认实验数据已记录完整、正确。确认后结束本次练习并保存在本机。'
   endPrompt.show()
+}
+function submission(){
+  const {memo,raw,draft,cells,payload,saved,...graded}=s
+  return {...graded,...worksheet(w,s)}
 }
 function showResult(){
   const r=s.saved
@@ -141,22 +151,24 @@ function showResult(){
   score.textContent=r?r.totalScore:'—'
   $('#score-status').textContent=r?(r.passed?'已通过':'未通过'):s.payload?'等待平台确认':'待提交'
   $('#score-status').dataset.pass=r?String(r.passed):''
-  $('#score-meta').textContent=`${c.title}　·　${formatTime(s.durationSeconds)}　·　${s.readings.length} 个读数`
+  $('#score-meta').textContent=`${c.title}　·　${formatTime(s.durationSeconds)}　·　${worksheet(w,s).readings.filter(Number.isFinite).length} 个读数`
   const feedback=[]
   if(r){
     if(r.correct?.includes(false))feedback.push('请复习自测第 '+r.correct.flatMap((ok,i)=>ok?[]:[i+1]).join('、')+' 题。')
-    if(!r.passed)feedback.push('请检查计算公式、平均值和单位，计算正确且总分达到 80 分才通过。')
+    if(r.measured===false)feedback.push('尚未完成有效的单向测量，请核对装调和表格读数。')
+    else if(r.restored===false)feedback.push('本次未完成仪器复原。')
+    else if(!r.passed)feedback.push('请检查计算公式、平均值和单位，计算正确且总分达到 80 分才通过。')
     if(!feedback.length)feedback.push(w?'五组测量完整，薄片厚度计算正确。':'左右暗环读数完整，曲率半径计算正确。')
     feedback.push(online?'本次成绩已同步。':'本机练习，不计入平台成绩。')
   }
   $('#score-note').textContent=r?feedback.join(' '):s.payload?'正在提交，本机已保留记录。若未同步，请重试。':'请核对记录并提交评分。'
-  $('#score-report').textContent=report(w,r||s).join('\n')
+  $('#score-report').textContent=report(w,r||gradePractice(w,submission())).join('\n')
   $('#score-report').hidden=true
   $('#preview').textContent='预习报告'
   $('#preview').setAttribute('aria-expanded','false')
   $('#submit').hidden=!!r
   $('#submit').textContent=s.payload?'重试同步':'提交实验记录'
-  $('#enter').hidden=!online||!r?.passed
+  $('#enter').hidden=!online
   $('#restart').hidden=!r
   $('#download').hidden=true
   if(!scoreDialog.open)scoreDialog.showModal()
@@ -442,7 +454,7 @@ function showTable(){
   const scroll=$('#table .record-content')?.scrollTop??0
   $('#table').innerHTML='<div class="record-content">'+dataTable(w,s)+
     (active?`<div class="capture"><strong>${goals[i].label}</strong>${readingInputs(true)}<div class="error" role="status" id="table-error"></div></div>`:'')+
-    `<small>已记录 ${i} / ${goals.length} 个位置　·　λ = 589.3 nm</small>
+    `<small>已填写 <span id="filled"></span> / ${goals.length} 个位置　·　λ = 589.3 nm</small>
      <div class="actions">${active?button('查看鼓轮','show-drum'):''}${active&&i?button('重测上一点','undo'):''}</div>
      <div id="receipt" role="status"></div>
      <details id="notes"><summary>观察记录与待复核数据（${s.raw.length}）</summary>
@@ -450,18 +462,19 @@ function showTable(){
        <small>观察记录和待复核数据可导出，不计入成绩。</small>
        <div id="raw-log"></div>
      </details><p>${c.formula}</p></div>
-     <div class="record-submit">${button('导出 CSV','csv')}<button id="submit-record" ${s.step<5?'disabled':''}>${s.step===7?'查看成绩':'提交实验记录'}</button></div>`
+     <div class="record-submit">${button('导出 CSV','csv')}<button id="submit-record">${s.step===7?'查看成绩':'提交实验记录'}</button></div>`
   $('#table .record-content').scrollTop=scroll
-  const pending=$('#table .pending')
-  if(pending){
-    const focus=document.createElement('button')
-    focus.textContent='录入'
-    focus.addEventListener('click',()=>$('#table-entry').focus())
-    pending.replaceChildren(focus)
-  }
   $('#memo').value=s.memo
-  if(!active&&!i)$('#notes').open=true
-  for(const input of document.querySelectorAll('[data-measure]'))input.value=s.draft[input.dataset.measure]??''
+  $('#memo').readOnly=s.step===7
+  for(const input of document.querySelectorAll('#table [data-cell]')){
+    const key=input.dataset.cell, j=Number(key.slice(1))
+    input.value=s.cells[key]??(key[0]==='x'?s.readings[j]?.toFixed(2):s.counts[j])??''
+  }
+  if(active)for(const input of document.querySelectorAll('[data-measure]')){
+    const k=input.dataset.measure
+    input.value=s.cells[currentField(k)]??s.draft[k]??''
+  }
+  syncSheet()
   historyView()
 }
 function historyView(){
@@ -473,17 +486,45 @@ function historyView(){
     $('#raw-log').append(item)
   }
 }
+function currentField(k){
+  const i=s.readings.length
+  return k==='entry'?'x'+i:w&&i%4===1?'n'+Math.floor(i/4):null
+}
+function syncSheet(){
+  const {readings,counts}=worksheet(w,s)
+  for(const el of document.querySelectorAll('#table [data-pair]')){
+    const [a,b]=el.dataset.pair.split(',').map(i=>readings[i])
+    el.textContent=a==null||b==null?'—':(b-a).toFixed(2)
+  }
+  $('#filled').textContent=readings.filter(Number.isFinite).length
+  if($('#sheet pre'))$('#sheet pre').textContent=analysis(w,readings,counts).lines.join('\n')
+}
 document.addEventListener('input',e=>{
-  if(e.target.id==='memo'){s.memo=e.target.value;save();return}
-  const k=e.target.dataset.measure
-  if(!k||s.step!==4)return
-  s.draft[k]=e.target.value
-  for(const el of document.querySelectorAll('[data-measure="'+k+'"]'))if(el!==e.target)el.value=e.target.value
+  if(s.step===7)return
+  const el=e.target
+  if(el.id==='memo'){s.memo=el.value;save();return}
+  if(!el.dataset.cell&&!el.dataset.measure)return
+  const k=el.dataset.measure||(el.dataset.cell.startsWith('x')?'entry':'count')
+  const key=el.dataset.cell||currentField(k)
+  if(!key)return
+  const valid=k==='count'?/^\d{0,5}$/:/^-?\d{0,5}(?:\.\d{0,4})?$/
+  if(!valid.test(el.value)){
+    el.value=s.cells[key]??''
+    return
+  }
+  s.cells[key]=el.value
+  const cell=$('[data-cell="'+key+'"]')
+  if(cell&&cell!==el)cell.value=el.value
+  if(key===currentField(k)){
+    s.draft[k]=el.value
+    for(const field of document.querySelectorAll('[data-measure="'+k+'"]'))if(field!==el)field.value=el.value
+  }
+  syncSheet()
   warn('')
   save()
 })
 function exportTable(){
-  const lines=Array.from($('#table table').rows,row=>Array.from(row.cells,cell=>cell.classList.contains("pending")?"":cell.textContent).join(','))
+  const lines=Array.from($('#table table').rows,row=>Array.from(row.cells,cell=>cell.querySelector('input')?.value??cell.textContent).join(','))
   const quote=value=>'"'+String(value).replace(/^([=+@\-\t\r])/,"'$1").replaceAll('"','""')+'"'
   lines.push('','操作用时,测点,待复核读数 mm,间隔数,说明')
   for(const r of s.raw)lines.push([r.time,r.name,r.entry,r.count,r.reason].map(quote).join(','))
@@ -506,8 +547,8 @@ function render(){
   list.innerHTML='<div class="instrument-list">'+c.parts.map((p,i)=>`<button data-part="${i}" title="${p[1]}" aria-pressed="${i===part&&s.step===0}" class="${s.seen.includes(i)?'seen':''}">${illustration(i,w)}<span>${p[1]}</span></button>`).join('')+'</div>'
   list.scrollTop=scroll
   const steps=body('steps')
-  const displayedStep=s.step===6&&!action()?7:s.step
-  steps.innerHTML='<ol>'+c.steps.map((t,i)=>`<li class="${displayedStep===i?'current':displayedStep>i?'done':''}"><span class="step-mark">${displayedStep>i?'✓':i+1}</span><span class="step-name">${t}</span><span class="step-state">${displayedStep===i?'进行中':displayedStep>i?'已完成':'未完成'}</span></li>`).join('')+'</ol>'
+  const displayedStep=s.endedAtStep??(s.step===6&&!action()?7:s.step)
+  steps.innerHTML='<ol>'+c.steps.map((t,i)=>`<li class="${s.step<7&&displayedStep===i?'current':displayedStep>i?'done':''}"><span class="step-mark">${displayedStep>i?'✓':i+1}</span><span class="step-name">${t}</span><span class="step-state">${s.step<7&&displayedStep===i?'进行中':displayedStep>i?'已完成':'未完成'}</span></li>`).join('')+'</ol>'
   steps.querySelector('.current')?.scrollIntoView({block:'nearest'})
   let title=c.steps[s.step]||'实验结束',tip='',buttons=button('下一步','next',true),sheet=''
   $('#sheet').innerHTML=''
@@ -562,7 +603,6 @@ function render(){
   if(sheet){
     $('#sheet').innerHTML=sheet+'<div id="sheet-error" class="error"></div><div class="actions">'+button(s.step===1?'确认答案并装调':'完成计算','next',true)+'</div>'
     if(s.step===5){
-      $('#sheet pre').textContent=analysis(w,s.readings,s.counts).lines.join('\n')
       $('#note').value=s.note
       $('#value').value=s.value??''
     }
@@ -628,6 +668,8 @@ function record(){
     if(n!==10+Math.floor(i/4))return review('请核对暗纹间隔数，起点不计入。')
     s.counts.push(n)
   }
+  s.cells['x'+i]=reading.toFixed(2)
+  if(w&&i%4===1)s.cells['n'+Math.floor(i/4)]=count
   s.readings.push(reading)
   s.draft={}
   if(i+1===goals.length)return next()
@@ -643,6 +685,8 @@ function reapproach(undo){
     const old=s.readings.pop(),i=s.readings.length
     const count=w&&i%4===1?s.counts.pop():''
     logRaw(i,old.toFixed(2),count,'已选择重测')
+    delete s.cells['x'+i]
+    if(count)delete s.cells['n'+Math.floor(i/4)]
     s.draft={}
   }
   s.backing=true
@@ -689,7 +733,7 @@ drum.addEventListener('wheel',e=>{
 },{passive:false})
 document.addEventListener('keydown',e=>{
   if(s.step!==4||e.isComposing)return
-  if(e.target.matches('textarea'))return
+  if(e.target.matches('textarea,[data-cell]'))return
   if(e.target.matches('input')){
     if(e.key==='Enter'){e.preventDefault();record()}
     return
@@ -712,17 +756,13 @@ function submit(){
   if(s.step!==7||s.saved)return
   if(online&&localStorage.getItem('wxz_userId')!==owner)return warn('登录账号已变化，请刷新平台后重新进入。')
   if(!online){
-    const correct=s.answers.map((a,i)=>a===[1,0,2,w?0:1][i])
-    const mean=analysis(w,s.readings,s.counts).mean
-    const good=Math.abs(s.value-mean)<=Math.max(.01,mean*.005)
-    const totalScore=60+correct.filter(Boolean).length*5+(good?20:0)
-    s.saved={...s,correct,totalScore,passed:good&&totalScore>=80,rubric:[{label:'本机练习，未计入平台',score:totalScore,max:100}]}
+    s.saved=gradePractice(w,submission())
     render()
     return showResult()
   }
   // The v4 service also accepts older clients that supply a powered-off
   // accessory flag. Keep that flag only at the legacy wire boundary.
-  const {memo,raw,draft,...graded}=s
+  const graded=submission()
   s.payload??={...graded,ccd:false,version:4,experiment,revision:Date.now()}
   save()
   showResult()
@@ -746,7 +786,6 @@ document.addEventListener('click',e=>{
     pick(Number(data.part))
     if(innerWidth<840&&!wm.isOpen('position')&&data.part!=='4')open('tips')
   }
-  if(id==='submit-record'&&s.step===5){open('sheet');return notify('请先填写平均值和误差分析。')}
   if(e.target.closest('[data-stop]')||['finish','submit-record','result'].includes(id))return finish()
   if(data.view!=null){
     if(!wm.isOpen('scene'))workspace.expand()
@@ -772,7 +811,7 @@ document.addEventListener('click',e=>{
     scoreDialog.close()
     s=initial();last=performance.now();part=-1;scene?.view();render();layout()
   }
-  if(id==='download')download(c.title+'-仿真预习报告.txt',report(w,s.saved||s).join('\r\n'))
+  if(id==='download')download(c.title+'-仿真预习报告.txt',report(w,s.saved||gradePractice(w,submission())).join('\r\n'))
 })
 layout()
 render()

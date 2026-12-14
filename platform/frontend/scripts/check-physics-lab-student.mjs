@@ -17,7 +17,7 @@ for (const item of [current, passed]) {
   assert.deepEqual(recordRoute({ ...item, code: 'gamma' }), route)
 }
 assert.deepEqual(pendingLearning([current, { ...passed, finished: true }]), [current])
-assert.equal(labEntryBlockedRoute({ simulationRequired: true }, 'newton_rings').name, 'prep-simulation')
+assert.equal(labEntryBlockedRoute({ simulationRequired: true }, 'newton_rings'), null)
 
 const origin = 'http://localhost'
 const attempt = { id: 'server-id', experimentCode: 'gamma', revision: 0, result: null }

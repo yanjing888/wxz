@@ -39,6 +39,7 @@
               </span>
               <span v-else-if="item.simulationOnly" class="simulation-type">独立仿真</span>
               <span v-else-if="item.gradingCompleted" class="footer-hint">报告成绩 <strong>{{ item.teacherScore ?? '—' }}</strong></span>
+              <router-link v-else-if="item.currentTask && item.simulationUrl" :to="{ name: 'prep-simulation', params: { code: item.experimentCode } }" class="card-action">仿真预习</router-link>
               <span v-else class="footer-hint">{{ item.currentTask ? '当前可以开展' : item.labCompleted ? '实操已结束' : '完成前序实验后开放' }}</span>
               <router-link v-if="experimentAction(item)" :to="experimentAction(item).to" class="card-action" :class="{ primary: item.currentTask }">{{ experimentAction(item).label }} <span aria-hidden="true">→</span></router-link>
               <button v-else type="button" class="waiting" disabled>等待开始</button>
@@ -74,7 +75,7 @@ function stateLabel(item) {
 }
 function description(item) {
   const state = experimentState(item)
-  if (state === 'current') return item.simulationRequired && !item.simulationCompleted ? '先完成仿真预习，再进入实验台开展操作。' : item.activeSessionId ? '继续上次的实验操作，按步骤记录数据并提交检查。' : '已轮到这个实验，可以进入实验台开始操作。'
+  if (state === 'current') return item.activeSessionId ? '继续上次的实验操作，按步骤记录数据并提交检查。' : '已轮到这个实验，可以进入实验台开始操作。'
   return { queued: '已分配到你的任务列表，等待前序实验完成。', report: '实操已结束，请整理数据并完成实验报告。', submitted: '报告已提交，等待老师批阅与反馈。', done: '报告已批阅，可以查看成绩、评语与实验记录。' }[state]
 }
 function dateText(value) {
