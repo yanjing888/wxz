@@ -13,14 +13,14 @@
     <p v-if="simulationError" class="export-error" role="status">{{ simulationError }}</p>
     <div class="table-scroll">
       <table><thead><tr><th>序号</th><th>姓名</th><th>学号</th><th>班级</th><th><button @click="sort('startTime')">开始时间 {{ arrow('startTime') }}</button></th><th><button @click="sort('reportSubmittedAt')">报告提交时间 {{ arrow('reportSubmittedAt') }}</button></th><th>实验用时</th>
-        <th v-if="standalone">仿真进度</th>
+        <th>仿真进度</th>
         <th><button @click="sort('totalScore')">仿真总分 / 100 {{ arrow('totalScore') }}</button></th>
-        <th v-if="!standalone">预习分析</th>
+        <th>预习分析</th>
         <th><button @click="sort('teacherScore')">实验报告得分 {{ arrow('teacherScore') }}</button></th><th><button @click="sort('aiReviewScore')">AI 得分 {{ arrow('aiReviewScore') }}</button></th><th><button @click="sort('processScore')">过程考核总分 {{ arrow('processScore') }}</button></th><th>实验报告状态</th><th class="actions">操作</th></tr></thead>
         <tbody><tr v-for="(row, index) in reportItems" :key="row.userId + '|' + row.studentClass">
           <td class="row-index">{{ String(reportOffset + index + 1).padStart(2, '0') }}</td><td class="name">{{ row.studentName }}</td><td class="student-id">{{ row.username || '—' }}</td><td><span class="class-tag">{{ row.studentClass || '未分班' }}</span></td>
           <td class="date-cell">{{ time(row.startTime) }}</td><td class="date-cell">{{ row.submitted ? time(row.report?.reportSubmittedAt) : '—' }}</td><td class="duration">{{ row.sessionId ? sessionDuration(row.minutesOnSession) : duration(row.latest?.durationSeconds) }}</td>
-          <td v-if="standalone" class="simulation-progress">
+          <td class="simulation-progress">
             <button v-if="row.latest" class="lab-attempt" :aria-label="row.studentName + '的最近仿真进度'" @click="emit('lab-detail', row, row.latest)">
               <span>第 {{ row.latest.attemptNo }} 次 · {{ statusLabels[row.latestStatus] }}</span>
               <PhysicsLabProgress :attempt="row.latest" />
@@ -40,17 +40,16 @@
             </button>
             <template v-else>{{ row.simulation?.totalScore ?? '—' }}</template>
           </td>
-          <td v-if="!standalone" class="simulation-progress">
-            <button v-if="row.simulation?.hasResult" type="button" class="prep-state"
-              :class="row.simulation.passed ? 'passed' : row.simulation.totalScore != null ? 'failed' : 'answered'"
-              @click="emit('simulation', row)">{{ progressLabel(row.simulation) }} · 查看详情</button>
-            <span v-else>{{ progressLabel(row.simulation) }}</span>
-            <PhysicsLabProgress v-if="row.simulation?.totalSteps > 0 && row.simulation.completedSteps != null" :attempt="row.simulation" />
+          <td class="prep-analysis">
+            <button v-if="standalone ? row.latest : row.simulation?.hasResult" type="button" class="prep-state"
+              :aria-label="row.studentName + '的预习分析'"
+              @click="standalone ? emit('lab-detail', row, row.latest) : emit('simulation', row)">查看详情</button>
+            <span v-else class="missing">{{ simulationError ? '暂时无法读取' : '—' }}</span>
           </td>
           <td class="score-cell" :class="{ missing: row.report?.teacherScore == null }">{{ row.report?.teacherScore ?? '—' }}</td><td class="score-cell ai-score" :class="{ missing: row.report?.aiReviewScore == null }">{{ row.report?.aiReviewScore ?? '—' }}</td><td class="score-cell"><button v-if="sessionId(row)" class="process-score" :class="{ ungraded: (row.report?.processScore ?? row.processScore) == null }" @click="emit('process', row)">{{ row.report?.processScore ?? row.processScore ?? '待评价' }}</button><span v-else class="missing">—</span></td>
           <td><span class="state" :class="row.report?.gradingCompleted ? 'graded' : row.submitted ? 'pending' : ''"><i />{{ row.report?.gradingCompleted ? '已批改' : row.submitted ? '待批改' : '未提交' }}</span></td>
           <td class="actions"><div class="action-links"><ProcessRecordDownload :disabled="row.report?.status !== 'FINISHED' && row.status !== 'FINISHED'" :session-id="sessionId(row)" teacher compact /><button class="row-review" :disabled="!row.submitted" @click="emit('review', row)">{{ row.report?.gradingCompleted ? '查看报告' : '去批改' }}</button><button class="text-link" :disabled="!sessionId(row)" @click="emit('process', row)">过程详情</button><button class="text-link download-link" :disabled="!row.submitted" @click="emit('download', row)">下载报告</button></div></td>
-        </tr><tr v-if="!visibleRows.length"><td colspan="14" class="empty">
+        </tr><tr v-if="!visibleRows.length"><td colspan="15" class="empty">
           <template v-if="loading">加载中…</template>
           <template v-else-if="standalone && (loadError || simulationError)"><button class="text-link" @click="emit('refresh')">重新加载</button></template>
           <template v-else-if="standalone && !rows.length">暂无已分配学生 <button class="text-link" @click="emit('assign')">分配实验</button></template>
@@ -125,10 +124,7 @@ function sessionDuration(minutes) { if (minutes == null) return '—'; return mi
 const { page: reportPage, pageSize: reportSize, total: reportTotal, offset: reportOffset, items: reportItems } = usePagination(visibleRows, [search, className, status, sortField, descending])
 </script>
 <style scoped>
-.prep-state { font-size:12px; font-weight:600; padding:5px 8px; border:1px solid; border-radius:5px; }
-.prep-state.passed { color:#065f46; background:#ecfdf5; border-color:#a7d7c1; }
-.prep-state.failed { color:#b91c1c; background:#fef2f2; border-color:#fecaca; }
-.prep-state.answered { color:#1d4ed8; background:#eff6ff; border-color:#bfdbfe; }
+.prep-state { color:#4338ca; font-size:13px; padding:5px 0; }
 .prep-state:hover { text-decoration:underline; }
 .prep-state:focus-visible { outline:2px solid #4f46e5; outline-offset:3px; }
 .lab-attempt { display:grid; gap:4px; min-width:128px; text-align:left; font-size:12px }
