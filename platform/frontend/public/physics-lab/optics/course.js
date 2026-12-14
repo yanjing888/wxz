@@ -42,31 +42,43 @@ export function targets(w) {
     {label:'薄片边缘 x片',x:23}
   ]).flat()
 }
-export function analysis(w, xs, counts) {
-  const results=[], lines=[]
-  if (w) {
+export function analysis(w,xs,counts){
+  const results=[],lines=[]
+  const fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—'
+  const diff=(a,b)=>Number.isFinite(xs[a])&&Number.isFinite(xs[b])?xs[b]-xs[a]:NaN
+  if(w){
     lines.push('组　x₁　x₂　x棱　x片（mm）　n′　L′　L（mm）　d（μm）')
     for(let i=0;i<5;i++){
-      const row=xs.slice(4*i,4*i+4)
-      if(row.length<4) break
-      const [a,b,c,d]=row, l=b-a, L=d-c, n=counts[i]
-      const value=L/l*n*wavelength*500
+      const j=i*4,l=diff(j,j+1),L=diff(j+2,j+3),n=counts[i]
+      const value=l>0&&L>0&&n>0?L/l*n*wavelength*500:NaN
       results.push(value)
-      lines.push([i+1,...row.map(x=>x.toFixed(2)),n,l.toFixed(2),L.toFixed(2),value.toFixed(3)].join('　'))
+      lines.push([i+1,...[0,1,2,3].map(k=>fmt(xs[j+k])),n??'—',fmt(l),fmt(L),fmt(value,3)].join('　'))
     }
-  } else {
-    const D=ringOrders.map((k,i)=>xs[15-i]-xs[i])
+  }else{
+    const D=ringOrders.map((k,i)=>diff(i,15-i))
     lines.push('环级　左读数（mm）　右读数（mm）　直径（mm）')
-    ringOrders.forEach((k,i)=>{
-      if(xs.length>i) lines.push([k,xs[i].toFixed(2),xs[15-i]?.toFixed(2)??'—',Number.isFinite(D[i])?D[i].toFixed(2):'—'].join('　　 '))
-    })
-    for(let i=0;i<3&&xs.length===16;i++){
+    ringOrders.forEach((k,i)=>lines.push([k,fmt(xs[i]),fmt(xs[15-i]),fmt(D[i])].join('　　 ')))
+    for(let i=0;i<3;i++){
       const value=(D[i]**2-D[i+5]**2)/(20*wavelength)
       results.push(value)
-      lines.push(`第 ${12-i} 与 ${7-i} 级　R = ${value.toFixed(2)} mm`)
+      if(Number.isFinite(value))lines.push(`第 ${12-i} 与 ${7-i} 级　R = ${value.toFixed(2)} mm`)
     }
   }
   return {lines,mean:results.reduce((a,b)=>a+b,0)/results.length}
+}
+export function gradePractice(w,r){
+  const step=r.endedAtStep??7, xs=r.readings
+  const correct=[1,0,2,w?0:1].map((answer,i)=>r.answers[i]==null?null:r.answers[i]===answer)
+  const aligned=step>=4&&r.seen.length===8&&r.setup&&Math.abs(r.mirror-45)<=1&&Math.abs(r.sight)<=1&&Math.abs(r.focus-12)<=.5&&Math.abs(r.align)<=(w?.5:.02)
+  const measured=aligned&&step>=5&&targets(w).every((goal,i)=>Number.isFinite(xs[i])&&Math.abs(xs[i]-goal.x)<=.015&&Math.abs(xs[i]*100-Math.round(xs[i]*100))<1e-6)&&r.counts.every((v,i)=>v===10+i)
+  const mean=measured?analysis(w,xs,r.counts).mean:null
+  const calculated=measured&&r.value>0&&Math.abs(r.value-mean)<=Math.max(.01,mean*.005)
+  const restored=step===7&&r.clean&&!r.power&&!r.mounted&&r.folded
+  const reviewed=restored&&r.note.trim().length>=4
+  const scores=[correct.filter(Boolean).length*5,aligned?20:0,measured?30:0,calculated?20:0,reviewed?10:0]
+  const totalScore=scores.reduce((a,b)=>a+b,0)
+  const rubric=['预习自测','仪器认识与装调','单向测量','计算与单位','误差记录与复原'].map((label,i)=>({label,score:scores[i],max:[20,20,30,20,10][i]}))
+  return {...r,correct,aligned,measured,restored,rubric,totalScore,passed:calculated&&reviewed&&totalScore>=80&&!correct.includes(null)}
 }
 
 export function formatTime(seconds){
@@ -79,14 +91,15 @@ export function report(w,r) {
     '仿真数据，仅用于预习。钠黄光 λ = 589.3 nm',
     ...(Number.isInteger(r.durationSeconds)?['实验操作用时　'+formatTime(r.durationSeconds)]:[]),
     '一、仪器与预习自测',
-    c.parts.map(p=>p[1]).join('、'),
-    ...c.quiz.map(([q,...opts],i)=>q+'　'+opts[r.answers[i]]+(r.correct?.[i]===undefined?'':r.correct[i]?' ✓':' ×')),
+    c.parts.filter((_,i)=>r.seen.includes(i)).map(p=>p[1]).join('、')||'尚未认识仪器',
+    ...c.quiz.map(([q,...opts],i)=>q+'　'+(opts[r.answers[i]]??'未答')+(r.correct?.[i]==null?'':r.correct[i]?' ✓':' ×')),
     '二、光路与成像',
-    `压稳样品，收起底镜，接通钠光灯。半反镜 ${r.mirror}°，目镜已调清，镜筒相对起点升高 ${((r.focus-8)*.55).toFixed(2)} mm（仿真值），${w?'条纹倾角 '+r.align+'°':'偏心 '+r.align+' mm'}。`,
+    r.aligned===false?'光路装调与校正未完成。':`压稳样品，收起底镜，接通钠光灯。半反镜 ${r.mirror}°，目镜已调清，镜筒相对起点升高 ${((r.focus-8)*.55).toFixed(2)} mm（仿真值），${w?'条纹倾角 '+r.align+'°':'偏心 '+r.align+' mm'}。`,
     '三、单向测量与计算',
     c.formula, ...a.lines,
-    `计算均值 ${a.mean.toFixed(3)} ${c.unit}　填写结果 ${r.value} ${c.unit}`,
-    '四、误差分析与整理',r.note,'已关闭钠光灯，收回样品，整理实验台。',
+    `计算均值 ${Number.isFinite(a.mean)?a.mean.toFixed(3):'—'} ${c.unit}　填写结果 ${r.value??'—'} ${c.unit}`,
+    ...(r.measured===false?['单向测量未完成或读数待复核，表内为本次填写的数据。']:[]),
+    '四、误差分析与整理',r.note||'未填写',r.restored===false?'仪器复原未完成。':'已关闭钠光灯，收回样品，整理实验台。',
     ...(r.totalScore==null?['待提交评定']:['五、仿真成绩', ...r.rubric.map(x=>x.label+'　'+x.score+' / '+x.max), `总分 ${r.totalScore} / 100　${r.passed?'通过':'未通过'}`])
   ]
 }
