@@ -8261,7 +8261,7 @@ var Matrix4 = class _Matrix4 {
   /**
   	 * Creates a perspective projection matrix. This is used internally by
   	 * {@link PerspectiveCamera#updateProjectionMatrix}.
-  
+
   	 * @param {number} left - Left boundary of the viewing frustum at the near plane.
   	 * @param {number} right - Right boundary of the viewing frustum at the near plane.
   	 * @param {number} top - Top boundary of the viewing frustum at the near plane.
@@ -8314,7 +8314,7 @@ var Matrix4 = class _Matrix4 {
   /**
   	 * Creates a orthographic projection matrix. This is used internally by
   	 * {@link OrthographicCamera#updateProjectionMatrix}.
-  
+
   	 * @param {number} left - Left boundary of the viewing frustum at the near plane.
   	 * @param {number} right - Right boundary of the viewing frustum at the near plane.
   	 * @param {number} top - Top boundary of the viewing frustum at the near plane.
@@ -36672,9 +36672,17 @@ $("import-file").onchange = async () => {
   }
 };
 var endConfirmation = createSessionConfirmation($("application"), () => {
+  commitDiscussion();
   scene?.cancelCarry();
   lab.endSession();
   dirty = true;
+  if (channel) {
+    dirty = false;
+    channel.submit();
+    message("\u5B9E\u9A8C\u5DF2\u7ED3\u675F\uFF0C\u6B63\u5728\u63D0\u4EA4\u672C\u6B21\u8BB0\u5F55\u2026");
+    render();
+    return;
+  }
   const saved2 = persist();
   $("session-end-save").textContent = saved2 ? "\u5DF2\u4FDD\u5B58\u81F3\u672C\u673A" : "\u4FDD\u5B58\u5931\u8D25\uFF0C\u8BF7\u5148\u5BFC\u51FA\u8BB0\u5F55";
   message("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F\uFF0C\u91C7\u96C6\u4E0E\u8BA1\u65F6\u5DF2\u505C\u6B62\u3002\u8BB0\u5F55\u5DF2\u4FDD\u7559\uFF0C\u540E\u7EED\u64CD\u4F5C\u9700\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C\u3002");
@@ -36692,6 +36700,8 @@ function endSession() {
     return;
   }
   document.querySelectorAll(".menu[open]").forEach((m) => m.open = false);
+  commitDiscussion();
+  if (!channel) $("end-confirm-description").textContent = "\u8BF7\u786E\u8BA4\u5B9E\u9A8C\u6570\u636E\u5DF2\u8BB0\u5F55\u5B8C\u6574\u3001\u6B63\u786E\u3002\u786E\u8BA4\u540E\u7ED3\u675F\u672C\u6B21\u7EC3\u4E60\u5E76\u4FDD\u5B58\u5728\u672C\u673A\u3002";
   endConfirmation.show();
 }
 $("restart-session").onclick = () => {
@@ -37162,6 +37172,11 @@ function render() {
   $("save-resolution").disabled = s.running;
   const secs = Math.floor(s.sessionSeconds || 0);
   $("session-time").textContent = [Math.floor(secs / 3600), Math.floor(secs / 60) % 60, secs % 60].map((v) => String(v).padStart(2, "0")).join(":");
+  const submitButton = $("submit-record");
+  if (submitButton) {
+    submitButton.disabled = !s.records.length && !s.sessionEnded;
+    submitButton.textContent = s.sessionEnded ? "\u67E5\u770B\u7ED3\u675F\u7ED3\u679C" : "\u63D0\u4EA4\u5B9E\u9A8C\u8BB0\u5F55";
+  }
   $("run-state").textContent = s.sessionEnded ? "\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F" : s.running ? "\u6B63\u5728\u91C7\u96C6" : "\u5B9E\u9A8C\u8FDB\u884C\u4E2D";
   $("clock-label").textContent = s.sessionEnded ? "\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F" : "\u5B9E\u9A8C\u5DF2\u8FDB\u884C\uFF1A";
   $("clock-stop").textContent = s.sessionEnded ? "\u67E5\u770B\u7ED3\u675F" : "\u7ED3\u675F\u5B9E\u9A8C";
@@ -37339,6 +37354,16 @@ function persist() {
     return false;
   }
 }
+var submitRecord = document.createElement("button");
+submitRecord.id = "submit-record";
+submitRecord.type = "button";
+submitRecord.className = "primary";
+submitRecord.textContent = "\u63D0\u4EA4\u5B9E\u9A8C\u8BB0\u5F55";
+submitRecord.onclick = endSession;
+var submitFooter = document.createElement("div");
+submitFooter.className = "record-submit";
+submitFooter.append(submitRecord);
+wm.windows.get("record").body.append(submitFooter);
 channel?.attach(lab);
 lab.on(() => {
   dirty = true;

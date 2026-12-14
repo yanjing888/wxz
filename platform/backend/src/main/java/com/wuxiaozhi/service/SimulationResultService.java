@@ -21,6 +21,7 @@ public class SimulationResultService {
     private final StudentExperimentAccessService access;
     private final ClassRosterService roster;
     private final ObjectMapper mapper;
+    private final OpticsSubmissionRepository archive;
     private static final List<String> IDS = List.of("orientation", "beams", "focus", "exposure", "illumination", "drum", "dark", "operation");
     private static final List<Set<Integer>> KEYS = List.of(Set.of(1), Set.of(0), Set.of(0,1,2), Set.of(1), Set.of(0,1,2), Set.of(1), Set.of(2), Set.of(0,1,2));
     private static final Set<String> UNITS = Set.of("sample", "objective", "mirror", "lamp", "eyepiece", "camera");
@@ -42,6 +43,19 @@ public class SimulationResultService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "已有更新的预习报告，请核对后重新预习");
         // Late retries must not replace a newer submitted result.
         if (previous != null && previous.path("revision").asLong() >= result.path("revision").asLong()) return (ObjectNode) previous;
+        // The user lock serializes retries. Move the previous report only when a newer one replaces it.
+        if (optics && previous != null && previous.hasNonNull("totalScore")) {
+            var old = new OpticsSubmission();
+            old.setUserId(userId);
+            old.setExperimentCode(code);
+            old.setStudentClass(previous.path("studentClass").asText());
+            old.setRevision(previous.path("revision").asLong());
+            old.setTotalScore(previous.path("totalScore").asInt());
+            old.setPassed(previous.path("passed").asBoolean());
+            old.setSyncedAt(previous.path("syncedAt").asText(""));
+            old.setReportJson(p.getSimulationResultJson());
+            archive.save(old);
+        }
         result.put("studentClass", access.assignmentClass(userId, code));
         result.put("syncedAt", LocalDateTime.now().toString());
         p.setSimulationResultJson(result.toString());
@@ -55,6 +69,13 @@ public class SimulationResultService {
         String scope = roster.scope(teacher, className);
         var students = roster.students(teacher, scope);
         if (students.isEmpty()) return List.of();
+        var history = new HashMap<Long, List<OpticsSubmissionRepository.Summary>>();
+        if (OpticsPreparation.supports(code)) {
+            for (var item : archive.findByExperimentCodeAndUserIdInOrderByRevisionAsc(
+                    code, students.stream().map(User::getId).toList())) {
+                history.computeIfAbsent(item.getUserId(), ignored -> new ArrayList<>()).add(item);
+            }
+        }
         List<ObjectNode> result = new ArrayList<>();
         for (var p : progress.findByExperimentCodeAndUserIdIn(code, students.stream().map(User::getId).toList())) {
             JsonNode saved = read(p);
@@ -70,9 +91,21 @@ public class SimulationResultService {
                 if (saved.path("version").asInt()==4) {
                     row.put("reportReady", true);
                     if (saved.has("durationSeconds")) row.set("durationSeconds", saved.get("durationSeconds"));
-                    row.put("completedSteps", 8);
-                    row.put("totalSteps", 8);
+                    row.put("completedSteps", 7);
+                    row.put("totalSteps", 7);
                 }
+                var attempts = row.putArray("attempts");
+                for (var past : history.getOrDefault(p.getUserId(), List.of())) {
+                    if (!cls.equals(past.getStudentClass())) continue;
+                    attempts.addObject().put("revision", past.getRevision()).put("score", past.getTotalScore())
+                            .put("passed", past.getPassed()).put("syncedAt", past.getSyncedAt());
+                }
+                if (saved.hasNonNull("totalScore")) {
+                    attempts.addObject().put("revision", saved.path("revision").asLong())
+                            .put("score", saved.path("totalScore").asInt()).put("passed", saved.path("passed").asBoolean())
+                            .put("syncedAt", saved.path("syncedAt").asText(""));
+                }
+                row.put("attemptCount", attempts.size());
                 row.put("hasResult", true);
             } else row.put("hasResult", false);
             result.add(row);
@@ -81,10 +114,21 @@ public class SimulationResultService {
     }
 
     public JsonNode detail(User teacher, String code, Long userId) {
+        return detail(teacher, code, userId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public JsonNode detail(User teacher, String code, Long userId, Long revision) {
         // Use the same roster and assignment-class checks as the list, including multi-class students.
         if (list(teacher, code, null).stream().noneMatch(r -> r.path("userId").asLong() == userId && r.path("hasResult").asBoolean()))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "未找到可查看的预习结果");
-        return read(progress.findByUserIdAndExperimentCode(userId, code).orElseThrow());
+        var latest = read(progress.findByUserIdAndExperimentCode(userId, code).orElseThrow());
+        if (revision == null || latest.path("revision").asLong() == revision) return latest;
+        var item = archive.findByUserIdAndExperimentCodeAndStudentClassAndRevision(
+                userId, code, latest.path("studentClass").asText(), revision)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "未找到本次预习报告"));
+        try { return mapper.readTree(item.getReportJson()); }
+        catch (Exception e) { throw new IllegalStateException("历史预习报告无法读取", e); }
     }
 
     private JsonNode read(StudentExperimentProgress p) {

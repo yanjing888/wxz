@@ -7,6 +7,13 @@
         <button autofocus @click="dialog.close()" aria-label="关闭预习报告">关闭</button>
       </div>
     </header>
+    <nav v-if="history.length" aria-label="历次仿真成绩" class="attempts">
+      <strong>共 {{ history.length }} 次</strong>
+      <button v-for="item in history" :key="item.revision" type="button" :aria-pressed="item.revision === chosen"
+        :title="item.syncedAt?.replace('T',' ').slice(0,19)" @click="selectAttempt(item.revision)">
+        第 {{ item.number }} 次 · {{ item.score }} 分 · {{ item.passed ? '通过' : '未通过' }}
+      </button>
+    </nav>
     <div class="report-content" :aria-busy="loading">
       <p v-if="loading" class="report-state" role="status">正在加载预习报告…</p>
       <p v-else-if="error" class="report-state" role="alert">{{ error }} <button @click="load">重试</button></p>
@@ -16,11 +23,18 @@
   </dialog>
 </template>
 <script setup>
-import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { teacherApi } from '../../api'
 const props = defineProps({ row: { type: Object, required: true }, experimentCode: { type: String, required: true } })
 const emit = defineEmits(['close'])
 const dialog = ref(null), preview = ref(null), loading = ref(true), error = ref(''), incomplete = ref(''), downloadUrl = ref('')
+const history = computed(() => (props.row.simulation?.attempts || [])
+  .map((item, i) => ({ ...item, number:i+1 })).reverse())
+const chosen = ref(history.value[0]?.revision)
+function selectAttempt(revision) {
+  chosen.value = revision
+  load()
+}
 let sequence = 0
 function clearDownload() {
   if (downloadUrl.value) URL.revokeObjectURL(downloadUrl.value)
@@ -40,7 +54,7 @@ async function load() {
   clearDownload(); preview.value?.replaceChildren()
   loading.value = true; error.value = ''; incomplete.value = ''
   try {
-    const { data } = await teacherApi.simulationResult(row.userId, props.experimentCode)
+    const { data } = await teacherApi.simulationResult(row.userId, props.experimentCode, chosen.value)
     if (current !== sequence) return
     const optics = data?.version === 4
     if (!optics && (!data?.quizConfirmed || !data?.challenge)) {
@@ -75,14 +89,16 @@ function downloadReport() {
   if (!downloadUrl.value) return
   const link = document.createElement('a')
   const name = String(props.row.username || props.row.userId).replace(/[\\/:*?"<>|]/g, '_')
-  link.href = downloadUrl.value; link.download = `仿真预习报告-${name}.docx`; link.click()
+  link.href = downloadUrl.value
+  const number = history.value.find(item => item.revision === chosen.value)?.number
+  link.download = `仿真预习报告-${name}${number ? '-第'+number+'次' : ''}.docx`; link.click()
 }
 function onBackdrop(event) {
   if (event.target !== dialog.value) return
   const r = dialog.value.getBoundingClientRect()
   if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.value.close()
 }
-watch(() => [props.row.userId, props.row.studentClass, props.experimentCode], load)
+watch(() => [props.row.userId, props.row.studentClass, props.experimentCode], () => selectAttempt(history.value[0]?.revision))
 onMounted(() => { dialog.value.showModal(); load() })
 onBeforeUnmount(() => { sequence++; clearDownload(); dialog.value?.close() })
 </script>
@@ -95,4 +111,6 @@ button{font-size:13px;padding:7px 12px;border:1px solid #cbd5e1;border-radius:6p
 .report-content{flex:1;min-height:0;overflow:auto}.report-state{padding:64px 20px;text-align:center;font-size:14px;color:#475569}.report-state button{margin-left:10px}
 .docx-preview{min-height:100%;width:max-content;min-width:100%}.docx-preview :deep(.prep-docx-wrapper){padding:24px;background:#edf0f5}.docx-preview :deep(section.prep-docx){margin:0 auto 24px;box-shadow:0 2px 12px #0f172a18}
 @media(max-width:600px){header{padding:12px;gap:10px}.header-actions{gap:6px}h2{font-size:16px}button{padding:6px 8px}.docx-preview :deep(.prep-docx-wrapper){padding:12px}}
+.attempts{display:flex;gap:8px;align-items:center;overflow-x:auto;flex:none;white-space:nowrap;padding:10px 18px;background:white;border-top:1px solid #e2e8f0;font-size:13px}
+.attempts button[aria-pressed=true]{background:#eeedff;border-color:#6a60ee;color:#3933ac}
 </style>

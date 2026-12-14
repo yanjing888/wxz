@@ -21,7 +21,9 @@
           <div><dt>测量记录</dt><dd>{{ selected.recordCount ?? empty }} 次</dd></div>
           <div><dt>违规操作</dt><dd>{{ selected.violationCount ?? empty }} 次</dd></div>
         </dl>
-        <table>
+        <p class="feedback">{{ selected.passed ? '本次已通过。可在预习报告中核对每项得分。' : '本次未通过。请查看预习报告，核对未完成的操作后重新实验。' }}</p>
+        <button type="button" class="action" :aria-expanded="preview" @click="preview = !preview">{{ preview ? '收起报告' : '预习报告' }}</button>
+        <table v-show="preview">
           <thead><tr><th>评分项</th><th>完成情况</th><th>得分 / 满分</th></tr></thead>
           <tbody>
             <tr v-for="step in rubricRows(selected.rubric)" :key="step.label">
@@ -58,6 +60,7 @@ defineEmits(['start', 'close'])
 const empty = '—'
 const breakdown = ref(null)
 const selectedId = ref(null)
+const preview = ref(false)
 const selected = computed(() => props.attempts.find(row => row.id === selectedId.value) || props.attempts[0])
 const best = computed(() => bestAttempt(props.attempts))
 function select(row) {
@@ -110,4 +113,5 @@ time { grid-column:1/-1; }
   td,th { font-size:13px; }
   th:not(:first-child),td:not(:first-child) { padding-left:8px; }
 }
+.feedback{font-size:14px;line-height:1.65;color:#475569;margin:12px 0}
 </style>

@@ -28,7 +28,7 @@ class OpticsPreparationTest {
             var users=mock(UserRepository.class);
             var roster=mock(ClassRosterService.class);
             var access=mock(StudentExperimentAccessService.class);
-            var service=new SimulationResultService(repo,users,access,roster,mapper);
+            var service=new SimulationResultService(repo,users,access,roster, mapper, mock(com.wuxiaozhi.repository.OpticsSubmissionRepository.class));
             User student=new User(),teacher=new User();
             student.setId(7L);
             when(users.lockById(7L)).thenReturn(Optional.of(student));
