@@ -1,0 +1,7 @@
+{
+  "id": "newton_rings",
+  "name": "牛顿环 · 测定平凸透镜曲率半径",
+  "entry": "optics/index.html?mode=rings",
+  "mode": "preparation",
+  "schemaVersion": 4
+}

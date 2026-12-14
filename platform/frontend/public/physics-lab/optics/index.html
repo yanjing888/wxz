@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>物小智 · 等厚干涉</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="../gamma/lab.css">
+<link rel="stylesheet" href="../gamma/theme.css">
+<link rel="stylesheet" href="../gamma/src/glass.css">
+<link rel="stylesheet" href="../gamma/src/workspace-polish.css">
+<link rel="stylesheet" href="../gamma/src/scrollbars.css">
+<link rel="stylesheet" href="../gamma/src/student-ui.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body>
+<div class="application" id="application">
+<header class="application-title">
+  <h1></h1>
+  <nav class="menubar" aria-label="实验程序菜单">
+    <details class="menu"><summary>实验</summary><div>
+      <button data-open="optic">目镜视场</button><button data-open="drum">鼓轮读数</button>
+      <button data-open="record">实验数据表格</button><button id="current-work">当前任务</button>
+      <button data-stop>结束实验</button>
+    </div></details>
+    <details class="menu"><summary id="view-menu">视图</summary><div>
+      <button data-view="-3">实验室全景</button><button data-view="-1">实验桌</button>
+      <button data-view="-2">俯视实验台</button><button data-view="-4">仪器局部</button>
+      <button data-open="instruments">实验仪器</button><button data-open="tips">实验提示</button><button data-open="steps">实验步骤</button>
+      <button id="restore">恢复底部排列</button><button id="hide-tools">收起辅助窗口</button>
+    </div></details>
+    <details class="menu"><summary>帮助</summary><div>
+      <button data-open="help">操作说明　F1</button><button data-open="rules">注意事项</button>
+    </div></details>
+    <div class="workspace-tools" aria-label="实验工作区布局">
+      <button data-layout="floating" data-short="浮动"><span>场景浮动</span></button>
+      <button data-layout="compare" data-short="并排"><span>并排记录</span></button>
+      <button data-layout="expanded" data-short="铺满"><span>铺满场景</span></button>
+    </div>
+    <span id="run-state">准备实验</span>
+  </nav>
+  <div class="application-actions">
+    <button class="attention" data-open="rules">注意事项</button>
+    <a href="../index.html">实验目录</a>
+    <button id="fullscreen" type="button" aria-pressed="false">
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7 3H3v4M13 3h4v4M3 13v4h4M17 13v4h-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span id="fullscreen-label">全屏</span>
+    </button>
+  </div>
+</header>
+<main class="work-area">
+  <div id="scene"><div id="loading" role="status">正在载入光学实验室…</div></div>
+  <aside class="session-clock"><span id="clock-label">实验已进行：</span><output><time>00:00:00</time></output>
+    <div><button id="records" data-open="record">记录数据</button><button id="clock-stop" data-stop>结束实验</button></div></aside>
+  <div id="layer" class="window-layer"></div>
+</main>
+<nav class="window-taskbar" aria-label="打开的实验窗口"><div id="window-tasks"></div></nav>
+<div class="statusbar">
+  <span id="message">左键拖动旋转 · 右键拖动平移 · 滚轮缩放</span>
+  <span id="device">光源关闭</span><span id="status"></span><span id="save-state"></span>
+</div>
+<dialog id="confirm-end"><h2>结束实验</h2><p></p><form method="dialog"><button class="primary" value="ok">确认</button><button value="cancel">返回实验</button></form></dialog>
+</div>
+<script>
+if(location.protocol==='file:'){
+  const model=document.createElement('script')
+  model.src=new URLSearchParams(location.search).get('mode')==='wedge'?'offline-wedge.js':'offline-rings.js'
+  model.onload=()=>{
+    const app=document.createElement('script')
+    app.src='offline-runtime.js'
+    document.body.append(app)
+  }
+  model.onerror=()=>document.querySelector('#loading').textContent='请从完整的 physics-lab 目录打开练习。'
+  document.body.append(model)
+}else import('./app.js')
+</script>
+</body></html>

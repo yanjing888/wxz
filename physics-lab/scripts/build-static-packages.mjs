@@ -18,6 +18,10 @@ for(const kind of ['gamma','relativity']){
  console.log(`完整静态实验包：${fileURLToPath(local)}`);
 }
 if(syncPlatform){
+ await cp(new URL('optics/',root),new URL('optics/',platform),{recursive:true,filter:path=>!/[\\/]offline-/.test(path)});
+ for(const file of ['three.module.js','three.core.js','GLTFLoader.js','OrbitControls.js','utils/BufferGeometryUtils.js','LICENSE-three.txt']){
+  await cp(new URL('vendor/'+file,root),new URL('vendor/'+file,platform));
+ }
  for(const name of ['index.html','experiments.json','lab.css','theme.css'])await cp(new URL(name,root),new URL(name,platform));
  await mkdir(new URL('src/',platform),{recursive:true});
  for(const name of ['scrollbars.css','platform-bridge.js','platform-session.css'])await cp(new URL('src/'+name,root),new URL('src/'+name,platform));

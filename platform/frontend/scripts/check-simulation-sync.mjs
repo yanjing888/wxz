@@ -15,17 +15,19 @@ assert.notEqual(payload.answers[0].selected, state.answers[0].selected)
 
 const source = (await readFile(new URL('../src/views/experiment/SimulationPrepView.vue', import.meta.url), 'utf8')).split('<script setup>')[1].split('</script>')[0].replace(/^import .*$/gm, '')
 const retryCallbacks = []
-const calls = [], sourceWindow = {}, window = { location: { origin: 'http://local' }, dispatchEvent() {} }
+const calls = [], replies = [], sourceWindow = { postMessage(message, origin) { replies.push({ message, origin }) } }, window = { location: { origin: 'http://local' }, dispatchEvent() {} }
 const context = vm.createContext({
   setTimeout: (callback, delay) => { retryCallbacks.push({ callback, delay }); return 1 }, clearTimeout() {},
   ref: value => ({ value }), computed: getter => ({ get value() { return getter() } }), onMounted() {}, onUnmounted() {}, watch() {},
   useRoute: () => ({ params: { code: 'newton_rings' } }), useRouter: () => ({ push() {} }), window,
   CustomEvent: class {}, studentExperimentApi: { saveSimulationResult(code, result) { return new Promise((resolve, reject) => calls.push({ code, result, resolve, reject })) } },
-  sourceWindow, assert,
+  sourceWindow, assert, URL, localStorage: { getItem: () => '7' },
 })
-vm.runInContext(source + '\nframeRef.value = { contentWindow: sourceWindow };', context)
-const send = (revision, source = 'sourceWindow', origin = 'http://local') => vm.runInContext(`onFrameMessage({ origin: '${origin}', source: ${source}, data: { type: 'wxz-simulation-result', experiment: 'newton_rings', result: { version: 3, revision: ${revision} } } })`, context)
+vm.runInContext(source + '\nframeRef.value = { contentWindow: sourceWindow }; simulationUrl.value = "http://local/physics-lab/optics/index.html?mode=rings&student=7";', context)
+const send = (revision, source = 'sourceWindow', origin = 'http://local', version = 4, experiment = 'newton_rings') => vm.runInContext(`onFrameMessage({ origin: '${origin}', source: ${source}, data: { type: 'wxz-simulation-result', experiment: 'newton_rings', result: { version: ${version}, experiment: '${experiment}', revision: ${revision} } } })`, context)
 const settle = async () => { await Promise.resolve(); await Promise.resolve() }
+send(1, 'sourceWindow', 'http://local', 3)
+send(1, 'sourceWindow', 'http://local', 4, 'air_wedge_thickness')
 send(1, '{}'); send(1, 'sourceWindow', 'http://other'); assert.equal(calls.length, 0)
 send(1); calls[0].reject(new Error('offline')); await settle()
 assert.equal(vm.runInContext('syncError.value', context), true)
@@ -35,11 +37,18 @@ assert.equal(retryCallbacks.length, 1)
 assert.equal(retryCallbacks[0].delay, 10000)
 retryCallbacks[0].callback()
 send(2) // The next submitted result must survive an in-flight retry.
-calls[1].resolve({ data: { passed: false } }); await settle()
+calls[1].resolve({ data: { ...calls[1].result, passed: false } }); await settle()
 assert.equal(calls.length, 3)
 assert.equal(calls[2].result.revision, 2)
-calls[2].resolve({ data: { passed: true } }); await settle()
+calls[2].resolve({ data: { ...calls[2].result, passed: true } }); await settle()
 assert.equal(vm.runInContext('pendingResult', context), null)
+assert.equal(replies.length, 2)
+assert.equal(replies[1].origin, 'http://local')
+assert.equal(replies[1].message.type, 'wxz-optics-saved')
+assert.equal(replies[1].message.result.revision, 2)
+vm.runInContext('localStorage.getItem = () => "8"', context)
+send(3)
+assert.equal(calls.length, 3, 'cannot submit another student’s draft')
 assert.equal(vm.runInContext('simulationCompleted.value', context), true)
 console.log('PASS: bounded submission, trusted iframe messages, offline retry, queued latest result, server-confirmed completion')
 

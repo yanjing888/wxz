@@ -27,14 +27,19 @@ public class SimulationResultService {
 
     @Transactional
     public ObjectNode save(Long userId, String code, JsonNode input) {
-        if (!"newton_rings".equals(code)) throw bad("该实验暂不支持仿真结果同步");
+        if (!OpticsPreparation.supports(code)) throw bad("该实验暂不支持仿真结果同步");
         users.lockById(userId).orElseThrow(() -> bad("用户不存在"));
         access.requireAssignedIfStudent(userId, code);
-        ObjectNode result = normalize(input);
+        boolean optics = input != null && input.path("version").asInt()==4;
+        if (!optics && !"newton_rings".equals(code)) throw bad("请使用新版仿真");
+        if (optics) access.requireCurrentIfStudent(userId, code);
+        ObjectNode result = optics ? OpticsPreparation.grade(code, input, mapper) : normalize(input);
         var p = progress.findByUserIdAndExperimentCode(userId, code).orElseGet(() -> {
             var value = new StudentExperimentProgress(); value.setUserId(userId); value.setExperimentCode(code); return value;
         });
         JsonNode previous = read(p);
+        if (optics && previous != null && previous.path("revision").asLong() > result.path("revision").asLong())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "已有更新的预习报告，请核对后重新预习");
         // Late retries must not replace a newer submitted result.
         if (previous != null && previous.path("revision").asLong() >= result.path("revision").asLong()) return (ObjectNode) previous;
         result.put("studentClass", access.assignmentClass(userId, code));
@@ -62,6 +67,12 @@ public class SimulationResultService {
                 for (String key : List.of("knowledgeScore", "challengeScore", "totalScore", "passed", "quizDone", "syncedAt")) row.set(key, saved.get(key));
                 long startedAt = saved.path("startedAt").asLong();
                 if (startedAt > 0) row.put("startedAt", startedAt);
+                if (saved.path("version").asInt()==4) {
+                    row.put("reportReady", true);
+                    if (saved.has("durationSeconds")) row.set("durationSeconds", saved.get("durationSeconds"));
+                    row.put("completedSteps", 8);
+                    row.put("totalSteps", 8);
+                }
                 row.put("hasResult", true);
             } else row.put("hasResult", false);
             result.add(row);

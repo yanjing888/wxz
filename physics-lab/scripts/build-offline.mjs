@@ -3,6 +3,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const require=createRequire(new URL('../../platform/frontend/package.json',import.meta.url));
 const {build}=require('esbuild');
+await import('./build-optics.mjs');
 for(const kind of ['gamma','relativity']){
  const root=new URL(`../${kind}/`,import.meta.url);
  const options={absWorkingDir:fileURLToPath(root),entryPoints:['src/experiment.js'],bundle:true,format:'esm',target:'es2022',write:false,alias:{three:fileURLToPath(new URL('vendor/three.module.js',root))}};

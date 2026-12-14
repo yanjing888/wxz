@@ -42,16 +42,18 @@ async function load() {
   try {
     const { data } = await teacherApi.simulationResult(row.userId, props.experimentCode)
     if (current !== sequence) return
-    if (!data?.quizConfirmed || !data?.challenge) {
+    const optics = data?.version === 4
+    if (!optics && (!data?.quizConfirmed || !data?.challenge)) {
       incomplete.value = '学生尚未最终确认预习题或提交成像挑战，预习报告暂未生成。'
       return
     }
     const [{ createReportDocx }, { renderAsync }] = await Promise.all([
-      import(/* @vite-ignore */ `${import.meta.env.BASE_URL}newton-rings-simulation/student-report-docx.js`),
+      optics ? import('../../utils/opticsReport') :
+        import(/* @vite-ignore */ `${import.meta.env.BASE_URL}newton-rings-simulation/student-report-docx.js`),
       import('docx-preview'),
     ])
     if (current !== sequence) return
-    const blob = await createReportDocx(reportData(data, row))
+    const blob = await createReportDocx(optics ? { data, row } : reportData(data, row))
     if (current !== sequence) return
     downloadUrl.value = URL.createObjectURL(blob)
     // Preview and download share the exact same DOCX bytes. Render off-screen

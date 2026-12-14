@@ -92,7 +92,7 @@
               </time>
               <span v-else class="missing">—</span>
             </td>
-            <td v-if="standalone" class="duration" data-label="仿真用时">{{ duration(row.latest?.durationSeconds) }}</td>
+            <td v-if="showSimulationDuration" class="duration" data-label="仿真用时">{{ duration(standalone ? row.latest?.durationSeconds : row.simulation?.durationSeconds) }}</td>
             <td class="simulation-progress" data-label="仿真进度">
               <button v-if="row.latest" class="lab-attempt" :aria-label="row.studentName + '的最近仿真进度'" @click="emit('lab-detail', row, row.latest)">
                 <span>第 {{ row.latest.attemptNo }} 次 · {{ statusLabels[row.latestStatus] }}</span>
@@ -114,7 +114,7 @@
             </td>
             <td class="prep-analysis" data-label="预习分析">
               <button v-if="standalone ? row.latest : row.simulation?.hasResult" class="prep-state" :aria-label="row.studentName + '的预习分析'"
-                @click="standalone ? emit('lab-detail', row, row.latest) : emit('simulation', row)">查看详情</button>
+                @click="standalone ? emit('lab-detail', row, row.latest) : emit('simulation', row)">{{ row.simulation?.reportReady ? '预习报告' : '查看详情' }}</button>
               <span v-else class="missing" :title="simulationError || undefined">—</span>
             </td>
             <td class="date-cell group-start labStart" data-label="实验开始" data-group="实验过程">
@@ -184,6 +184,7 @@ import { duration, statusLabels } from '../../utils/physicsLabResults.js'
 const props = defineProps({ rows: { type: Array, default: () => [] }, standalone: Boolean, hasSimulation: Boolean, loading: Boolean, exporting: String, exportError: String, simulationError: String, loadError: String })
 const emit = defineEmits(['review', 'review-all', 'export-grades', 'export-reports', 'process', 'download', 'refresh', 'simulation', 'lab-detail', 'assign'])
 // A simulation attempt, a hands-on session and a submitted report have separate clocks.
+const showSimulationDuration = computed(() => props.standalone || props.rows.some(row => row.simulation?.durationSeconds != null))
 const groups = computed(() => [
   { key: 'student', label: '学生信息', icon: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1', columns: [
     { key: 'identity', label: '姓名 / 学号', width: 132 },
@@ -191,7 +192,7 @@ const groups = computed(() => [
   ] },
   { key: 'simulation', label: '仿真预习', icon: 'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 21h8 M12 18v3 M10 8l5 3-5 3Z', columns: [
     { key: 'simulation-time', label: '仿真开始', sort: 'simulationStartedAt', width: 94 },
-    ...(props.standalone ? [{ key: 'simulation-duration', label: '仿真用时', width: 78 }] : []),
+    ...(showSimulationDuration.value ? [{ key: 'simulation-duration', label: '仿真用时', width: 78 }] : []),
     { key: 'progress', label: '仿真进度', width: props.standalone ? 116 : 98 },
     { key: 'simulation-score', label: '仿真总分', sort: 'totalScore', title: '仿真总分（满分 100）', width: 86 },
     { key: 'analysis', label: '预习分析', width: 80 }

@@ -1,7 +1,29 @@
 {
   "schemaVersion": 1,
   "experiments": [
-    {"id":"gamma","name":"γ射线吸收实验","entry":"gamma/index.html","manifest":"gamma/experiment.json"},
-    {"id":"relativity","name":"相对论效应实验","entry":"relativity/index.html","manifest":"relativity/experiment.json"}
+    {
+      "id": "gamma",
+      "name": "γ射线吸收实验",
+      "entry": "gamma/index.html",
+      "manifest": "gamma/experiment.json"
+    },
+    {
+      "id": "relativity",
+      "name": "相对论效应实验",
+      "entry": "relativity/index.html",
+      "manifest": "relativity/experiment.json"
+    },
+    {
+      "id": "newton_rings",
+      "name": "牛顿环 · 测定平凸透镜曲率半径",
+      "entry": "optics/index.html?mode=rings",
+      "manifest": "optics/newton_rings.json"
+    },
+    {
+      "id": "air_wedge_thickness",
+      "name": "空气劈尖干涉 · 测量薄片厚度",
+      "entry": "optics/index.html?mode=wedge",
+      "manifest": "optics/air_wedge_thickness.json"
+    }
   ]
 }
