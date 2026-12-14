@@ -1,67 +1,64 @@
 <template>
-  <div class="ai-analysis" :class="{ 'is-placeholder': !reviewing }" :aria-hidden="!reviewing" :role="reviewing ? 'status' : undefined" :aria-live="reviewing ? 'polite' : 'off'">
-    <div class="analysis-heading"><span class="analysis-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><strong>正在生成报告预评…</strong><span class="elapsed" aria-hidden="true">{{ elapsedSeconds }}s</span></div>
-    <div class="analysis-body">
-      <div class="report-scan" aria-hidden="true"><svg viewBox="0 0 56 68" fill="none"><path d="M10 3h25l11 11v49H10zM35 3v12h11M18 24h20M18 31h16M18 38h20M18 45h12M18 54l6-5 6 3 8-9"/></svg><span></span></div>
-      <div class="analysis-copy"><p>结合实验报告生成评分与评语</p><div>实验内容 · 数据与结论 · 评语建议</div></div>
+  <div class="ai-analysis" role="status">
+    <div class="analysis-heading">
+      <strong>{{ elapsedSeconds >= 30 ? '报告仍在分析，请稍候' : '正在生成报告预评' }}</strong>
+      <span class="elapsed" aria-hidden="true">已用 {{ elapsedSeconds }} 秒</span>
     </div>
-    <div class="analysis-track" aria-hidden="true"><span></span></div>
-    <p class="analysis-note">{{ elapsedSeconds >= 30 ? '本次分析耗时较长，请继续等待结果返回。' : '预评生成中，结果将自动显示。' }}<br>AI 建议需由教师审核确认。</p>
+    <div class="report-scan" aria-hidden="true">
+      <div v-for="(topic, i) in topics" :key="topic" class="report-row" :class="{ active: i === focus }">
+        <span>{{ topic }}</span>
+        <div class="report-lines"><i /><i /></div>
+      </div>
+      <div class="scan-band" :style="{ transform: 'translateY(' + focus * 100 + '%)' }">
+        <span :key="focus" />
+      </div>
+    </div>
+    <div class="analysis-track" aria-hidden="true"><span /></div>
+    <p class="analysis-note">预评结果需由教师审核确认。</p>
   </div>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 
-const props = defineProps({ reviewing: Boolean })
-const elapsedSeconds = ref(0)
-
-watch(() => props.reviewing, (reviewing, _, onCleanup) => {
-  elapsedSeconds.value = 0
-  if (!reviewing) return
-  const startedAt = Date.now()
-  const timer = setInterval(() => {
-    elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000)
-  }, 1000)
-  onCleanup(() => clearInterval(timer))
-}, { immediate: true })
+// Cycle the visual focus only. The review API returns a single final result.
+const topics = ['实验内容', '数据处理', '分析与结论']
+const startedAt = Date.now()
+const elapsed = ref(0)
+const elapsedSeconds = computed(() => Math.floor(elapsed.value / 1000))
+const focus = computed(() => Math.floor(elapsed.value / 1400) % topics.length)
+const timer = setInterval(() => { elapsed.value = Date.now() - startedAt }, 200)
+onUnmounted(() => clearInterval(timer))
 </script>
 
 <style scoped>
-.ai-analysis { margin-top: 12px; padding: 12px; border-radius: 6px; background: #f5f6ff; color: #334155; }
-.analysis-heading { display: flex; align-items: center; gap: 8px; }
-.analysis-heading strong { font-size: 13px; font-weight: 600; }
-.elapsed { margin-left: auto; color: #64748b; font-size: 12px; font-variant-numeric: tabular-nums; }
-.analysis-wave { display: flex; align-items: center; gap: 2px; height: 18px; }
-.analysis-wave i { width: 3px; height: 12px; border-radius: 2px; background: #6366f1; animation: analysis-wave 1.1s ease-in-out infinite alternate; }
-.analysis-wave i:nth-child(2), .analysis-wave i:nth-child(4) { animation-delay: -.4s; }
-.analysis-wave i:nth-child(3) { animation-delay: -.8s; }
-.analysis-body { display: flex; align-items: center; gap: 12px; margin: 14px 0; }
-.report-scan { position: relative; width: 48px; height: 58px; flex-shrink: 0; overflow: hidden; }
-.report-scan svg { width: 100%; height: 100%; stroke: #818cf8; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.report-scan > span { position: absolute; top: 0; left: 6px; right: 5px; height: 2px; background: #4f46e5; animation: report-scan 2.5s ease-in-out infinite; }
-.analysis-copy { min-width: 0; font-size: 12px; line-height: 1.7; color: #475569; }
-.analysis-copy p { margin: 0 0 6px; font-size: 12px; color: #334155; }
+.ai-analysis { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: #f5f6ff; color: #334155; }
+.analysis-heading { display: flex; align-items: center; justify-content: space-between; line-height: 20px; }
+.analysis-heading strong { font-size: 14px; color: #3730a3; }
+.elapsed { color: #475569; font-size: 12px; font-variant-numeric: tabular-nums; }
+.report-scan { position: relative; isolation: isolate; margin: 8px 0; overflow: hidden; border-radius: 5px; background: #fff; }
+.report-row { height: 32px; display: flex; align-items: center; gap: 12px; padding: 0 12px; color: #526077; font-size: 12px; }
+.report-row span { width: 5em; flex: none; }
+.report-row.active { color: #3730a3; font-weight: 600; }
+.report-lines { flex: 1; display: grid; gap: 5px; }
+.report-lines i { height: 4px; background: #e2e8f0; border-radius: 3px; }
+.report-lines i:last-child { width: 72%; }
+.report-row:nth-child(2) i:first-child { width: 82%; }
+.report-row:nth-child(2) i:last-child { width: 95%; }
+.report-row:nth-child(3) i:last-child { width: 54%; }
+.active i { background: #818cf8; transform-origin: left; animation: write-line .55s ease-out both; }
+.active i:last-child { animation-delay: .52s; }
+.scan-band { position: absolute; inset: 0 0 auto; height: 32px; overflow: hidden; z-index: -1; background: #e0e7ff; border-left: 3px solid #4f46e5; transition: transform .25s ease-out; }
+.scan-band span { display: block; width: 100%; height: 100%; background: #c7d2fe; border-right: 2px solid #6366f1; animation: scan 1.4s linear both; }
 .analysis-track { height: 3px; overflow: hidden; background: #e0e7ff; border-radius: 3px; }
-.analysis-track span { display: block; width: 35%; height: 100%; background: #6366f1; animation: analysis-travel 1.8s ease-in-out -.35s infinite; }
-.analysis-note { margin: 9px 0 0; font-size: 12px; line-height: 1.7; color: #475569; }
-@keyframes analysis-wave { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
-@keyframes report-scan { 0%, 100% { transform: translateY(10px); } 50% { transform: translateY(49px); } }
-@keyframes analysis-travel { from { transform: translateX(-110%); } to { transform: translateX(390%); } }
-@keyframes analysis-pulse { from { opacity: .45; } to { opacity: 1; } }
+.analysis-track span { display: block; width: 35%; height: 100%; background: #6366f1; animation: travel 1.4s ease-in-out infinite alternate; }
+.analysis-note { margin: 7px 0 0; font-size: 12px; line-height: 20px; color: #475569; }
+@keyframes write-line { from { transform: scaleX(.02); } to { transform: scaleX(1); } }
+@keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes travel { from { transform: translateX(0); } to { transform: translateX(186%); } }
 @media (prefers-reduced-motion: reduce) {
-  .analysis-wave i, .report-scan > span, .analysis-track span {
-    animation-name: analysis-pulse;
-    animation-duration: 1.4s;
-    animation-direction: alternate;
-  }
-  .report-scan > span { top: 28px; }
+  .scan-band { transition: none; }
+  .scan-band span, .active i, .analysis-track span { animation: none; }
   .analysis-track span { margin: auto; }
 }
-/* Preserve the analysis layout's natural height in every review state. */
-.ai-analysis.is-placeholder { visibility: hidden; pointer-events: none; }
-/* Start each animation on request, never while reserving space. */
-.is-placeholder .analysis-wave i,
-.is-placeholder .report-scan > span,
-.is-placeholder .analysis-track span { animation: none; }
 </style>

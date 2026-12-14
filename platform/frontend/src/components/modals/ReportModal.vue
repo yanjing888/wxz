@@ -20,7 +20,7 @@
           <div v-else-if="reviewComment || reviewText" class="chat-md surface-card rounded-2xl p-5" v-html="renderMd(reviewComment || reviewText)" />
         </section>
       </div>
-      <ReportReviewProgress v-if="reviewing" reviewing class="mx-4 mb-3 shrink-0" />
+      <ReportReviewProgress v-if="reviewing" class="mx-4 mb-3 shrink-0" />
       <div class="p-4 border-t border-line-soft bg-surface-soft flex justify-end gap-3 shrink-0">
         <button
           type="button"
