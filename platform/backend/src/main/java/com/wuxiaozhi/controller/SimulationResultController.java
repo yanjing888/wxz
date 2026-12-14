@@ -27,7 +27,7 @@ public class SimulationResultController {
         return results.list(teachers.requireTeacher(AuthSupport.currentUserId(auth)), experimentCode, className);
     }
     @GetMapping("/api/teacher/simulation-results/{userId}")
-    public JsonNode detail(@PathVariable Long userId, @RequestParam String experimentCode, Authentication auth) {
-        return results.detail(teachers.requireTeacher(AuthSupport.currentUserId(auth)), experimentCode, userId);
+    public JsonNode detail(@PathVariable Long userId, @RequestParam String experimentCode, @RequestParam(required=false) Long revision, Authentication auth) {
+        return results.detail(teachers.requireTeacher(AuthSupport.currentUserId(auth)), experimentCode, userId, revision);
     }
 }

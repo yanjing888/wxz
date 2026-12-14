@@ -99,6 +99,7 @@
                 <PhysicsLabProgress :attempt="row.latest" />
               </button>
               <template v-else>
+                <button v-if="row.simulation?.attemptCount" class="attempt-count" @click="emit('simulation', row)">已提交 {{ row.simulation.attemptCount }} 次</button>
                 <span :class="progressClass(row.simulation)">{{ progressLabel(row.simulation) }}</span>
                 <PhysicsLabProgress v-if="row.simulation?.totalSteps > 0 && row.simulation.completedSteps != null" :attempt="row.simulation" />
               </template>
@@ -109,7 +110,7 @@
                 <span>第 {{ row.best.attemptNo }} 次计分</span>
               </button>
               <button v-else-if="row.simulation?.hasResult && row.simulation.totalScore != null" class="lab-score" title="查看仿真详情"
-                :aria-label="row.studentName + '的仿真详情'" @click="emit('simulation', row)">{{ row.simulation.totalScore }}</button>
+                :aria-label="row.studentName + '的仿真详情'" @click="emit('simulation', row)">{{ row.simulation.totalScore }}<span v-if="row.simulation.attemptCount > 1">最近一次</span></button>
               <span v-else :class="{ missing: row.simulation?.totalScore == null }">{{ row.simulation?.totalScore ?? '—' }}</span>
             </td>
             <td class="prep-analysis" data-label="预习分析">
@@ -543,4 +544,6 @@ td.actions { padding: 6px 3px; }
   td.teacher, td.ai { grid-column: span 3; }
 }
 @media (max-width: 1100px) { .report-table-page { margin: 10px; } }
+.attempt-count{display:block;margin:0 auto 3px;padding:0 3px;color:#4744b4;background:transparent;border:0;font-size:12px;cursor:pointer;white-space:nowrap}
+.attempt-count:hover{text-decoration:underline}
 </style>

@@ -1,3 +1,4 @@
+import {createSessionConfirmation} from '../gamma/src/session-confirmation.js'
 import {createWorkspace} from '../gamma/src/workspace.js'
 import {illustration} from './icons.js'
 import {codes,course,targets,analysis,report,formatTime} from './course.js'
@@ -37,7 +38,7 @@ function tick(){
   last=now
   s.durationSeconds=Math.floor((s.elapsed||0)/1000)
   $('#run-state').textContent=s.step===7?'实验已结束':scene?'实验进行中':'准备实验'
-  $('#clock-stop').textContent=s.step===7?'查看报告':'结束实验'
+  $('#clock-stop').textContent=s.step===7?'查看成绩':'结束实验'
   $('#save-state').textContent='已记录 '+s.readings.length+' / '+goals.length+' 个位置'
   $('#device').textContent=s.power?'光源开启':'光源关闭'
   $('time').textContent=formatTime(s.durationSeconds)
@@ -102,9 +103,9 @@ const guideText=`<h2>显微镜操作</h2><p>单击实验仪器窗口里的部件
 wm.create('help','操作说明',guideText,{width:460,height:360})
 wm.create('rules','注意事项',`<h2>开始前</h2><p>手持样品边框，避免触碰玻璃。安放并固定样品后收起底镜，调节半反镜和目镜，再缓慢上调镜筒。</p>
   <h2>测量中</h2><p>${w?'保持横叉丝与暗纹平行。每组测量暗纹区间的起止位置和间隔数，再测交棱和薄片位置。':'将暗斑移到叉丝中心，沿直径从左侧第 12 级依次测至第 5 级，跨过中心，再按相反级序读右侧。'} 同一段内保持测量方向不变。改变方向后，先退到测点外再正向逼近，消除空程影响。</p>
-  <h2>结束时</h2><p>先关闭钠光灯，收好样品并整理台面。完成预习报告后，${online?'提交成绩并等候平台确认。':'可查看练习评分。独立练习不计入平台成绩。'}</p>`,{width:490,height:390})
+  <h2>结束时</h2><p>先关闭钠光灯，收好样品并整理台面。点击「提交实验记录」或「结束实验」，确认后查看本次成绩和预习报告。</p>`,{width:490,height:390})
 $('#hide-tools').onclick=()=>wm.minimizeAll()
-$('#current-work').onclick=()=>open([1,5,7].includes(s.step)?'sheet':s.step===4?'drum':'tips')
+$('#current-work').onclick=()=>s.step===7?showResult():open([1,5].includes(s.step)?'sheet':s.step===4?'drum':'tips')
 const menus=[...document.querySelectorAll('.menu')]
 function closeMenus(except){
   for(const m of menus)if(m!==except)m.open=false
@@ -118,20 +119,56 @@ document.addEventListener('fullscreenchange',()=>{
   $('#fullscreen').setAttribute('aria-pressed',String(!!document.fullscreenElement))
   $('#fullscreen-label').textContent=document.fullscreenElement?'退出全屏':'全屏'
 })
-const confirmEnd=$('#confirm-end')
+const scoreDialog=$('#score-dialog')
+const endPrompt=createSessionConfirmation($('#application'),()=>{
+  if(s.step!==6||action()||scene?.isCarrying())return
+  next()
+  submit()
+})
 function finish(){
-  if(s.step===7)return open('sheet')
-  const ready=s.step===6&&!action()
-  confirmEnd.querySelector('p').textContent=ready?'确认读数和计算结果无误后结束计时，查看预习报告。':`当前为「${c.steps[s.step]}」。完成测量、计算和仪器复原后才能结束。进度已保存在本机，可稍后继续。`
-  confirmEnd.querySelector('.primary').textContent=ready?'确认结束':'回到当前步骤'
-  confirmEnd.returnValue=''
-  confirmEnd.showModal()
+  if(s.step===7)return showResult()
+  const ready=s.step===6&&!action()&&!scene?.isCarrying()
+  $('#end-confirm-description').textContent=ready
+    ?'请确认实验数据已记录完整、正确。确认后将停止计时并'+(online?'提交本次实验记录。':'显示练习评分。')
+    :`当前为「${c.steps[s.step]}」。${s.step===6?'请关闭钠光灯，收回样品，单击载物台完成整理。':'请先完成测量、计算和仪器复原。'}进度已保存在本机。`
+  $('#confirm-end-session').hidden=!ready
+  $('#confirm-end-session').textContent='结束并提交'
+  endPrompt.show()
 }
-confirmEnd.onclose=()=>{
-  if(confirmEnd.returnValue!=='ok')return
-  if(s.step===6&&!action())next()
-  else layout()
+function showResult(){
+  const r=s.saved
+  const score=$('#score-value')
+  score.textContent=r?r.totalScore:'—'
+  $('#score-status').textContent=r?(r.passed?'已通过':'未通过'):s.payload?'等待平台确认':'待提交'
+  $('#score-status').dataset.pass=r?String(r.passed):''
+  $('#score-meta').textContent=`${c.title}　·　${formatTime(s.durationSeconds)}　·　${s.readings.length} 个读数`
+  const feedback=[]
+  if(r){
+    if(r.correct?.includes(false))feedback.push('请复习自测第 '+r.correct.flatMap((ok,i)=>ok?[]:[i+1]).join('、')+' 题。')
+    if(!r.passed)feedback.push('请检查计算公式、平均值和单位，计算正确且总分达到 80 分才通过。')
+    if(!feedback.length)feedback.push(w?'五组测量完整，薄片厚度计算正确。':'左右暗环读数完整，曲率半径计算正确。')
+    feedback.push(online?'本次成绩已同步。':'本机练习，不计入平台成绩。')
+  }
+  $('#score-note').textContent=r?feedback.join(' '):s.payload?'正在提交，本机已保留记录。若未同步，请重试。':'请核对记录并提交评分。'
+  $('#score-report').textContent=report(w,r||s).join('\n')
+  $('#score-report').hidden=true
+  $('#preview').textContent='预习报告'
+  $('#preview').setAttribute('aria-expanded','false')
+  $('#submit').hidden=!!r
+  $('#submit').textContent=s.payload?'重试同步':'提交实验记录'
+  $('#enter').hidden=!online||!r?.passed
+  $('#restart').hidden=!r
+  $('#download').hidden=true
+  if(!scoreDialog.open)scoreDialog.showModal()
 }
+$('#preview').onclick=()=>{
+  const panel=$('#score-report')
+  panel.hidden=!panel.hidden
+  $('#download').hidden=panel.hidden
+  $('#preview').setAttribute('aria-expanded',String(!panel.hidden))
+  $('#preview').textContent=panel.hidden?'预习报告':'收起报告'
+}
+$('#score-close').onclick=()=>scoreDialog.close()
 
 
 const body=id=>wm.windows.get(id).body
@@ -279,7 +316,7 @@ function layout(){
     if(innerWidth>=840)open('record')
     open('drum')
   }
-  if([1,5,7].includes(s.step))open('sheet')
+  if([1,5].includes(s.step))open('sheet')
 }
 window.addEventListener('resize',()=>{
   if(workspace.mode!=='expanded')return
@@ -405,13 +442,14 @@ function showTable(){
   $('#table').innerHTML=dataTable(w,s)+
     (active?`<div class="capture"><strong>${goals[i].label}</strong>${readingInputs(true)}<div class="error" role="status" id="table-error"></div></div>`:'')+
     `<small>已记录 ${i} / ${goals.length} 个位置　·　λ = 589.3 nm</small>
-     <div class="actions">${active?button('查看鼓轮','show-drum'):''}${active&&i?button('重测上一点','undo'):''}${button('导出 CSV','csv')}</div>
+     <div class="actions">${active?button('查看鼓轮','show-drum'):''}${active&&i?button('重测上一点','undo'):''}</div>
      <div id="receipt" role="status"></div>
      <details id="notes"><summary>观察记录与待复核数据（${s.raw.length}）</summary>
        <textarea id="memo" rows="2" maxlength="1500" placeholder="记录观察到的现象、操作或读数，自动保存到本机"></textarea>
        <small>观察记录和待复核数据可导出，不计入成绩。</small>
        <div id="raw-log"></div>
-     </details><p>${c.formula}</p>`
+     </details><p>${c.formula}</p>
+     <div class="record-submit">${button('导出 CSV','csv')}<button id="submit-record" ${s.step<5?'disabled':''}>${s.step===7?'查看成绩':'提交实验记录'}</button></div>`
   const pending=$('#table .pending')
   if(pending){
     const focus=document.createElement('button')
@@ -466,9 +504,10 @@ function render(){
   list.innerHTML='<div class="instrument-list">'+c.parts.map((p,i)=>`<button data-part="${i}" title="${p[1]}" aria-pressed="${i===part&&s.step===0}" class="${s.seen.includes(i)?'seen':''}">${illustration(i,w)}<span>${p[1]}</span></button>`).join('')+'</div>'
   list.scrollTop=scroll
   const steps=body('steps')
-  steps.innerHTML='<ol>'+c.steps.map((t,i)=>`<li class="${s.step===i?'current':s.step>i?'done':''}"><span class="step-mark">${s.step>i?'✓':i+1}</span><span class="step-name">${t}</span><span class="step-state">${s.step===i?'进行中':s.step>i?'已完成':'未完成'}</span></li>`).join('')+'</ol>'
+  const displayedStep=s.step===6&&!action()?7:s.step
+  steps.innerHTML='<ol>'+c.steps.map((t,i)=>`<li class="${displayedStep===i?'current':displayedStep>i?'done':''}"><span class="step-mark">${displayedStep>i?'✓':i+1}</span><span class="step-name">${t}</span><span class="step-state">${displayedStep===i?'进行中':displayedStep>i?'已完成':'未完成'}</span></li>`).join('')+'</ol>'
   steps.querySelector('.current')?.scrollIntoView({block:'nearest'})
-  let title=c.steps[s.step],tip='',buttons=button('下一步','next',true),sheet=''
+  let title=c.steps[s.step]||'实验结束',tip='',buttons=button('下一步','next',true),sheet=''
   $('#sheet').innerHTML=''
   $('#readout').innerHTML='<small>进入测量步骤后，先退过起点，再沿同一方向测量。</small>'
   switch(s.step){
@@ -492,7 +531,8 @@ function render(){
       tip=lit()&&Math.abs(s.crossAngle)>1?'叉丝方向尚未校正。':lit()&&(w?Math.abs(s.offsetY):Math.abs(s.offsetX))>=.006?'请在位置微调窗口对齐样品中心，保持测量方向的偏移为 0.00 mm。':lit()?`叉丝${Math.abs(s.sight)<=1?'清晰':'模糊'} · 条纹${Math.abs(s.focus-12)<=.5?'清晰':'模糊'} · ${w?'横叉丝与条纹':'暗斑与叉丝'}${aligned()?(w?'平行':'重合'):(w?'未平行':'未重合')}。`:'光路尚未就绪，请检查样品、照明和反射方向。'
       break
     case 6:
-      tip=action()?`光源${s.power?'开':'关'} · 样品${s.mounted?'在位':'已收回'}。断电并收回样品后，单击载物台完成整理。`:'已完成仪器复原，请核对报告。'
+      buttons=button('结束实验','finish',true)+button('实验记录','show-record')
+      tip=action()?`光源${s.power?'开':'关'} · 样品${s.mounted?'在位':'已收回'}。断电并收回样品后，单击载物台完成整理。`:'已完成仪器复原。确认结束后提交实验记录并查看分数。'
       break
     case 4:
       title=(w?'第 '+(Math.floor(n/4)+1)+' 组':'第 '+(n+1)+' / 16 次')+' · '+goals[n].label
@@ -510,26 +550,19 @@ function render(){
         <label>误差分析<textarea maxlength="800" id="note" placeholder="说明至少一个误差来源及改进方法"></textarea></label>`
       break
     case 7:
-      tip=s.saved?'已完成本次实验，可查看报告和成绩。':'操作计时已结束，请打开预习报告核对并提交。'
-      buttons=button('查看报告','show-sheet',true)
-      sheet='<pre></pre>'
+      tip=s.saved?'本次成绩 '+s.saved.totalScore+' 分 · '+(s.saved.passed?'已通过':'未通过'):'操作计时已结束，请确认成绩同步状态。'
+      buttons=button('查看成绩','result',true)
       break
   }
   $('#message').textContent=s.step===4?'下拖退回 · 上拖正转 · ↑↓ 微调 · Shift 快转':[2,3].includes(s.step)?'拖动部件调节 · 滚轮微调 · 空白处旋转':'左键拖动旋转 · 右键拖动平移 · 滚轮缩放'
   $('#guide').innerHTML=`<h2>${title}</h2><p>${tip}</p>`
   $('#buttons').innerHTML=buttons+button('完整操作说明','help-action')
   if(sheet){
-    const end=button('下载报告','download')+(s.saved?.passed&&online?button('进入实验台','enter',true):'')+
-      (s.saved?'':button(online?'提交成绩':'练习评分','submit',true))+button('重新预习','restart')
-    $('#sheet').innerHTML=sheet+'<div id="sheet-error" class="error"></div><div class="actions">'+(s.step===7?end:button(s.step===1?'确认答案并装调':'完成计算','next',true))+'</div>'
+    $('#sheet').innerHTML=sheet+'<div id="sheet-error" class="error"></div><div class="actions">'+button(s.step===1?'确认答案并装调':'完成计算','next',true)+'</div>'
     if(s.step===5){
       $('#sheet pre').textContent=analysis(w,s.readings,s.counts).lines.join('\n')
       $('#note').value=s.note
       $('#value').value=s.value??''
-    }
-    if(s.step===7){
-      $('#sheet pre').textContent=report(w,s.saved||s).join('\n')
-      if(!s.saved&&!s.payload)$('#sheet .actions').insertAdjacentHTML('afterbegin',button('核对计算','revise'))
     }
   }
   warn('')
@@ -674,6 +707,7 @@ $('#sheet').oninput=e=>{
 }
 
 function submit(){
+  if(s.step!==7||s.saved)return
   if(online&&localStorage.getItem('wxz_userId')!==owner)return warn('登录账号已变化，请刷新平台后重新进入。')
   if(!online){
     const correct=s.answers.map((a,i)=>a===[1,0,2,w?0:1][i])
@@ -681,13 +715,15 @@ function submit(){
     const good=Math.abs(s.value-mean)<=Math.max(.01,mean*.005)
     const totalScore=60+correct.filter(Boolean).length*5+(good?20:0)
     s.saved={...s,correct,totalScore,passed:good&&totalScore>=80,rubric:[{label:'本机练习，未计入平台',score:totalScore,max:100}]}
-    return render()
+    render()
+    return showResult()
   }
   // The v4 service also accepts older clients that supply a powered-off
   // accessory flag. Keep that flag only at the legacy wire boundary.
   const {memo,raw,draft,...graded}=s
   s.payload??={...graded,ccd:false,version:4,experiment,revision:Date.now()}
   save()
+  showResult()
   message('wxz-simulation-result',s.payload)
   warn('正在等待平台确认，请保留本机记录。')
 }
@@ -698,6 +734,7 @@ window.addEventListener('message',e=>{
     s.saved=e.data.result
     delete s.payload
     render()
+    showResult()
   }
 })
 document.addEventListener('click',e=>{
@@ -707,7 +744,8 @@ document.addEventListener('click',e=>{
     pick(Number(data.part))
     if(innerWidth<840&&!wm.isOpen('position')&&data.part!=='4')open('tips')
   }
-  if(e.target.closest('[data-stop]'))return finish()
+  if(id==='submit-record'&&s.step===5){open('sheet');return notify('请先填写平均值和误差分析。')}
+  if(e.target.closest('[data-stop]')||['finish','submit-record','result'].includes(id))return finish()
   if(data.view!=null){
     if(!wm.isOpen('scene'))workspace.expand()
     if(s.step===4&&Number(data.view)!==-4){
@@ -726,18 +764,19 @@ document.addEventListener('click',e=>{
   if(id==='record'||id==='table-record')record()
   if(id==='csv')exportTable()
   if(id==='rewind'||id==='undo')reapproach(id==='undo')
-  if(id==='revise'){s.step=5;render();layout();body('sheet').scrollTop=0}
   if(id==='submit')submit()
   if(id==='enter')message('wxz-enter-lab')
-  if(id==='restart'&&confirm('重新开始将清除本机本次草稿，已同步的成绩仍在平台保存。')){
+  if(id==='restart'&&s.saved&&confirm(online?'已提交的成绩会保留，确定重新开始实验？':'重新开始将替换本机练习记录，请先下载需要保留的报告。')){
+    scoreDialog.close()
     s=initial();last=performance.now();part=-1;scene?.view();render();layout()
   }
   if(id==='download')download(c.title+'-仿真预习报告.txt',report(w,s.saved||s).join('\r\n'))
 })
 layout()
 render()
+if(s.step===7)showResult()
 createScene($('#scene'),w,c.parts,pick,{operate,enabled,continuous,inspect,notify,putDown,refresh},e=>{
-  if(e.total)$('#loading').textContent='正在载入仪器 '+Math.floor(100*e.loaded/e.total)+'%'
+  if(e.total)$('#loading').textContent=e.loaded===e.total?'正在准备光学场景…':'正在载入仪器 '+Math.floor(100*e.loaded/e.total)+'%'
 }).then(api=>{
   scene=api
   last=performance.now()

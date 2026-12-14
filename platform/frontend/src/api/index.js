@@ -225,7 +225,7 @@ export const teacherApi = {
   reports: (params = {}) => http.get('/api/teacher/reports', { params }),
   simulationResults: (params) => http.get('/api/teacher/simulation-results', { params }),
   physicsLabAttempts: (params) => http.get('/api/teacher/physics-lab', { params }),
-  simulationResult: (userId, experimentCode) => http.get(`/api/teacher/simulation-results/${userId}`, { params: { experimentCode } }),
+  simulationResult: (userId, experimentCode, revision) => http.get(`/api/teacher/simulation-results/${userId}`, { params: { experimentCode, revision } }),
   report: (sessionId) => http.get(`/api/teacher/reports/${sessionId}`),
   processRecordDocx: (id) => http.get(`/api/teacher/reports/${id}/process-record/docx`, { responseType: 'blob' }),
   reportDocx: (sessionId) => http.get(`/api/teacher/reports/${sessionId}/docx`, { responseType: 'blob' }),

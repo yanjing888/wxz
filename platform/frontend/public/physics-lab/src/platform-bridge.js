@@ -65,6 +65,14 @@ function attemptChannel(init) {
     send('save', pending)
   }
 
+  function submit() {
+    if (!lab?.s.sessionEnded || stopped) return
+    checkpoint(true, true)
+    const button = document.getElementById('submit-attempt')
+    button.disabled = true
+    button.textContent = '提交中…'
+  }
+
   function attach(instance) {
     lab = instance
     lab.s.attemptId = attemptId
@@ -86,12 +94,7 @@ function attemptChannel(init) {
     button.id = 'submit-attempt'
     button.textContent = '提交成绩'
     button.classList.add('primary')
-    button.onclick = () => {
-      if (!lab.s.sessionEnded || stopped) return
-      checkpoint(true, true)
-      button.disabled = true
-      button.textContent = '提交中…'
-    }
+    button.onclick = submit
     document.getElementById('session-end-save').hidden = true
     document.getElementById('save-state').textContent = lab.s.records.length + ' 次测量'
     const labels = experiment === 'gamma'
@@ -102,7 +105,7 @@ function attemptChannel(init) {
       const done = checks.filter(c => c.done).length
       const message = document.getElementById('end-confirm-description')
       message.textContent = (done === checks.length ? '必做项已完成。' : '还有 ' + (checks.length - done) + ' 项未完成。')
-        + '结束后不能继续测量，确认结束？'
+        + '确认后将结束实验并提交本次记录，不能继续测量。'
       if (!lab.s.sessionEnded) return
       const seconds = Math.floor(lab.s.sessionSeconds)
       const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
@@ -127,7 +130,7 @@ function attemptChannel(init) {
     document.querySelector('.session-confirmation').addEventListener('beforetoggle', updateEnd)
     lab.on(s => { if (s.sessionEnded) updateEnd() })
     updateEnd()
-    document.getElementById('confirm-end-session').textContent = '结束实验'
+    document.getElementById('confirm-end-session').textContent = '结束并提交'
     window.addEventListener('message', event => {
       const data = event.data
       if (stopped || event.origin !== location.origin || event.source !== parent
@@ -154,7 +157,7 @@ function attemptChannel(init) {
     }
   }
   return {
-    attemptId, attach, checkpoint, fail,
+    attemptId, attach, checkpoint, submit, fail,
     state: pending?.result.state || init.result?.state || null,
     started: () => send('started')
   }

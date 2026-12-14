@@ -106,3 +106,9 @@
 .spectrum-workspace .spectrum-roi-tools>label:not(:has(#smooth)){flex:0 0 84px;width:84px;max-width:84px;margin:0}
 .spectrum-window>.window-titlebar .window-tools button{background:transparent;border:0;border-radius:4px;padding:0;min-height:30px}
 @media(max-width:540px){.spectrum-scroll{padding-inline:12px}.spectrum-workspace>.spectrum-footer{padding:9px 12px}.spectrum-footer #monitor-save{width:100%}}
+
+#application [data-window=record]>.window-body{padding-bottom:0}
+#application .record-submit{position:sticky;bottom:0;flex:none;display:flex;justify-content:flex-end;margin-top:auto;background:linear-gradient(0deg,#f6f9ffed,#f6f9ffb8);border-top:1px solid #d9deec;padding:8px 10px;border-radius:8px;z-index:3}
+#application #submit-record{border:0;border-radius:7px;min-height:32px;padding:5px 15px;font-size:13px;background:#5046db;color:#fff;box-shadow:none}
+#application #submit-record:disabled{opacity:.5;cursor:not-allowed}
+#application #submit-record:not(:disabled):hover{background:#4137c7}
