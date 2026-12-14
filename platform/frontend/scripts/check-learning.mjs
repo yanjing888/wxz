@@ -67,11 +67,27 @@ const personalPromise = teacher.state.openDetail({ userId: 20, name: '李同学'
 assert.equal(requestedStudent, 20, 'details use the clicked student ID')
 detailResolve({ data: { userId: 20, name: '李同学', username: '002', totalPoints: 30, records: [{ code: 'newton_rings', prepared: true, finished: true, submitted: false, graded: false }] } }); await personalPromise
 assert.equal(teacher.state.detail.userId, 20); assert.equal(teacher.state.detail.totalPoints, 30); assert.equal(teacher.state.selectedRanking.rank, 2)
+assert.equal(teacher.state.simulationRecord, undefined, 'regular experiments use the report grade')
 assert.equal(teacher.state.recordMilestones(teacher.state.detail.records[0]).find(s => s.label === '实验报告').status, '未提交', 'personal detail does not infer submission from experiment completion')
 assert.equal(teacher.state.recordMilestones({ submitted: true, graded: false }).find(s => s.label === '实验报告').status, '待批阅')
 assert.equal(teacher.state.recordMilestones({ submitted: true, graded: true }).find(s => s.label === '实验报告').status, '已批阅')
 teacher.props.experimentCode = 'air_wedge_thickness'; await settle(); assert.equal(requestedExperiment, 'air_wedge_thickness', 'switching experiments reloads statistics in the same scope')
 assert.equal(teacher.state.detailOpen, false, 'changing experiment closes the previous student detail')
+for (const [code, simulationScore, finished, expected] of [
+  ['gamma', 0, false, '仿真未通过'],
+  ['relativity', 86, true, '仿真已通过'],
+  ['gamma', null, false, '当前任务']
+]) {
+  teacher.props.experimentCode = code; await settle()
+  const request = teacher.state.openDetail({ userId: 20 }); await settle()
+  assert.equal(detailExperiment, code)
+  const record = { code, simulationOnly: true, simulationScore, finished, currentTask: !finished }
+  detailResolve({ data: { averageScore: null, records: [record], dimensions: [{ key: 'execution' }, { key: 'report' }] } })
+  await request
+  assert.equal(teacher.state.simulationRecord.simulationScore, simulationScore)
+  assert.equal(teacher.state.recordStatus(record), expected)
+  assert.deepEqual(teacher.state.detailDimensions.map(item => item.key), ['execution'])
+}
 teacher.app.unmount()
 
 const dimensions = ['准备', '实验', '数据', '报告', '订正'].map((label, i) => ({ key: String(i), label, value: null }))

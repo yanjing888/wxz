@@ -3,10 +3,15 @@ export function simulationPrepRoute(code) {
   return { name: 'prep-simulation', params: { code } }
 }
 
+export function physicsLabRoute(code) {
+  return { name: 'physics-lab', params: { code } }
+}
+
 /** 仅独立仿真没有实物实验台。预习进度不限制实物实验。 */
 export function labEntryBlockedRoute(progress, code) {
   if (!code || !progress) return null
   if (progress.experimentCode && progress.experimentCode !== code) return null
+  if (progress.simulationOnly) return physicsLabRoute(code)
   return null
 }
 

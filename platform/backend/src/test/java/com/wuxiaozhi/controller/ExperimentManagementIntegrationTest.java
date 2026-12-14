@@ -34,7 +34,26 @@ class ExperimentManagementIntegrationTest extends MySqlIntegrationTestSupport {
     }
     @Test void teacherCanPersistTutorialAndUploadMediaButStudentCannotManage() throws Exception {
         String teacher = token("TEACHER"), student = token("STUDENT"), path = "/api/teacher/experiment-management/newton_rings";
+        mvc.perform(get("/api/teacher/experiment-management").header("Authorization", student))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/teacher/experiment-management").header("Authorization", teacher))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(47))
+                .andExpect(jsonPath("$[?(@.code == 'gamma')].simulation.rubric[0].label").value("防护与预热"))
+                .andExpect(jsonPath("$[?(@.code == 'relativity')].simulation.rubric[0].label").value("四点能量定标"));
         mvc.perform(get(path).header("Authorization", student)).andExpect(status().isForbidden());
+        for (String code : java.util.List.of("gamma", "relativity")) {
+            var detail = mvc.perform(get("/api/teacher/experiment-management/" + code).header("Authorization", teacher))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.config.simulation.guideSteps.length()").value(6))
+                    .andExpect(jsonPath("$.config.steps.length()").value(1))
+                    .andReturn().getResponse();
+            var guide = json.readTree(detail.getContentAsByteArray());
+            assertThat(guide.get("teachingGuide").asText()).contains("实验目的", "实验原理", "仪器与材料", "数据处理");
+            for (var stage : guide.at("/config/simulation/guideSteps")) {
+                for (String key : java.util.List.of("title", "instruction", "record")) {
+                    assertThat(stage.path(key).asText()).isNotBlank();
+                }
+            }
+        }
         var response = mvc.perform(get(path).header("Authorization", teacher)).andExpect(status().isOk()).andReturn().getResponse();
         var body = (ObjectNode) json.readTree(response.getContentAsByteArray());
         var step = (ObjectNode) body.path("config").path("steps").path("1");

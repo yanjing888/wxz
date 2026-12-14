@@ -105,6 +105,9 @@ public class LabSessionService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "实验已结束，仅可查看历史对话");
         }
         ExperimentConfig exp = experimentConfigService.getByCode(req.getExperimentCode());
+        if (exp.simulationOnly()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "请从仿真任务进入，该实验无需打开实物实验台");
+        }
         LabSession session = new LabSession();
         session.setUserId(userId != null ? userId : GUEST_USER_ID);
         session.setExperimentCode(exp.getCode());

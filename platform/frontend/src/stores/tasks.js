@@ -14,11 +14,11 @@ export const useTaskStore = defineStore("tasks", {
       s.items.find((x) => x.currentTask) ||
       (s.items.some((x) => "currentTask" in x)
         ? null
-        : s.items.find((x) => !x.labCompleted)),
+        : s.items.find((x) => !x.labCompleted && !(x.simulationOnly && x.simulationPassed))),
     pendingReports: (s) =>
-      s.items.filter((x) => x.labCompleted && !x.reportCompleted),
-    reports: (s) => s.items.filter((x) => x.labCompleted),
-    queued: (s) => s.items.filter((x) => !x.labCompleted && !x.currentTask),
+      s.items.filter((x) => !x.simulationOnly && x.labCompleted && !x.reportCompleted),
+    reports: (s) => s.items.filter((x) => !x.simulationOnly && x.labCompleted),
+    queued: (s) => s.items.filter((x) => !x.labCompleted && !x.currentTask && !(x.simulationOnly && x.simulationPassed)),
   },
   actions: {
     async load() {

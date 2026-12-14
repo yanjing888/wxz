@@ -3,6 +3,7 @@
   "name": "牛顿环法测定平凸透镜曲率半径",
   "enabled": true,
   "category": "optics",
+  "description": "测量不同级次暗环的直径，用直径平方差求平凸透镜的曲率半径。",
   "dataCollection": {
     "enabled": true
   },

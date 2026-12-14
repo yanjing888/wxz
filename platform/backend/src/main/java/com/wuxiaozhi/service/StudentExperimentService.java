@@ -48,6 +48,7 @@ public class StudentExperimentService {
     private final StudentExperimentAccessService accessService;
     private final ObjectMapper objectMapper;
     private final ProcessAssessmentService processAssessment;
+    private final PhysicsLabService physicsLabs;
 
     public StudentExperimentService(ExperimentConfigService experimentConfigService,
                                     StudentExperimentAssignmentRepository assignmentRepository,
@@ -55,7 +56,8 @@ public class StudentExperimentService {
                                     LabSessionRepository sessionRepository,
                                     SessionDataLogRepository sessionDataLogRepository,
                                     StudentExperimentAccessService accessService,
-                                    ObjectMapper objectMapper, ProcessAssessmentService processAssessment) {
+                                    ObjectMapper objectMapper, ProcessAssessmentService processAssessment,
+                                    PhysicsLabService physicsLabs) {
         this.experimentConfigService = experimentConfigService;
         this.assignmentRepository = assignmentRepository;
         this.progressRepository = progressRepository;
@@ -64,6 +66,7 @@ public class StudentExperimentService {
         this.accessService = accessService;
         this.objectMapper = objectMapper;
         this.processAssessment = processAssessment;
+        this.physicsLabs = physicsLabs;
     }
 
     public List<ExperimentProgressDto> listAssignedProgress(Long userId) {
@@ -74,10 +77,11 @@ public class StudentExperimentService {
         Map<String, StudentExperimentProgress> progressByCode = new LinkedHashMap<>();
         progressRepository.findByUserIdAndExperimentCodeIn(userId, codes)
                 .forEach(item -> progressByCode.put(item.getExperimentCode(), item));
+        String current = currentCode(userId);
         List<ExperimentProgressDto> result = new ArrayList<>();
         for (String code : codes) {
             ExperimentConfig config = experimentConfigService.getByCode(code);
-            result.add(buildProgress(userId, config, progressByCode.get(code)));
+            result.add(buildProgress(userId, config, progressByCode.get(code), code.equals(current)));
         }
         return result;
     }
@@ -87,12 +91,13 @@ public class StudentExperimentService {
         ExperimentConfig config = experimentConfigService.getByCode(experimentCode);
         StudentExperimentProgress progress = progressRepository.findByUserIdAndExperimentCode(userId, experimentCode)
                 .orElse(null);
-        return buildProgress(userId, config, progress);
+        return buildProgress(userId, config, progress, experimentCode.equals(currentCode(userId)));
     }
 
     @Transactional
     public ExperimentProgressDto completePreLab(Long userId, String experimentCode) {
         requireAssigned(userId, experimentCode);
+        requirePractical(experimentCode);
         accessService.requireCurrentIfStudent(userId,experimentCode);
         StudentExperimentProgress progress = progressRepository.findByUserIdAndExperimentCode(userId, experimentCode)
                 .orElseGet(() -> newProgress(userId, experimentCode));
@@ -105,6 +110,7 @@ public class StudentExperimentService {
     @Transactional
     public ExperimentProgressDto completeSimulation(Long userId, String experimentCode) {
         requireAssigned(userId, experimentCode);
+        requirePractical(experimentCode);
         accessService.requireCurrentIfStudent(userId,experimentCode);
         if (OpticsPreparation.supports(experimentCode)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请提交仿真预习报告，由平台复核测量结果");
@@ -120,6 +126,7 @@ public class StudentExperimentService {
     @Transactional
     public ExperimentProgressDto completeRecap(Long userId, String experimentCode) {
         requireAssigned(userId, experimentCode);
+        requirePractical(experimentCode);
         StudentExperimentProgress progress = progressRepository.findByUserIdAndExperimentCode(userId, experimentCode)
                 .orElseGet(() -> newProgress(userId, experimentCode));
         progress.setRecapCompleted(true);
@@ -136,6 +143,7 @@ public class StudentExperimentService {
     @Transactional
     public ExperimentProgressDto completeReport(Long userId, String experimentCode, CompleteReportRequest request) {
         requireAssigned(userId, experimentCode);
+        requirePractical(experimentCode);
         LabSession reportSession=request!=null&&request.getSessionId()!=null
             ?sessionRepository.findByIdAndUserId(request.getSessionId(),userId).orElseThrow(()->new ResponseStatusException(HttpStatus.BAD_REQUEST,"报告对应的实验记录不存在"))
             :sessionRepository.findFirstByUserIdAndExperimentCodeAndStatusOrderByStartTimeDesc(userId,experimentCode,"FINISHED").orElseThrow(()->new ResponseStatusException(HttpStatus.CONFLICT,"请先结束实操，再提交实验报告"));
@@ -187,6 +195,7 @@ public class StudentExperimentService {
     @Transactional
     public ExperimentProgressDto saveDraft(Long userId,String code,CompleteReportRequest request) {
         requireAssigned(userId,code);
+        requirePractical(code);
         if(request==null||request.getSessionId()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"缺少报告对应的实验记录");
         var session=sessionRepository.findByIdAndUserId(request.getSessionId(),userId).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"实验记录不存在"));
         if(!code.equals(session.getExperimentCode())||!"FINISHED".equals(session.getStatus()))throw new ResponseStatusException(HttpStatus.CONFLICT,"请先结束对应实验后保存报告");
@@ -216,8 +225,48 @@ public class StudentExperimentService {
         completeRecap(userId, experimentCode);
     }
 
-    private ExperimentProgressDto buildProgress(Long userId, ExperimentConfig config, StudentExperimentProgress progress) {
+    private String currentCode(Long userId) {
+        return accessService.currentAssignment(userId).map(a -> a.getExperimentCode()).orElse(null);
+    }
+
+    private ExperimentProgressDto buildProgress(Long userId, ExperimentConfig config,
+                                                StudentExperimentProgress progress, boolean current) {
         String code = config.getCode();
+        ExperimentProgressDto dto = new ExperimentProgressDto();
+        var assignment=assignmentRepository.findByUserIdAndExperimentCode(userId,code).orElse(null);
+        dto.setCurrentTask(current);
+        dto.setClassName(assignment != null && assignment.getClassName() != null && !assignment.getClassName().isBlank()
+                ? assignment.getClassName() : accessService.assignmentClass(userId, code));
+        if (assignment != null) {
+            dto.setInstructions(assignment.getInstructions());
+            dto.setReportDueAt(assignment.getReportDueAt());
+            dto.setAssignedAt(assignment.getAssignedAt());
+        }
+        dto.setExperimentCode(code);
+        dto.setExperimentName(config.getName());
+        var simulation = config.getSimulation();
+        boolean simulationRequired = simulation != null && Boolean.TRUE.equals(simulation.getRequired())
+                && simulation.getUrl() != null && !simulation.getUrl().isBlank();
+        dto.setSimulationRequired(simulationRequired);
+        dto.setSimulationUrl(simulationRequired ? simulation.getUrl().trim() : null);
+        if (config.simulationOnly()) {
+            boolean passed = progress != null && progress.standalonePassed();
+            dto.setSimulationOnly(true);
+            dto.setSimulationScore(progress == null ? null : progress.getSimulationScore());
+            dto.setSimulationCompleted(passed);
+            dto.setSimulationPassed(passed);
+            if (assignment != null) physicsLabs.latest(assignment.getId()).ifPresent(a ->
+                    dto.setLatestSimulation(new ExperimentProgressDto.AttemptProgress(
+                            a.attemptNo(), a.status().name(), a.completedSteps(), a.totalSteps())));
+            dto.setTaskState(passed ? "SIMULATION_PASSED" : current ? "CURRENT" : "QUEUED");
+            dto.setCurrentStep("simulation");
+            var step = new ExperimentStepProgressDto();
+            step.setKey("simulation");
+            step.setLabel("仿真实验");
+            step.setStatus(passed ? "done" : current ? "available" : "pending");
+            dto.setSteps(List.of(step));
+            return dto;
+        }
         boolean reportDone = progress != null && progress.isReportCompleted();
         boolean recapDone = progress != null && progress.isRecapCompleted();
         boolean dataEnabled = config.getDataCollection() != null && config.getDataCollection().isEnabled();
@@ -257,16 +306,9 @@ public class StudentExperimentService {
 
         String currentStep = resolveCurrentStep(labDone, dataEnabled, dataSubmitted, reportDone, recapDone);
 
-        ExperimentProgressDto dto = new ExperimentProgressDto();
-        var assignment=assignmentRepository.findByUserIdAndExperimentCode(userId,code).orElse(null);
-        boolean current=accessService.currentAssignment(userId).map(a->a.getExperimentCode().equals(code)).orElse(false);
-        dto.setCurrentTask(current);
-        dto.setClassName(finished!=null?ClassRosterService.classKey(finished.getStudentClass()):accessService.assignmentClass(userId,code));
-        if(assignment!=null){dto.setInstructions(assignment.getInstructions());dto.setReportDueAt(assignment.getReportDueAt());dto.setAssignedAt(assignment.getAssignedAt());}
+        if (finished != null) dto.setClassName(ClassRosterService.classKey(finished.getStudentClass()));
         dto.setTaskState(labDone?(reportDone?(progress!=null&&Boolean.TRUE.equals(progress.getGradingCompleted())?"GRADED":"SUBMITTED"):"REPORT_PENDING"):(current?"CURRENT":"QUEUED"));
         if(progress!=null){dto.setTeacherScore(progress.teacherScoreAsPercent());dto.setTeacherComment(progress.getTeacherComment());dto.setGradingCompleted(Boolean.TRUE.equals(progress.getGradingCompleted()));dto.setReportUpdatedAt(progress.getUpdatedAt());}
-        dto.setExperimentCode(code);
-        dto.setExperimentName(config.getName());
         dto.setCurrentStep(currentStep);
         dto.setActiveSessionId(active != null ? active.getId() : null);
         dto.setFinishedSessionId(finished != null ? finished.getId() : null);
@@ -274,13 +316,7 @@ public class StudentExperimentService {
         dto.setDataSubmitted(dataSubmitted);
         dto.setPreLabCompleted(progress != null && progress.isPreLabCompleted());
         dto.setSimulationCompleted(progress != null && progress.isSimulationCompleted());
-        var simulation = config.getSimulation();
-        boolean simulationRequired = simulation != null
-                && Boolean.TRUE.equals(simulation.getRequired())
-                && simulation.getUrl() != null
-                && !simulation.getUrl().isBlank();
-        dto.setSimulationRequired(simulationRequired);
-        dto.setSimulationUrl(simulationRequired ? simulation.getUrl().trim() : null);
+        dto.setSimulationPassed(dto.isSimulationCompleted());
         dto.setLabCompleted(labDone);
         dto.setReportCompleted(reportDone);
         if (progress != null) {
@@ -377,6 +413,12 @@ public class StudentExperimentService {
         progress.setReportCompleted(false);
         progress.setRecapCompleted(false);
         return progress;
+    }
+
+    private void requirePractical(String code) {
+        if (experimentConfigService.getByCode(code).simulationOnly()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "请在仿真实验中结束并提交，由系统判定是否通过");
+        }
     }
 
     private void requireAssigned(Long userId, String experimentCode) {

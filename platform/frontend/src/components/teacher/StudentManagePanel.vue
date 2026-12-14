@@ -24,10 +24,10 @@
         <button type="button" class="sm-btn sm-btn--primary" :disabled="busy || !experimentCode || !selectedRows.length" @click="assignSelected">分配实验</button>
       </div>
       <details>
-        <summary>实验步骤与分配设置</summary>
+        <summary>{{ standalone ? '仿真任务设置' : '实验步骤与分配设置' }}</summary>
         <ol v-if="experimentSteps.length"><li v-for="step in experimentSteps" :key="step.id">{{ step.title }}</li></ol>
         <label>补充要求<textarea v-model="taskInstructions" maxlength="4000" placeholder="选填" rows="2"></textarea></label>
-        <label>报告截止时间<input v-model="reportDueAt" type="datetime-local" /></label>
+        <label v-if="!standalone">报告截止时间<input v-model="reportDueAt" type="datetime-local" /></label>
       </details>
     </section>
     <div v-if="busy" class="sm-state">处理中…</div>
@@ -149,6 +149,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { teacherApi } from '../../api'
 
 const props = defineProps({
+  standalone: Boolean,
   experimentSteps:{type:Array,default:()=>[]},
   experimentCode: { type: String, default: '' },
   experimentName: { type: String, default: '' },
@@ -240,7 +241,7 @@ async function assignSelected() {
       await teacherApi.bulkAssignExperiments({
         userIds: students.map(student => student.userId),
         experimentCodes: [props.experimentCode], className, mode: 'append',
-        instructions: taskInstructions.value, reportDueAt: reportDueAt.value || null
+        instructions: taskInstructions.value, reportDueAt: props.standalone ? null : reportDueAt.value || null
       })
       assigned += students.length
       checkedStudents.value = checkedStudents.value.filter(key => !students.some(student => studentKey(student) === key))

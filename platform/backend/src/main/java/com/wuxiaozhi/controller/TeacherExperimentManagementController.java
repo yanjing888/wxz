@@ -14,7 +14,16 @@ public class TeacherExperimentManagementController {
     private final FileStorageService files;
     public TeacherExperimentManagementController(ExperimentConfigService configs, FileStorageService files) { this.configs = configs; this.files = files; }
     public record SaveRequest(ExperimentConfig config, Long version) {}
-    @GetMapping public Object list(Authentication auth) { AuthSupport.requireTeacher(auth); return configs.listAll(); }
+    @GetMapping public java.util.List<ExperimentConfig> list(Authentication auth) {
+        AuthSupport.requireTeacher(auth);
+        var items = configs.listAll();
+        for (var item : items) {
+            if (item.simulationOnly()) {
+                item.getSimulation().setRubric(PhysicsLabScoring.criteria(item.getCode()));
+            }
+        }
+        return items;
+    }
     @PostMapping public Object create(@RequestBody SaveRequest request, Authentication auth) {
         AuthSupport.requireTeacher(auth); return configs.createTeachingConfig(request.config(), AuthSupport.currentUserId(auth));
     }

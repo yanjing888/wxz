@@ -28,18 +28,22 @@
             <span>{{ tasks.current.className || "教学班待确认" }}</span>
           </div>
           <h2>{{ tasks.current.experimentName }}</h2>
-          <p>{{ currentHint }}</p>
+          <p v-if="!tasks.current.simulationOnly">{{ currentHint }}</p>
           <p v-if="tasks.current.instructions" class="teacher-note">
             <b>本班要求</b>{{ tasks.current.instructions }}
           </p>
           <div class="current-footer">
             <span>{{
-              tasks.current.reportDueAt
+              tasks.current.simulationOnly
+                ? "独立仿真"
+                : tasks.current.reportDueAt
                 ? "报告截止：" + time(tasks.current.reportDueAt)
                 : "教师未设置报告截止时间"
             }}</span
             ><router-link class="task-primary" :to="currentRoute">{{
-              tasks.current.activeSessionId
+              tasks.current.simulationOnly
+                ? "进入仿真"
+                : tasks.current.activeSessionId
                   ? "继续实验"
                   : "进入实验台"
             }}</router-link>
@@ -141,7 +145,7 @@
           <h2>
             后续实验 <small>{{ queued.length }}</small>
           </h2>
-          <span>完成当前实操后依次开放</span>
+          <span>完成当前实验后依次开放</span>
         </div>
         <ol class="queued-list">
           <li v-for="item in queueItems" :key="item.experimentCode">
@@ -177,17 +181,16 @@ const rows = computed(() =>
       )
     : tasks.pendingReports,
 );
-const queued = computed(() =>
-  tasks.items.filter(
-    (x) =>
-      !x.labCompleted && x.experimentCode !== tasks.current?.experimentCode,
-  ),
-);
+const queued = computed(() => tasks.queued);
 const currentRoute = computed(() =>
-  ({ name: "lab", query: { exp: tasks.current?.experimentCode } }),
+  tasks.current?.simulationOnly
+    ? { name: "physics-lab", params: { code: tasks.current.experimentCode } }
+    : { name: "lab", query: { exp: tasks.current?.experimentCode } },
 );
 const currentHint = computed(() =>
-  tasks.current?.activeSessionId
+  tasks.current?.simulationOnly
+    ? "进入仿真，完成测量并提交实验记录。"
+    : tasks.current?.activeSessionId
       ? "你已经开始本次实操，可继续完成并保存数据。"
       : "可直接进入实验台，也可以先进行仿真预习。",
 );

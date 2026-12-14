@@ -1,9 +1,10 @@
 <template>
-  <div class="teacher-terminal">
+  <div class="teacher-terminal" :class="{ 'physics-view': standalone && ['overview', 'report'].includes(activeTab) }">
     <!-- ====== 顶栏（含 Tab 导航） ====== -->
     <header class="terminal-head">
       <div class="head-left">
         <img src="/images/jyd-logo.png" alt="JYD" />
+        <h1 class="sr-only">{{ navTabs.find(tab => tab.key === activeTab)?.label }} · {{ currentExperimentName }}</h1>
       </div>
       <div class="head-right">
         <div class="user-avatar brand-gradient">{{ userInitial }}</div>
@@ -54,7 +55,7 @@
 
     <!-- ====== 内容区 ====== -->
     <div v-else class="terminal-content">
-      <TeacherExperimentManagement v-show="activeTab === 'experiments'" @saved="onExperimentConfigSaved" />
+      <TeacherExperimentManagement v-show="activeTab === 'experiments'" @saved="onExperimentConfigSaved" @simulation="openSimulation" />
 
       <!-- ========== Tab 1: 学情总览 ========== -->
       <div v-show="activeTab === 'overview'" class="analysis-shell">
@@ -67,7 +68,14 @@
       <div v-show="analysisPage === 'overview'" class="tab-panel overview-panel">
         <div class="overview-toolbar">
           <input v-model.trim="overviewSearch" class="class-search" type="search" aria-label="搜索学情" placeholder="搜索班级、学号或姓名" />
-          <div class="overview-summary">
+          <div v-if="standalone" class="overview-summary lab-filters">
+            <select v-model="progressFilter" aria-label="仿真状态">
+              <option value="">全部状态</option>
+              <option v-for="(label, key) in statusLabels" :key="key" :value="key">{{ label }}</option>
+            </select>
+            <button type="button" :disabled="loading" @click="refresh">{{ loading ? '刷新中…' : '刷新' }}</button>
+          </div>
+          <div v-else class="overview-summary">
             <span>共 {{ overviewStudents.length }} 条记录</span>
             <span class="sep">·</span>
             <span>{{ overviewStudents.filter(s => s.status === 'ACTIVE').length }} 进行中</span>
@@ -80,7 +88,12 @@
         <div class="overview-body">
           <!-- 按班级分组的学情列表 -->
           <section class="student-grid-section">
-            <div v-if="!overviewStudents.length" class="empty-state">{{ overviewSearch ? '无匹配班级或学生。' : '暂无学生记录。' }}</div>
+            <div v-if="standalone && (simulationError || (loading && !overviewStudents.length))" class="empty-state" role="status">
+              {{ simulationError || '加载中…' }}
+              <button v-if="simulationError" type="button" @click="refresh">重试</button>
+            </div>
+            <div v-else-if="standalone && !loadError && !classroomStudents.length" class="empty-state">暂无已分配学生 <button type="button" @click="activeTab = 'students'">分配实验</button></div>
+            <div v-else-if="!overviewStudents.length" class="empty-state">{{ overviewSearch || progressFilter ? '无匹配班级或学生。' : '暂无学生记录。' }}</div>
             <div v-else class="class-list custom-scroll">
               <div
                 v-for="grp in overviewGroups"
@@ -96,7 +109,7 @@
                   <span class="class-stats">
                     <span class="stat-chip">{{ grp.totalStudents }} 人</span>
                     <span v-if="grp.activeCount" class="stat-chip active-chip">{{ grp.activeCount }} 进行中</span>
-                    <span v-if="grp.finishedCount" class="stat-chip done-chip">{{ grp.finishedCount }} 已完成</span>
+                    <span v-if="grp.finishedCount" class="stat-chip done-chip">{{ grp.finishedCount }} {{ standalone ? '已通过' : '已完成' }}</span>
                     <span v-if="grp.reportCount" class="stat-chip report-chip">{{ grp.reportCount }} 已交报告</span>
                   </span>
                 </button>
@@ -115,9 +128,19 @@
                     >
                       <div class="learn-card-top">
                         <span class="learn-name">{{ row.studentName }}</span>
-                        <span class="learn-dot" :class="row.status === 'ACTIVE' ? 'dot-on' : row.status === 'FINISHED' ? 'dot-done' : 'dot-off'"></span>
+                        <span v-if="standalone" class="lab-state" :class="row.latestStatus">{{ statusLabels[row.latestStatus] }}</span>
+                        <span v-else class="learn-dot" :class="row.status === 'ACTIVE' ? 'dot-on' : row.status === 'FINISHED' ? 'dot-done' : 'dot-off'"></span>
                       </div>
                       <p class="learn-identity">{{ row.username || '学号未填写' }} · {{ row.studentClass || '未分班' }}</p>
+                      <template v-if="standalone">
+                        <PhysicsLabProgress :attempt="row.latest" />
+                        <div class="learn-card-bottom lab-metrics">
+                          <span>用时 <b>{{ duration(row.latest?.durationSeconds) }}</b></span>
+                          <span>测量 <b>{{ row.latest?.recordCount ?? '—' }}</b></span>
+                          <span>违规 <b>{{ row.latest?.violationCount ?? '—' }}</b></span>
+                        </div>
+                      </template>
+                      <template v-else>
                       <div class="learn-card-step">{{ row.stepTitle || '未开始' }}</div>
                       <div class="learn-report"><span>实验报告</span><span class="report-badge" :class="overviewReportStatus(row).key">{{ overviewReportStatus(row).label }}</span></div>
                       <div class="learn-card-bottom">
@@ -134,6 +157,7 @@
                           <span class="learn-stat-val">{{ row.errorPointCount ?? 0 }}</span>
                         </span>
                       </div>
+                      </template>
                     </button>
                   </div>
                   <p v-else class="class-empty">本实验未分配学生</p>
@@ -152,12 +176,24 @@
                   <p class="detail-class">班级：{{ selectedStudent.studentClass || '未分班' }}</p>
                   <p class="detail-class">学号：{{ selectedStudent.username || '—' }}</p>
                 </div>
-                <span class="state-pill" :class="selectedStudent.status === 'ACTIVE' ? 'active' : selectedStudent.status === 'FINISHED' ? 'done' : 'idle'">
+                <span v-if="standalone" class="lab-state" :class="selectedStudent.latestStatus">{{ statusLabels[selectedStudent.latestStatus] }}</span>
+                <span v-else class="state-pill" :class="selectedStudent.status === 'ACTIVE' ? 'active' : selectedStudent.status === 'FINISHED' ? 'done' : 'idle'">
                   {{ selectedStudent.status === 'ACTIVE' ? '进行中' : selectedStudent.status === 'FINISHED' ? '已完成' : '未开始' }}
                 </span>
               </div>
 
-              <div class="detail-stats">
+              <template v-if="standalone">
+                <div class="detail-stats">
+                  <div><span>最近一次</span><strong>{{ selectedStudent.latest ? '第 ' + selectedStudent.latest.attemptNo + ' 次' : '—' }}</strong></div>
+                  <div><span>更新时间</span><strong>{{ dateTime(selectedStudent.latest?.updatedAt) || '—' }}</strong></div>
+                  <div><span>仿真总分 / 100</span><strong>{{ selectedStudent.simulation.totalScore ?? '—' }}</strong></div>
+                  <div><span>计分记录</span><strong>{{ selectedStudent.best ? '第 ' + selectedStudent.best.attemptNo + ' 次' : '—' }}</strong></div>
+                </div>
+                <div v-if="selectedStudent.latest" class="detail-quick-actions">
+                  <button type="button" @click="openLabDetail(selectedStudent)">查看仿真详情</button>
+                </div>
+              </template>
+              <div v-else class="detail-stats">
                 <div>
                   <span>当前步骤</span>
                   <strong>{{ selectedStudent.stepTitle || '—' }}</strong>
@@ -195,7 +231,7 @@
                 </div>
               </div>
 
-              <div class="detail-quick-actions">
+              <div v-if="!standalone" class="detail-quick-actions">
                 <button type="button" @click="activeTab = 'camera'">查看摄像头</button>
                 <button type="button" @click="analysisPage = 'feedback'; selectedFeedbackUserId = selectedStudent.userId">查看问答反馈</button>
               </div>
@@ -207,7 +243,8 @@
       <!-- ========== Tab 3: 问答反馈 ========== -->
       <div v-show="analysisPage === 'feedback'" class="tab-panel">
         <!-- 列表视图 -->
-        <template v-if="!selectedFeedbackId">
+        <div v-if="feedbackError" class="empty-state" role="alert">{{ feedbackError }} <button type="button" @click="refresh">重试</button></div>
+        <template v-else-if="!selectedFeedbackId">
           <div class="fb-tabs">
             <button type="button" class="fb-tab" :class="{ active: feedbackFilter === 'PENDING' }" @click="feedbackFilter = 'PENDING'">
               待审核 ({{ unprocessedCount }})
@@ -326,7 +363,8 @@
       <!-- ========== Tab 2: 学生管理 ========== -->
       <div v-show="activeTab === 'students'" class="tab-panel student-manage-panel">
         <StudentManagePanel
-          :experiment-steps="experiments.find(e => e.code === selectedExpCode)?.steps || []"
+          :experiment-steps="assignmentSteps"
+          :standalone="standalone"
           :experiment-code="selectedExpCode"
           :experiment-name="currentExperimentName"
           :all-students="students"
@@ -343,8 +381,16 @@
         <TeacherProcessAssessment v-if="selectedClass" :key="selectedExpCode + '|' + selectedClass" :active="activeTab === 'process' && !loading && !contextBusy" :experiment-code="selectedExpCode" :class-name="selectedClass" />
       </div>
       <!-- ========== Tab 5: 报告分析 ========== -->
-      <SimulationResultDialog v-if="simulationRow" :row="simulationRow" :experiment-code="selectedExpCode" @close="simulationRow = null" />
-      <TeacherReportTable v-show="activeTab === 'report' && reportPage === 'list'" :key="selectedExpCode" :rows="reportsByClass.flatMap(group => group.students)" :has-simulation="!!selectedExperiment?.simulation?.url" :loading="loading" :exporting="exportingEvaluation" :export-error="exportError" :simulation-error="simulationError" @simulation="simulationRow = $event" @review="openReportReview" @review-all="openAllReports" @export-grades="exportEvaluation('grades')" @export-reports="exportEvaluation('reports')" @process="openProcessDetail" @download="downloadReportRow" @refresh="refresh" />
+      <PhysicsLabDetail v-if="standalone && simulationRow" :row="simulationRow" :experiment-name="currentExperimentName" @close="simulationRow = null" />
+      <SimulationResultDialog v-else-if="simulationRow" :row="simulationRow" :experiment-code="selectedExpCode" @close="simulationRow = null" />
+      <TeacherReportTable v-show="activeTab === 'report' && reportPage === 'list'" :key="selectedExpCode"
+        :rows="reportsByClass.flatMap(group => group.students)"
+        :standalone="standalone" :has-simulation="!!selectedExperiment?.simulation?.url" :loading="loading" :exporting="exportingEvaluation"
+        :export-error="exportError" :simulation-error="simulationError" :load-error="loadError"
+        @simulation="simulationRow = $event" @lab-detail="openLabDetail" @assign="activeTab = 'students'"
+        @review="openReportReview" @review-all="openAllReports"
+        @export-grades="exportEvaluation('grades', $event)" @export-reports="exportEvaluation('reports')"
+        @process="openProcessDetail" @download="downloadReportRow" @refresh="refresh" />
       <div v-show="activeTab === 'report' && reportPage === 'review'" class="tab-panel report-workspace" :class="{ immersive: reportImmersive, 'compact-list': reportCompactList, 'single-review': reviewStudentId != null }">
         <div class="report-workspace-toolbar">
           <button type="button" :disabled="reportBusy" @click="reportPage = 'list'">← 返回评价列表</button><span>{{ reviewStudentId != null ? '单份报告批阅' : '全部报告 · ' + submittedReportCount + ' 份已提交' }}</span>
@@ -440,7 +486,7 @@ import TeacherExperimentManagement from '../components/teacher/TeacherExperiment
 import ProcessCheckAppendix from '../components/experiment/ProcessCheckAppendix.vue'
 import ProcessRecordDownload from '../components/experiment/ProcessRecordDownload.vue'
 import { usePagination } from '../composables/usePagination'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { experimentApi, teacherApi } from '../api'
 import { REPORT_SECTION_DEFS } from '../utils/sessionReport'
@@ -454,6 +500,9 @@ import TeacherWorkstationMonitor from '../components/teacher/TeacherWorkstationM
 import TeacherLearningPanel from '../components/teacher/TeacherLearningPanel.vue'
 import TeacherProcessAssessment from '../components/teacher/TeacherProcessAssessment.vue'
 import TeacherReportTable from '../components/teacher/TeacherReportTable.vue'
+import PhysicsLabDetail from '../components/teacher/PhysicsLabDetail.vue'
+import PhysicsLabProgress from '../components/teacher/PhysicsLabProgress.vue'
+import { dateTime, duration, statusLabels, studentResults } from '../utils/physicsLabResults.js'
 import SimulationResultDialog from '../components/teacher/SimulationResultDialog.vue'
 import ReportFilePreview from '../components/teacher/ReportFilePreview.vue'
 
@@ -474,8 +523,9 @@ const overview = ref(null)
 const classroom = ref(null)
 const reports = ref([])
 const simulationResults = ref([]), simulationRow = ref(null)
+const labAttempts = shallowRef(null), progressFilter = ref('')
 const simulationError = ref('')
-const feedbackList = ref([])
+const feedbackList = ref([]), feedbackError = ref('')
 const selectedFeedbackId = ref(null)
 const students = ref([])
 const selectedExpCode = ref('')
@@ -504,11 +554,20 @@ async function openAllReports() {
   selectReportItem(pending?.report?.sessionId || reportNavigation.value[0])
   reportPage.value = 'review'
 }
-async function exportEvaluation(kind) {
+function openLabDetail(row, current = row.latest) {
+  if (current) simulationRow.value = { ...row, current }
+}
+async function exportEvaluation(kind, selection) {
   if (exportingEvaluation.value) return
   const code = selectedExpCode.value, name = currentExperimentName.value
   exportingEvaluation.value = kind; exportError.value = ''
   try {
+    if (standalone.value && kind === 'grades') {
+      if (loading.value || loadError.value || simulationError.value || !selection?.rows.length) return
+      const { exportPhysicsGrades } = await import('../components/teacher/physicsLabWorkbook.js')
+      exportPhysicsGrades(name, selection.scope, selection.rows)
+      return
+    }
     const { data } = await (kind === 'grades' ? teacherApi.exportGrades(code) : teacherApi.exportReports(code))
     const url = URL.createObjectURL(data), link = document.createElement('a')
     link.href = url; link.download = `${name}-${kind === 'grades' ? '实验成绩.xlsx' : '全部实验报告.zip'}`; link.click()
@@ -618,16 +677,23 @@ watch([gradeScore, gradeComment], () => {
 
 
 const experimentOptions = computed(() => experiments.value)
+const selectedExperiment = computed(() => experiments.value.find(item => item.code === selectedExpCode.value))
+const standalone = computed(() => selectedExperiment.value?.simulation?.standalone === true)
+const assignmentSteps = computed(() => Object.entries(selectedExperiment.value?.steps || {})
+  .map(([id, step]) => ({ id, ...step })))
 
-const selectedExperiment = computed(() => experimentOptions.value.find(item => item.code === selectedExpCode.value))
 const currentExperimentName = computed(() =>
-  selectedExperiment.value?.name
+  experimentOptions.value.find((e) => e.code === selectedExpCode.value)?.name
     || classroom.value?.experimentName
     || selectedExpCode.value
     || '实验'
 )
 
-const classroomStudents = computed(() => classroom.value?.students || [])
+const classroomStudents = computed(() => {
+  if (!standalone.value) return classroom.value?.students || []
+  if (labAttempts.value == null || loadError.value) return []
+  return studentResults(classroom.value?.students || [], labAttempts.value, selectedExpCode.value)
+})
 const overviewStudents = computed(() => studentsByClass.value.flatMap(group => group.students))
 
 const finishedCount = computed(() => overviewStudents.value.filter((s) => s.status === 'FINISHED').length)
@@ -640,13 +706,14 @@ const studentsByClass = computed(() => {
     groups.get(cls).push(s)
   }
   return [...groups].map(([name, rows]) => {
-    const list = rows.filter(student => matchesStudent(student, overviewSearch.value))
+    const list = rows.filter(student => matchesStudent(student, overviewSearch.value)
+      && (!progressFilter.value || student.latestStatus === progressFilter.value))
     return {
     name,
     students: list,
-    activeCount: list.filter((s) => s.status === 'ACTIVE').length,
-    finishedCount: list.filter((s) => s.status === 'FINISHED').length,
-    reportCount: list.filter(student => overviewReportStatus(student).key !== 'missing').length,
+    activeCount: list.filter((s) => standalone.value ? s.latestStatus === 'active' : s.status === 'ACTIVE').length,
+    finishedCount: list.filter((s) => standalone.value ? s.latestStatus === 'passed' : s.status === 'FINISHED').length,
+    reportCount: standalone.value ? 0 : list.filter(student => overviewReportStatus(student).key !== 'missing').length,
     helpCount: list.reduce((sum, s) => sum + (s.helpCount || 0), 0),
     errorCount: list.reduce((sum, s) => sum + (s.errorPointCount || 0), 0)
     }
@@ -663,8 +730,6 @@ function overviewReportStatus(student) {
 const currentFeedback = computed(() =>
   feedbackList.value.filter((f) => f.experimentCode === selectedExpCode.value)
 )
-
-const cameraStudents = computed(() => classroomStudents.value)
 
 const selectedStudent = computed(() =>
   overviewStudents.value.find((s) => s.userId === selectedUserId.value && (!selectedStudentClass.value || s.studentClass === selectedStudentClass.value)) || null
@@ -710,7 +775,9 @@ const reportsByClass = computed(() => {
     const key = (r.userId || r.studentName)+'|'+(r.studentClass||'未分班')
     reportMap.set(key, r)
   })
-  const allStudents = cameraStudents.value.filter(student => evaluationClasses.value.includes(student.studentClass || '未分班'))
+  // Keep the report roster available even if the simulation service is unavailable.
+  const roster = standalone.value && simulationError.value ? classroom.value?.students || [] : classroomStudents.value
+  const allStudents = roster.filter(student => evaluationClasses.value.includes(student.studentClass || '未分班'))
   const classMap = new Map()
   allStudents.forEach((s) => {
     const cls = s.studentClass || '未分班'
@@ -723,7 +790,7 @@ const reportsByClass = computed(() => {
     group.students.push({
       ...s,
       report: report || null,
-      simulation: simulationResults.value.find(item => item.userId === s.userId && item.studentClass === cls) || null,
+      simulation: standalone.value ? s.simulation : simulationResults.value.find(item => item.userId === s.userId && item.studentClass === cls) || null,
       submitted
     })
     group.total++
@@ -742,7 +809,7 @@ function toggleClassExpand(className) {
 
 const selectedReportItem = computed(() => {
   const fromList = sortedReports.value.find((r) => r.sessionId === selectedReportId.value)
-  if (fromList) return { ...fromList, username: fromList.username || cameraStudents.value.find(s => s.userId === fromList.userId && s.studentClass === fromList.studentClass)?.username }
+  if (fromList) return { ...fromList, username: fromList.username || classroomStudents.value.find(s => s.userId === fromList.userId && s.studentClass === fromList.studentClass)?.username }
   for (const grp of reportsByClass.value) {
     for (const stu of grp.students) {
       const sid = stu.report?.sessionId || stu.sessionId
@@ -816,6 +883,7 @@ const navTabs = computed(() => [
 
 watch(activeTab, (tab) => {
   if (tab !== 'report') reportImmersive.value = false
+  if (standalone.value && !loading.value && ['overview', 'report'].includes(tab)) refresh()
 })
 
 watch(
@@ -854,26 +922,51 @@ async function loadExperimentData() {
   if (!code) return
   const scope = { experimentCode: code }
   simulationError.value = ''
-  // Supplemental results must never block the existing overview or report roster.
-  loadSimulationResults(code, sequence)
-  const [overviewRes, classroomRes, reportRes, feedbackRes, contextRes] = await Promise.all([
+  // All experiments share the evaluation roster and report workflow.
+  loadFeedback(scope, sequence)
+  if (!standalone.value) loadSimulationResults(code, sequence)
+  const [overviewRes, classroomRes, reportRes, contextRes] = await Promise.all([
     teacherApi.overview(),
     teacherApi.classroom(scope),
     teacherApi.reports(scope),
-    teacherApi.feedback(scope),
-    teacherApi.teachingContext(code)
+    teacherApi.teachingContext(code),
+    standalone.value ? loadLabAttempts(scope, sequence) : null
   ])
   if(sequence!==teachingLoadSequence)return
   overview.value = overviewRes.data
   evaluationClasses.value = contextRes.data.classes || []
   classroom.value = classroomRes.data
   reports.value = reportRes.data || []
-  feedbackList.value = feedbackRes.data || []
-  selectedUserId.value = overviewStudents.value[0]?.userId || null
-  selectedStudentClass.value = overviewStudents.value[0]?.studentClass || ''
+  if (!standalone.value || !selectedStudent.value) {
+    selectedUserId.value = overviewStudents.value[0]?.userId || null
+    selectedStudentClass.value = overviewStudents.value[0]?.studentClass || ''
+  }
   const visibleIds = reportNavigation.value
   if (!visibleIds.includes(selectedReportId.value)) selectedReportId.value = visibleIds[0] || null
   await loadPreviewReport(selectedReportId.value)
+}
+
+async function loadFeedback(scope, sequence) {
+  feedbackError.value = ''
+  try {
+    const { data } = await teacherApi.feedback(scope)
+    if (sequence === teachingLoadSequence) feedbackList.value = data || []
+  } catch {
+    if (sequence === teachingLoadSequence) feedbackError.value = '问答反馈加载失败'
+  }
+}
+
+async function loadLabAttempts(scope, sequence) {
+  try {
+    const { data } = await teacherApi.physicsLabAttempts(scope)
+    if (sequence !== teachingLoadSequence) return
+    if (!Array.isArray(data)) throw new Error()
+    labAttempts.value = data
+  } catch (e) {
+    if (sequence !== teachingLoadSequence) return
+    labAttempts.value = null
+    simulationError.value = e.response?.data?.message || '仿真记录加载失败，请刷新重试'
+  }
 }
 
 async function loadSimulationResults(code, sequence) {
@@ -893,7 +986,8 @@ function clearTeachingData() {
   rememberGradeDraft(selectedReportId.value)
   previewSequence++
   simulationResults.value = []; simulationRow.value = null; simulationError.value = ''
-  classroom.value = null; reports.value = []; feedbackList.value = []; overview.value = null
+  labAttempts.value = null; progressFilter.value = ''
+  classroom.value = null; reports.value = []; feedbackList.value = []; feedbackError.value = ''; overview.value = null
   selectedUserId.value = null; selectedStudentClass.value = ''; selectedFeedbackId.value = null
   selectedReportId.value = null; selectedReportPreview.value = null; reportClassFilter.value = ''
   selectedReport.value = null; selectedReportSessionId.value = null; reportVisible.value = false
@@ -928,20 +1022,29 @@ onUnmounted(() => { contextSequence++; teachingLoadSequence++; previewSequence++
 
 async function refresh() {
   loading.value = true;loadError.value=''
+  const code = selectedExpCode.value
   try {
     const { data } = await teacherApi.students()
+    if (code !== selectedExpCode.value) return
     students.value = data || []
     await loadExperimentData()
   } catch (e) {
-    loadError.value = e.response?.data?.message || '教学数据加载失败，请重试'
+    if (code === selectedExpCode.value) loadError.value = e.response?.data?.message || '教学数据加载失败，请重试'
   } finally {
-    loading.value = false
+    if (code === selectedExpCode.value) loading.value = false
   }
+}
+
+function openSimulation(code, tab) {
+  if (contextBusy.value || reportBusy.value) return
+  if (selectedExpCode.value !== code) onExperimentChange(code)
+  activeTab.value = tab
 }
 
 async function onExperimentChange(code) {
   if (contextBusy.value || reportBusy.value) return
   if (code) selectedExpCode.value = code
+  loadError.value = ''
   reviewStudentId.value = null; exportError.value = ''; evaluationClasses.value = []
   reportPage.value = 'list'
   localStorage.setItem(CURRENT_EXP_KEY, selectedExpCode.value)
@@ -954,9 +1057,9 @@ async function onExperimentChange(code) {
   loading.value = true
   try {
     await loadExperimentData()
-  } catch (e) { loadError.value = e.response?.data?.message || '教学数据加载失败，请重试'
+  } catch (e) { if (code === selectedExpCode.value) loadError.value = e.response?.data?.message || '教学数据加载失败，请重试'
   } finally {
-    loading.value = false
+    if (code === selectedExpCode.value) loading.value = false
   }
 }
 
@@ -1197,7 +1300,10 @@ function logout() {
   auth.logout()
   router.replace('/login')
 }
-const { page: overviewPage, pageSize: overviewSize, total: overviewTotal, items: overviewItems } = usePagination(overviewStudents, [overviewSearch, selectedExpCode, selectedClass])
+const { page: overviewPage, pageSize: overviewSize, total: overviewTotal, items: overviewItems } = usePagination(overviewStudents, [overviewSearch, progressFilter, selectedExpCode, selectedClass])
+watch(overviewItems, items => {
+  if (standalone.value && items.length && !items.includes(selectedStudent.value)) selectClassStudent(items[0])
+})
 const { page: feedbackPage, pageSize: feedbackSize, total: feedbackTotal, items: feedbackItems } = usePagination(filteredFeedback, [feedbackFilter, selectedExpCode, selectedClass])
 const overviewGroups = computed(() => {
   const keys = new Set(overviewItems.value.map(s => `${s.studentClass}|${s.userId}`))
@@ -1218,6 +1324,7 @@ watch(selectedReportId, id => {
 <style scoped>
 .report-workspace.single-review .report-layout{grid-template-columns:minmax(0,2fr) minmax(310px,1fr);max-width:1440px;width:100%;margin:0 auto}.single-review :deep(.grade-panel){grid-column:auto}@media(max-width:768px){.report-workspace.single-review .report-layout{display:flex}}
 .teaching-class-label{display:flex;align-items:center;gap:10px;font-size: 12px;color: #64748b;margin-left:16px}.teaching-class-label select{min-width:180px;border:1px solid #e2e8f0;background:#fff;border-radius:6px;padding:7px 10px;color: #334155;font-size: 12px}.teaching-class-label select:disabled{opacity:.6}@media(max-width:700px){.experiment-context{flex-wrap:wrap}.teaching-class-label{margin-left:0}}
+:global(#app:has(.teacher-terminal)) { background-image:none }
 .teacher-terminal {
   height: 100vh;
   overflow: hidden;
@@ -1342,6 +1449,23 @@ watch(selectedReportId, id => {
 }
 .overview-summary { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #64748b; }
 .overview-summary .sep { color: #64748b; }
+.lab-filters { gap:12px; color:#475569; font-size:13px }
+.lab-filters select { padding:6px 10px; border:1px solid #d5dce5; border-radius:6px; background:#fff }
+.lab-filters button,.physics-view .empty-state button { color:#334ac0; padding:6px }
+.lab-state { white-space:nowrap; font-size:12px; color:#475569 }
+.lab-state.passed { color:#047857 }
+.lab-state.failed,.lab-state.ended { color:#92400e }
+.lab-metrics { justify-content:space-between; gap:6px; white-space:nowrap; font-size:12px; color:#475569 }
+.lab-metrics b { color:#1e293b; font-weight:500; font-variant-numeric:tabular-nums }
+.physics-view .learn-card { min-width:0; gap:6px }
+.physics-view .learn-identity,.physics-view .detail-quick-actions button { color:#475569; font-size:12px }
+.physics-view .stat-chip { font-size:12px; font-weight:500; color:#475569 }
+.physics-view .stat-chip.done-chip { color:#047857 }
+.physics-view .class-stats { flex-wrap:wrap; flex-shrink:1; justify-content:flex-end }
+.physics-view .class-name { overflow:hidden; min-width:70px; text-overflow:ellipsis; white-space:nowrap }
+.physics-view .learn-card-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr)) }
+.physics-view .detail-panel { overflow-y:auto }
+.physics-view .overview-body { grid-template-columns:minmax(0,1fr) 300px }
 
 .overview-body { display: grid; grid-template-columns: 1fr 300px; gap: 0; flex: 1; min-height: 0; }
 .student-grid-section { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #e4e9f3; }
@@ -1748,6 +1872,21 @@ watch(selectedReportId, id => {
 }
 @media (max-width: 768px) {
   .teacher-terminal { height: auto; min-height: 100vh; overflow-y: auto; }
+  .teacher-terminal.physics-view { height:var(--app-height); min-height:0; }
+  .physics-view .terminal-nav { justify-content:safe center; }
+  .physics-view .analysis-shell { display:flex; flex-direction:column }
+  .physics-view .analysis-menu { padding:6px 12px; flex-direction:row; overflow:auto; flex:none }
+  .physics-view .analysis-menu button { width:auto; padding:8px }
+  .physics-view .analysis-content { flex:1 }
+  .physics-view .overview-body { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto }
+  .physics-view .overview-toolbar { gap:8px; padding:8px 12px; flex-wrap:nowrap }
+  .physics-view .overview-toolbar .class-search { flex:1; min-width:0 }
+  .physics-view .lab-filters { flex-wrap:nowrap; gap:6px }
+  .physics-view .detail-panel { display:grid; grid-template-columns:1fr auto; align-items:center; border-top:1px solid #e4e9f3 }
+  .physics-view .detail-header { border:0; padding:10px 16px; gap:8px; align-items:center }
+  .physics-view .detail-header p,.physics-view .detail-stats { display:none }
+  .physics-view .detail-quick-actions { padding:8px 12px }
+  .physics-view .detail-quick-actions button { padding:0 10px }
   .terminal-head { flex-wrap: wrap; gap: 8px; padding: 12px; height: auto; }
   .terminal-nav { position: relative; left: auto; top: auto; bottom: auto; transform: none; flex-basis: 100%; order: 3; padding: 0 8px; overflow-x: auto; pointer-events: auto; }
   .nav-tab { padding: 3px 12px; }
@@ -1755,6 +1894,12 @@ watch(selectedReportId, id => {
   .tab-panel { height: auto; }
   .kpi-row { grid-template-columns: 1fr; }
   .rd-summary { flex-wrap: wrap; }
+}
+@media (max-width:540px) {
+  .terminal-head .terminal-nav { padding:0; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:0 }
+  .terminal-nav .nav-tab { padding:4px 0 }
+  .terminal-nav .nav-tab.active::after { left:8px; right:8px }
+  .terminal-nav .tab-label { letter-spacing:0 }
 }
 /* Each list owns its filters; keep the original header and Tab icons. */
 .experiment-context { display:flex; align-items:center; gap:10px; padding:8px 16px; flex-shrink:0; background:#fff; border-bottom:1px solid #e4e9f3; font-size: 12px; color: #64748b; }

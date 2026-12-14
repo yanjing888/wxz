@@ -3,7 +3,7 @@
   "name": "滑线变阻器特性研究",
   "enabled": true,
   "category": "electromagnetism",
-  "description": "支持实验指导、手动数据记录、过程考核与报告；仪器自动采集待后续接入。",
+  "description": "比较滑线变阻器在限流与分压接法中的调节特性和负载效应。",
   "dataCollection": {
     "enabled": true
   },

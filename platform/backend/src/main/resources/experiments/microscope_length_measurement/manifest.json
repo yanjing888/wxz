@@ -3,6 +3,7 @@
   "name": "读数显微镜微小长度直接测量练习",
   "enabled": true,
   "category": "optics",
+  "description": "用读数显微镜同向逼近两端，重复测量微小长度并估计读数误差。",
   "dataCollection": {
     "enabled": true
   },

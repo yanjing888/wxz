@@ -18,18 +18,52 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTaskStore } from '../../stores/tasks'
+import { studentExperimentApi } from '../../api'
 import { lastExperiment } from '../../utils/experimentFlow'
-import { simulationPrepRoute } from '../../utils/prepSimulation'
+import { physicsLabRoute, simulationPrepRoute } from '../../utils/prepSimulation'
 
 const route = useRoute()
 const tasks = useTaskStore()
 
-const currentCode = computed(() =>
-  String(route.query.exp || route.params.code || '').trim() || tasks.current?.experimentCode || lastExperiment() || ''
-)
+const currentCode = computed(() => {
+  const selected = String(route.query.exp || route.params.code || '').trim() || tasks.current?.experimentCode
+  if (selected) return selected
+  if (tasks.items?.length && tasks.items.every(item => item.simulationOnly)) {
+    return tasks.items.findLast(item => item.simulationPassed)?.experimentCode || ''
+  }
+  return lastExperiment() || ''
+})
+
+const standaloneCode = ref('')
+
+async function refreshSimulationState(code) {
+  standaloneCode.value = ''
+  if (!code) return
+  try {
+    const { data } = await studentExperimentApi.getProgress(code)
+    if (code !== currentCode.value) return
+    if (data?.simulationOnly) standaloneCode.value = code
+  } catch { /* The task list also identifies standalone simulations. */ }
+}
+
+watch(currentCode, refreshSimulationState, { immediate: true })
+
+function onSimulationUpdated(event) {
+  const code = event.detail?.code
+  if (!code || code === currentCode.value) {
+    refreshSimulationState(currentCode.value)
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('wxz-simulation-updated', onSimulationUpdated)
+})
+onUnmounted(() => {
+  window.removeEventListener('wxz-simulation-updated', onSimulationUpdated)
+})
 
 const simulationTab = (code) => ({
   key: 'simulation',
@@ -42,6 +76,7 @@ const simulationTab = (code) => ({
 
 const tabs = computed(() => {
   const code = currentCode.value
+  const standalone = code && (standaloneCode.value === code || tasks.items?.some(item => item.experimentCode === code && item.simulationOnly))
   const labTo = code ? { name: 'lab', query: { exp: code } } : { name: 'lab' }
   const reportTo = code
     ? { name: 'after-center', params: { code }, query: { tab: 'report' } }
@@ -53,7 +88,12 @@ const tabs = computed(() => {
     to: { name: 'experiments' }
   }]
   if (code) {
-    items.push(simulationTab(code))
+    const tab = simulationTab(code)
+    if (standalone) {
+      tab.label = '仿真实验'
+      tab.to = physicsLabRoute(code)
+    }
+    items.push(tab)
   }
 
   items.push(
@@ -80,6 +120,7 @@ const tabs = computed(() => {
     }
   )
 
+  if (standalone) return items.filter(item => ['experiments', 'simulation', 'learning'].includes(item.key))
   return items
 })
 
