@@ -3,7 +3,7 @@
   "name": "分光计实验",
   "enabled": true,
   "category": "optics",
-  "description": "支持实验指导、手动数据记录、过程考核与报告；仪器自动采集待后续接入。",
+  "description": "调整分光计，用棱镜顶角和最小偏向角测量玻璃折射率。",
   "dataCollection": {
     "enabled": true
   },

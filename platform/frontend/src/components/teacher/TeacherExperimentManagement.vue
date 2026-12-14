@@ -1,5 +1,5 @@
 <template>
-  <section class="experiment-manager" aria-label="实验管理">
+  <section class="experiment-manager" :class="{ browsing: !detail }" aria-label="实验管理">
     <ExperimentCatalog v-show="!detail" :groups="groups" :loading="loading"
       @refresh="load" @create="create" @open="open"
       @simulation="(code, target) => emit('simulation', code, target)">
@@ -16,7 +16,7 @@
           <button :aria-pressed="activeSection === 'base'" @click="activeSection = 'base'">实验内容</button>
           <button :aria-pressed="activeSection === 'steps'" @click="activeSection = 'steps'">实验步骤（{{ steps.length }}）</button>
         </nav>
-        <button v-if="!editing" class="secondary" @click="editing = true; message = ''">编辑</button>
+        <button v-if="!editing && !draft.simulation?.standalone" class="secondary" @click="editing = true; message = ''">编辑</button>
       </header>
       <p v-if="error" class="alert error" role="alert">{{ error }}</p><p v-if="message" class="alert success" role="status">{{ message }}</p>
 
@@ -41,7 +41,15 @@
           <ol><li v-for="[id, item] in steps" :key="id"><button :class="{ selected: selected === id }" @click="selected = id"><span class="step-number">{{ id }}</span><span>{{ item.title || '未命名步骤' }}</span></button></li></ol>
           <button v-if="editing" class="add-step" :disabled="busy || steps.length >= 30" @click="addStep">＋ 新增步骤</button>
         </aside>
-        <div v-if="step" class="step-main">
+        <div v-if="guideSteps.length && step" class="step-main">
+          <div :key="selected" class="step-scroll">
+            <div class="step-form">
+              <section class="form-section"><h3>{{ step.title }}</h3><p class="pre-wrap">{{ step.instruction }}</p></section>
+              <section class="form-section"><h3>记录与检查</h3><p class="pre-wrap">{{ step.record }}</p></section>
+            </div>
+          </div>
+        </div>
+        <div v-else-if="step" class="step-main">
           <nav class="step-tabs" aria-label="步骤编辑分组">
             <button v-for="tab in stepTabs" :key="tab.key" :aria-pressed="stepTab === tab.key" :class="{ active: stepTab === tab.key }" @click="stepTab = tab.key">{{ tab.label }}</button>
             <button v-if="editing && canRemoveStep" class="danger-link" :disabled="busy" @click="removeStep">删除此步骤</button>
@@ -61,7 +69,7 @@
 
               <template v-else>
                 <section v-if="step.dataFields?.length" class="form-section">
-                  <h3>本步读数 · {{ step.dataSource === 'device' ? '仪器采集' : '手动记录' }}</h3>
+                  <h3>本步读数 · {{ step.dataSource === 'device' ? '仪器采集' : step.dataSource === 'image' ? '图像读数' : '手动记录' }}</h3>
                   <ul class="read-list bullet-list"><li v-for="field in step.dataFields" :key="field.key">{{ field.label }}{{ field.unit ? '（' + field.unit + '）' : '' }} · {{ field.required ? '必填' : '选填' }}</li></ul>
                 </section>
                 <section class="form-section"><h3>提交材料</h3><div v-for="rule in collectionRules" :key="rule.key" class="rule-row"><div><label :for="rule.key" :title="rule.hint">{{ rule.label }}</label></div><select v-if="editing" :id="rule.key" v-model="step[rule.key]" :disabled="busy"><option :value="true">必填</option><option :value="false">选填</option></select><span v-else class="tag" :class="{ required: step[rule.key] }">{{ step[rule.key] ? '必填' : '选填' }}</span></div></section>
@@ -91,9 +99,15 @@ const activeSection = ref('base'), selected = ref('1'), stepTab = ref('instructi
 const saving = ref(false), uploading = ref(false), imageUrl = ref(''), persistedStepCount = ref(0)
 const busy = computed(() => saving.value || uploading.value)
 const groups = computed(() => groupExperiments(items.value))
-const categoryOptions = computed(() => groups.value.map(group => group.key).filter(key => key !== 'uncategorized'))
-const steps = computed(() => Object.entries(draft.value?.steps || {}).sort((a, b) => Number(a[0]) - Number(b[0])))
-const step = computed(() => draft.value?.steps?.[selected.value])
+const categoryOptions = computed(() => [...new Set([
+  ...groups.value.map(group => group.key).filter(key => key !== 'uncategorized'),
+  'optics', 'electromagnetism', 'thermal', 'modern_physics', 'electronics', 'mechanics'
+])])
+const guideSteps = computed(() => draft.value?.simulation?.standalone ? draft.value.simulation.guideSteps || [] : [])
+const steps = computed(() => guideSteps.value.length
+  ? guideSteps.value.map((stage, index) => [String(index + 1), stage])
+  : Object.entries(draft.value?.steps || {}).sort((a, b) => Number(a[0]) - Number(b[0])))
+const step = computed(() => steps.value.find(([id]) => id === selected.value)?.[1])
 const canRemoveStep = computed(() => steps.value.length > 1 && Number(selected.value) > persistedStepCount.value)
 const stepTabs = [{ key: 'instructions', label: '操作说明' }, { key: 'media', label: '示教资源' }, { key: 'requirements', label: '采集与检查' }]
 const collectionRules = [{ key: 'imageRequired', label: '检查图片', hint: '必填时，至少上传或拍摄一张检查图片' }, { key: 'tableRequired', label: '表格数据', hint: '必填时，需填写表头及至少一组实验数据' }]
@@ -104,7 +118,8 @@ function safeUrl(url) { return typeof url === 'string' && /^(https?:\/\/[^\s]+|\
 function newStep(number) { return { title: `步骤 ${number}`, desc: '', imageRequired: true, tableRequired: false, assessmentRequired: true, assessmentBlocking: false, tut: { steps: [''], warnings: [], images: [], videoUrl: '' } } }
 function normalize(config, guide = '') {
   const result = JSON.parse(JSON.stringify(config))
-  result.category = result.category ? subjectKey(result.category) : ''
+  result.category = subjectKey(result.category)
+  if (result.category === 'uncategorized') result.category = ''
   result.description ||= ''; result.teachingContent = result.teachingContent ?? guide
   for (const s of Object.values(result.steps || {})) {
     s.imageRequired = s.imageRequired !== false; s.tableRequired = s.tableRequired === true
@@ -122,9 +137,9 @@ async function load() {
   catch (e) { if (alive) error.value = e.response?.data?.message || '实验列表加载失败，请重试' }
   finally { if (alive) loading.value = false }
 }
-async function open(code, edit) {
+async function open(code, edit, stepId) {
   const seq = ++request; loading.value = true; error.value = ''
-  try { const { data } = await experimentManagementApi.get(code); if (!alive || seq !== request) return; apply(data); creating.value = false; editing.value = edit; activeSection.value = 'base'; selected.value = '1'; stepTab.value = 'instructions'; contentPreview.value = false; message.value = '' }
+  try { const { data } = await experimentManagementApi.get(code); if (!alive || seq !== request) return; apply(data); creating.value = false; editing.value = edit; activeSection.value = stepId ? 'steps' : 'base'; selected.value = stepId || '1'; stepTab.value = 'instructions'; contentPreview.value = false; message.value = '' }
   catch (e) { if (alive) error.value = e.response?.data?.message || '实验详情加载失败，请重试' }
   finally { if (alive) loading.value = false }
 }
@@ -196,6 +211,7 @@ onBeforeUnmount(() => { alive = false; request++; window.removeEventListener('be
 
 <style scoped>
 .experiment-manager{display:flex;flex:1;min-height:0;flex-direction:column;margin:16px 22px 20px;border:1px solid #e4e9f3;border-radius:10px;background:#fff;overflow:hidden;font-size:13px;color:#475569}
+.experiment-manager.browsing{margin:0;border:none;border-radius:0;background:transparent;min-width:0}
 .button-group{display:flex;align-items:center;gap:10px}
 .back-button,.text-button,.danger-link{padding:0;background:transparent;border:0;font-size:13px;color:#235b9e;white-space:nowrap}.back-button{color:#64748b}.danger-link{color:#dc2626}.text-button:hover:not(:disabled),.back-button:hover{ text-decoration:underline }
 .primary,.secondary{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 14px;border:1px solid #dce2f5;border-radius:6px;font-size:12px;font-weight:600;line-height:18px;background:#eef2ff;color:#4f46a5;white-space:nowrap}.primary{background:#4f46e5;border-color:#4f46e5;color:white}.secondary:hover:not(:disabled){background:#e0e7ff}.primary:hover:not(:disabled){background:#4338ca}.upload-button{cursor:pointer}.upload-button:has(input:disabled){opacity:.5;cursor:not-allowed}.upload-button input{display:none}button:disabled,input:disabled,textarea:disabled,select:disabled{opacity:.5;cursor:not-allowed}

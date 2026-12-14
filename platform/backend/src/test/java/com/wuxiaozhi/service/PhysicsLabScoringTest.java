@@ -28,6 +28,9 @@ class PhysicsLabScoringTest {
             assertThat(grade.score()).isEqualTo(100);
             assertThat(grade.passed()).isTrue();
             assertThat(grade.completedSteps()).isEqualTo(code.equals("gamma") ? 8 : 6);
+            assertThat(PhysicsLabScoring.criteria(code)).extracting("label", "maxPoints")
+                    .containsExactlyElementsOf(grade.rubric().stream()
+                            .map(item -> tuple(item.label(), item.maxPoints())).toList());
         }
     }
 

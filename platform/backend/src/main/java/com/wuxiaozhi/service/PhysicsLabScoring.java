@@ -1,6 +1,8 @@
 package com.wuxiaozhi.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.MissingNode;
+import com.wuxiaozhi.dto.experiment.SimulationConfig.Criterion;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -58,10 +60,29 @@ public class PhysicsLabScoring {
                     || !code.equals(r.at("/config/kind").asText()) || !validMeasurement(r)) throw invalid();
         }
         if (!records.isEmpty() && (!admitted || !counts.containsKey("start"))) throw invalid();
+        var rubric = buildRubric(code, state, events, records, counts, result.path("analysis"));
+        int completed = (int) rubric.stream().filter(Item::done).count();
+        return new Grade(ended && admitted && completed == rubric.size(), rubric.stream().mapToInt(Item::points).sum(),
+                completed, rubric.size(), state.get("sessionSeconds").asInt(), records.size(),
+                counts.getOrDefault("safety-violation", 0), List.copyOf(rubric));
+    }
+
+    /** Use the same rubric without an attempt. Expose criteria only, never student results. */
+    public static List<Criterion> criteria(String code) {
+        if (!"gamma".equals(code) && !"relativity".equals(code)) return List.of();
+        var empty = MissingNode.getInstance();
+        return buildRubric(code, empty, List.of(), List.of(), Map.of(), empty).stream()
+                .map(item -> new Criterion(item.label(), item.maxPoints(),
+                        item.quality() == null ? null : item.quality().label(),
+                        item.quality() == null ? 0 : item.quality().maxPoints())).toList();
+    }
+
+    private static List<Item> buildRubric(String code, JsonNode state, List<JsonNode> events,
+                                          List<JsonNode> records, Map<String, Integer> counts, JsonNode analysis) {
         var rubric = new ArrayList<Item>();
         switch (code) {
             case "gamma" -> gamma(state, events, records, counts, rubric);
-            case "relativity" -> relativity(state, records, counts, result.path("analysis"), rubric);
+            case "relativity" -> relativity(state, records, counts, analysis, rubric);
             default -> throw invalid();
         }
         boolean discussed = !state.path("discussion").asText().isBlank() && events.stream().anyMatch(e ->
@@ -73,10 +94,7 @@ public class PhysicsLabScoring {
                 && finite(state, "hv") && state.get("hv").asDouble() == 0
                 && ("gamma".equals(code) ? state.path("plates").isEmpty() : !state.path("sourceOpen").asBoolean(true));
         rubric.add(item("整理仪器并关机", off, 5));
-        int completed = (int) rubric.stream().filter(Item::done).count();
-        return new Grade(ended && admitted && completed == rubric.size(), rubric.stream().mapToInt(Item::points).sum(),
-                completed, rubric.size(), state.get("sessionSeconds").asInt(), records.size(),
-                counts.getOrDefault("safety-violation", 0), List.copyOf(rubric));
+        return rubric;
     }
 
     private static void gamma(JsonNode s, List<JsonNode> events, List<JsonNode> records,

@@ -3,7 +3,7 @@
   "name": "示波器的使用实验",
   "enabled": true,
   "category": "electromagnetism",
-  "description": "支持实验指导、手动数据记录、过程考核与报告；仪器自动采集待后续接入。",
+  "description": "学习探头设置与触发，测量周期信号的峰峰值和频率。",
   "dataCollection": {
     "enabled": true
   },
