@@ -86,10 +86,15 @@ async function evaluation(standalone) {
   assert.doesNotMatch(html, /预习题/)
   assert.match(html, /查看仿真详情|查看计分记录/)
   const empty = await renderToString(Vue.h(ReportTable, { rows: [], standalone }))
-  assert.match(empty, /colspan="13"/)
-  const headings = cells(html, 'th').map(textOf)
+  const [groupHeader, fieldHeader] = cells(html, 'tr')
+  assert.deepEqual(cells(groupHeader, 'th').map(textOf), ['学生信息', '仿真预习', '实验过程', '实验报告'])
+  const spans = [...groupHeader.matchAll(/colspan="(\d+)"/g)].map(m => Number(m[1]))
+  assert.deepEqual(spans, [2, standalone ? 5 : 4, 4, 5])
+  const headings = cells(fieldHeader, 'th').map(textOf)
+  assert.equal(spans.reduce((sum, span) => sum + span), headings.length)
+  assert.ok(empty.includes('colspan="' + headings.length + '"'))
   const toolbar = cells(html.slice(0, html.indexOf('<table')), 'button').map(textOf).filter(Boolean)
-  const records = cells(html, 'tr').slice(1).map(row => {
+  const records = cells(html, 'tr').slice(2).map(row => {
     const values = cells(row, 'td')
     assert.equal(values.length, headings.length)
     return Object.fromEntries(headings.map((name, index) => [name, textOf(values[index])]))
@@ -99,15 +104,17 @@ async function evaluation(standalone) {
 const regular = await evaluation(false)
 const lab = await evaluation(true)
 assert.equal(regular.records.length, rows.length)
-assert.deepEqual(regular.headings, ['学生', '班级', '仿真进度', '仿真总分', '预习分析', '过程分', '报告分', 'AI评分',
-  '开始时间', '提交时间', '用时', '报告状态', '操作'])
-assert.deepEqual(lab.headings, regular.headings)
-assert.match(regular.records[0].学生, /^01.*0001/, 'Keep the row number and student ID with the name')
-assert.equal(lab.records[0].班级, '一班')
-assert.deepEqual(regular.toolbar, ['全部3', '待批改0', '已批改0', '未提交3', '导出成绩', '导出报告', '批量批改'])
+assert.deepEqual(regular.headings, ['姓名/学号', '教学班', '仿真开始', '仿真进度', '仿真总分', '预习分析',
+  '实验开始', '实验用时', '过程考核', '过程操作', '提交时间', '批改状态', '教师评分', 'AI评分', '报告操作'])
+assert.deepEqual(lab.headings, [...regular.headings.slice(0, 3), '仿真用时', ...regular.headings.slice(3)])
+assert.match(regular.records[0]['姓名/学号'], /^01.*0001/)
+assert.equal(lab.records[0].教学班, '一班')
+assert.deepEqual(regular.toolbar, ['全部3', '待批改0', '已批改0', '未提交3', '导出成绩', '导出全部报告', '批量批改'])
 assert.deepEqual(lab.toolbar, regular.toolbar)
-assert.equal(regular.records[0].操作, '去批改过程详情下载过程记录下载报告')
-assert.deepEqual(lab.records.map(row => row.操作), regular.records.map(row => row.操作))
+for (const list of [regular, lab]) {
+  assert.equal(list.records[0].过程操作, '过程详情下载过程记录')
+  assert.equal(list.records[0].报告操作, '去批改下载报告')
+}
 assert.deepEqual(regular.records.map(row => row.仿真进度), ['已通过', '待提交挑战', '未通过'])
 assert.deepEqual(regular.records.map(row => row.仿真总分), ['95', '—', '0'])
 assert.deepEqual(lab.records.map(row => row.仿真总分.match(/^\d+|^—/)?.[0]), ['90', '—', '0'])
@@ -115,10 +122,10 @@ assert.deepEqual(regular.records.map(row => row.预习分析), ['查看详情', 
 assert.deepEqual(lab.records.map(row => row.预习分析), ['查看详情', '—', '查看详情'])
 assert.match(lab.records[0].仿真进度, /2\/8/)
 assert.equal(lab.records[1].仿真进度, '未参加')
-assert.equal(lab.records[0].报告状态, '未提交', 'A scored simulation is not a submitted report')
+assert.equal(lab.records[0].批改状态, '未提交', 'A scored simulation is not a submitted report')
 async function progressCell(simulation, props = {}) {
   const html = await renderToString(Vue.h(ReportTable, { ...props, rows: [{ ...student, experimentCode: 'another', simulation }] }))
-  assert.deepEqual(cells(html, 'th').map(textOf), regular.headings)
+  assert.deepEqual(cells(cells(html, 'tr')[1], 'th').map(textOf), regular.headings)
   return textOf(cells(html, 'td')[regular.headings.indexOf('仿真进度')])
 }
 assert.equal(await progressCell(null), '—')
@@ -126,6 +133,32 @@ assert.equal(await progressCell(null, { hasSimulation: true }), '暂无记录')
 assert.equal(await progressCell(null, { hasSimulation: true, simulationError: 'offline' }), '—')
 assert.equal(await progressCell({ completed: true, hasResult: false }), '已完成')
 assert.equal(await progressCell({ completedSteps: 2, totalSteps: 7 }), '进行中2/7步')
+
+// A retake, physical session and submitted report need not be on the same day.
+const times = {
+  ...student, sessionId: 44, startTime: '2026-12-03T09:10:00', minutesOnSession: 31,
+  simulation: { startedAt: new Date(2026, 11, 1, 7, 8, 9).getTime(), syncedAt: '2026-12-06T12:00:00' },
+  latest: { ...first, startedAt: '2026-12-02T08:15:00', durationSeconds: 180 },
+  submitted: true, report: { reportSubmittedAt: '2026-12-04T11:20:00' }
+}
+for (const standalone of [true, false]) {
+  const html = await renderToString(Vue.h(ReportTable, { rows: [times], standalone }))
+  const names = standalone ? lab.headings : regular.headings
+  const record = Object.fromEntries(cells(html, 'td').map((value, index) => [names[index], textOf(value)]))
+  assert.equal(record.仿真开始, standalone ? '2026-12-0208:15:00' : '2026-12-0107:08:09')
+  if (standalone) assert.equal(record.仿真用时, '00:03:00')
+  assert.equal(record.实验开始, '2026-12-0309:10:00')
+  assert.equal(record.实验用时, '31分钟')
+  assert.equal(record.提交时间, '2026-12-0411:20:00')
+}
+const order = mount('TeacherReportTable.vue', { standalone: true, rows: [times, {
+  ...times, userId: 5, startTime: '2026-12-01T02:00:00', latest: { ...first, startedAt: '2026-12-05T01:00:00' }
+}] })
+order.state.sort('simulationStartedAt')
+assert.equal(order.state.visibleRows[0].userId, 5)
+order.state.sort('startTime')
+assert.equal(order.state.visibleRows[0].userId, 1)
+order.app.unmount()
 
 const settle = async () => { await Vue.nextTick(); await Promise.resolve(); await Vue.nextTick() }
 let exported
