@@ -1,9 +1,9 @@
 {
   "code": "millikan_oil_drop",
-  "name": "油滴实验",
+  "name": "密立根油滴实验",
   "enabled": true,
   "category": "modern_physics",
-  "description": "支持实验指导、手动数据记录、过程考核与报告；仪器自动采集待后续接入。",
+  "description": "由多颗油滴的平衡电压和下落速度估算元电荷，检验电荷的量子化。",
   "dataCollection": {
     "enabled": true
   },

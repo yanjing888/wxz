@@ -3,7 +3,7 @@
   "name": "薄透镜焦距测量",
   "enabled": true,
   "category": "optics",
-  "description": "支持实验指导、手动数据记录、过程考核与报告；仪器自动采集待后续接入。",
+  "description": "用清晰实像对应的物距和像距测定凸透镜焦距，考察共轴误差。",
   "dataCollection": {
     "enabled": true
   },

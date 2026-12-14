@@ -1,9 +1,9 @@
 {
   "code": "photoelectric_effect",
-  "name": "光电效应实验",
+  "name": "光电效应实验测普朗克常量",
   "enabled": true,
   "category": "modern_physics",
-  "description": "支持实验指导、手动数据记录、过程考核与报告；仪器自动采集待后续接入。",
+  "description": "测量不同频率下的截止电压，由线性拟合估算普朗克常量。",
   "dataCollection": {
     "enabled": true
   },

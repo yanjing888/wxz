@@ -34,6 +34,12 @@ class ExperimentManagementIntegrationTest extends MySqlIntegrationTestSupport {
     }
     @Test void teacherCanPersistTutorialAndUploadMediaButStudentCannotManage() throws Exception {
         String teacher = token("TEACHER"), student = token("STUDENT"), path = "/api/teacher/experiment-management/newton_rings";
+        mvc.perform(get("/api/teacher/experiment-management").header("Authorization", student))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/teacher/experiment-management").header("Authorization", teacher))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(47))
+                .andExpect(jsonPath("$[?(@.code == 'gamma')].simulation.rubric[0].label").value("防护与预热"))
+                .andExpect(jsonPath("$[?(@.code == 'relativity')].simulation.rubric[0].label").value("四点能量定标"));
         mvc.perform(get(path).header("Authorization", student)).andExpect(status().isForbidden());
         var response = mvc.perform(get(path).header("Authorization", teacher)).andExpect(status().isOk()).andReturn().getResponse();
         var body = (ObjectNode) json.readTree(response.getContentAsByteArray());

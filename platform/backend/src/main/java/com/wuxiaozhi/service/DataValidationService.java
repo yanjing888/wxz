@@ -48,6 +48,7 @@ public class DataValidationService {
             double num;
             try {
                 num = Double.parseDouble(String.valueOf(raw).trim());
+                if (!Double.isFinite(num)) throw new NumberFormatException();
             } catch (NumberFormatException e) {
                 result.getErrors().add(labelOf(field) + " 须为有效数字");
                 return;

@@ -124,7 +124,7 @@ cd backend && mvn spring-boot:run
 | 功能 | 说明 |
 |------|------|
 | 独立账号 | 注册 / 登录，JWT 鉴权 |
-| 实验元数据 | `backend/src/main/resources/experiments/*/manifest.json` |
+| [实验目录与分类](docs/physics-course-library.md) | `backend/src/main/resources/experiments/*/manifest.json` 和 `backend/src/main/resources/course-library/*.json` |
 | 步骤引导 | 5 步流程、教程弹窗 |
 | 多模态纠错 | 上传图片 + 求助，对接 Dify 视觉工作流 |
 | 环境巡检 UI | 左下安全监测：摄像头抽帧 + Dify 环境巡检（`config/dify.env` → `DIFY_WF_ENV_CHECK`） |

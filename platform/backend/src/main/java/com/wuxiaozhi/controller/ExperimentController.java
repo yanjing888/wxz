@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Set;
 
 @RestController
 @RequestMapping("/api/experiments")
@@ -28,13 +27,11 @@ public class ExperimentController {
 
     @GetMapping
     public List<ExperimentConfig> list(Authentication authentication) {
-        List<ExperimentConfig> all = experimentConfigService.listAll();
         if (authentication == null || !AuthSupport.hasRole(authentication, UserRole.STUDENT)) {
-            return all;
+            return experimentConfigService.listAll();
         }
         Long userId = AuthSupport.currentUserId(authentication);
-        Set<String> codes = accessService.assignedCodes(userId);
-        return all.stream().filter(e -> codes.contains(e.getCode())).toList();
+        return experimentConfigService.listAssigned(accessService.assignedCodes(userId));
     }
 
     @GetMapping("/{code}")

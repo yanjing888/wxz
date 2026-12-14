@@ -21,7 +21,13 @@ class AdditionalExperimentCatalogTest {
         knowledge.load();
         var config = catalog.getByCode(code);
 
-        assertThat(catalog.listAll()).extracting(item -> item.getCode()).contains(code);
+        var visible = catalog.listAll().stream().map(item -> item.getCode()).toList();
+        if ("sound_velocity".equals(code)) {
+            // Retired from new course selection. Existing assignments still need the original workflow.
+            assertThat(visible).doesNotContain(code);
+        } else {
+            assertThat(visible).contains(code);
+        }
         // This flag enables manual forms too; automatic acquisition is gated by dataSource.
         assertThat(config.getDataCollection().isEnabled()).isTrue();
         assertThat(config.getSimulation()).isNull();

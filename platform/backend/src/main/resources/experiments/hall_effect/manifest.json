@@ -3,7 +3,7 @@
   "name": "霍尔效应实验",
   "enabled": true,
   "category": "electromagnetism",
-  "description": "支持实验指导、手动数据记录、过程考核与报告；仪器自动采集待后续接入。",
+  "description": "通过电流、磁场换向消除部分附加电压，测量霍尔系数并分析载流子类型。",
   "dataCollection": {
     "enabled": true
   },

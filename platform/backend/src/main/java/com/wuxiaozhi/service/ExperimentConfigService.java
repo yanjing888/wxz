@@ -38,6 +38,16 @@ public class ExperimentConfigService {
         PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
         loadResources(resolver.getResources("classpath:experiments/*.json"));
         loadResources(resolver.getResources("classpath:experiments/*/manifest.json"));
+        Resource[] subjects = resolver.getResources("classpath:course-library/*.json");
+        Arrays.sort(subjects, Comparator.comparing(Resource::getFilename));
+        for (Resource subject : subjects) {
+            String category = subject.getFilename().replaceFirst("\\.json$", "");
+            try (var input = subject.getInputStream()) {
+                for (var course : objectMapper.readValue(input, CourseExperiment[].class)) {
+                    register(course.toConfig(category), subject);
+                }
+            }
+        }
     }
 
     private void loadResources(Resource[] resources) throws IOException {
@@ -52,7 +62,9 @@ public class ExperimentConfigService {
         if (cfg.getCode() == null || cfg.getCode().isBlank()) {
             throw new IllegalStateException("Experiment config missing code: " + resource.getFilename());
         }
-        byCode.put(cfg.getCode(), cfg);
+        if (byCode.putIfAbsent(cfg.getCode(), cfg) != null) {
+            throw new IllegalStateException("重复的实验代码: " + cfg.getCode() + " / " + resource.getFilename());
+        }
     }
 
     private void hydrateExternalContent(ExperimentConfig cfg, Resource manifestResource) throws IOException {
@@ -121,10 +133,23 @@ public class ExperimentConfigService {
     }
 
     public List<ExperimentConfig> listAll() {
-        Set<String> codes = new LinkedHashSet<>(byCode.keySet());
-        if (definitions != null) definitions.findAll().forEach(item -> codes.add(item.getCode()));
-        return codes.stream().map(this::getByCode)
-                .filter(cfg -> cfg.getEnabled() == null || cfg.getEnabled())
+        return listMatching(cfg -> !Boolean.FALSE.equals(cfg.getEnabled()));
+    }
+
+    public List<ExperimentConfig> listAssigned(Set<String> codes) {
+        // Existing sound-velocity tasks must remain reachable after retirement from the catalog.
+        return listMatching(cfg -> codes.contains(cfg.getCode())
+                && (!Boolean.FALSE.equals(cfg.getEnabled()) || "sound_velocity".equals(cfg.getCode())));
+    }
+
+    private List<ExperimentConfig> listMatching(java.util.function.Predicate<ExperimentConfig> include) {
+        // Overlay school edits in one query, without one database lookup per bundled course.
+        var catalog = new LinkedHashMap<>(byCode);
+        if (definitions != null) definitions.findAll().forEach(item ->
+                catalog.put(item.getCode(), readDefinition(item.getContentJson())));
+        return catalog.values().stream()
+                .filter(include)
+                .map(cfg -> objectMapper.convertValue(cfg, ExperimentConfig.class))
                 .sorted(Comparator.comparingInt(cfg -> {
                     int index = DISPLAY_ORDER.indexOf(cfg.getCode());
                     return index >= 0 ? index : DISPLAY_ORDER.size();
@@ -136,13 +161,17 @@ public class ExperimentConfigService {
         if (definitions != null) {
             var stored = definitions.findById(code);
             if (stored.isPresent()) {
-                try { return objectMapper.readValue(stored.get().getContentJson(), ExperimentConfig.class); }
-                catch (IOException e) { throw new IllegalStateException("实验配置读取失败", e); }
+                return readDefinition(stored.get().getContentJson());
             }
         }
         ExperimentConfig cfg = byCode.get(code);
         if (cfg == null) throw new NoSuchElementException("实验不存在: " + code);
         return objectMapper.convertValue(cfg, ExperimentConfig.class);
+    }
+
+    private ExperimentConfig readDefinition(String content) {
+        try { return objectMapper.readValue(content, ExperimentConfig.class); }
+        catch (IOException e) { throw new IllegalStateException("实验配置读取失败", e); }
     }
 
     public Map<String, Object> managementDetail(String code) {
@@ -448,13 +477,15 @@ public class ExperimentConfigService {
             return "";
         }
         java.util.regex.Pattern heading = java.util.regex.Pattern.compile(
-                "(?m)^#{1,3}\\s*.*" + java.util.regex.Pattern.quote(headingKeyword) + ".*$");
+                "(?m)^(#{1,3})\\h+.*" + java.util.regex.Pattern.quote(headingKeyword) + ".*$");
         java.util.regex.Matcher start = heading.matcher(markdown);
         if (!start.find()) {
             return "";
         }
         int from = start.end();
-        java.util.regex.Matcher next = java.util.regex.Pattern.compile("(?m)^#{1,3}\\s+").matcher(markdown);
+        // Keep subheadings (e.g. the diameter calculation under Newton rings data processing).
+        int depth = start.group(1).length();
+        java.util.regex.Matcher next = java.util.regex.Pattern.compile("(?m)^#{1," + depth + "}\\h+").matcher(markdown);
         if (next.find(from)) {
             return markdown.substring(from, next.start()).trim();
         }
