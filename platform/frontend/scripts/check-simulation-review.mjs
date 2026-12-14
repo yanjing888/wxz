@@ -85,8 +85,8 @@ for (const [i, title] of ["光从哪里来", "光如何到达空气膜", "两束
   assert.equal(buttons[i]["aria-pressed"], "true");
   assert.equal(buttons.filter((button) => button["aria-pressed"] === "true").length, 1);
 }
-for (const file of ["index.html", "student.html"]) {
+for (const file of ["index.html", "student.html", "../newton-rings-prelab/index.html"]) {
   const html = await readFile(new URL(`../public/newton-rings-simulation/${file}`, import.meta.url), "utf8");
-  assert.ok(html.includes('id="lightPathLearning"'));
+  assert.ok(html.includes('content="0; url=../physics-lab/optics/index.html?mode=rings"'));
 }
-console.log("PASS: initial assembly, model-click and button reassembly, early return, reopen, preserved practice state, four learning steps and both entry pages");
+console.log("PASS: initial assembly, model-click and button reassembly, early return, reopen, preserved practice state, legacy learning steps and redirects to the new optics bench");

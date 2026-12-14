@@ -104,5 +104,10 @@
       "guidePath": "steps/5.md"
     }
   },
+  "simulation": {
+    "url": "/physics-lab/optics/index.html?mode=wedge",
+    "required": true,
+    "title": "空气劈尖干涉仿真预习"
+  },
   "reportGuidePath": "report-guide.md"
 }

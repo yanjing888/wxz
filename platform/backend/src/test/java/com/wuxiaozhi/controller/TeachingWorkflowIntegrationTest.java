@@ -142,4 +142,45 @@ class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
         assertThat(ownRows.stream().map(row -> row.get("studentClass").asText())).contains("未分班");
         call("GET", "/api/teacher/reports/" + blank.getId(), teacherA, null, 403);
     }
+    @Test void opticalPreparationFromAssignmentToTeacherReport() throws Exception {
+        teacher("optics-admin","");
+        teacher("optics-other","其他班");
+        String admin=token("optics-admin"), other=token("optics-other");
+        for (var mode : List.of("rings","wedge")) {
+            String username="optics-"+mode;
+            var input=(com.fasterxml.jackson.databind.node.ObjectNode)json.readTree(
+                    getClass().getResourceAsStream("/physics-lab/"+mode+".json"));
+            String code=input.path("experiment").asText();
+            String cls="光学"+mode;
+            call("POST","/api/teacher/students/import",admin,Map.of("className",cls,
+                    "defaultPassword","test-secret","students",List.of(Map.of("username",username,
+                    "displayName","仿真测试","studentClass",cls))),200);
+            Long id=users.findByUsername(username).orElseThrow().getId();
+            call("POST","/api/teacher/students/assignments/bulk",admin,Map.of("userIds",List.of(id),
+                    "experimentCodes",List.of(code),"className",cls,"mode","append"),200);
+            String login=token(username);
+            String student="/api/student/experiments/"+code;
+            input.put("startedAt",100L).put("revision",70100L).put("durationSeconds",65).put("totalScore",2);
+            var config=call("GET","/api/experiments/"+code,login,null,200);
+            assertThat(config.path("simulation").path("url").asText()).isEqualTo("/physics-lab/optics/index.html?mode="+mode);
+            call("PUT",student+"/simulation-result",login,Map.of("version",3),400);
+            call("POST",student+"/progress/simulation",login,null,400);
+            var saved=call("PUT",student+"/simulation-result",login,input,200);
+            assertThat(saved.get("totalScore").asInt()).isEqualTo(100);
+            var tasks=call("GET","/api/student/experiments/progress",login,null,200);
+            assertThat(tasks.findValue("simulationCompleted").asBoolean()).isTrue();
+            assertThat(tasks.findValue("simulationRequired").asBoolean()).isTrue();
+            String teacher="/api/teacher/simulation-results";
+            String query="?experimentCode="+code;
+            var list=call("GET",teacher+query+"&className="+cls,admin,null,200);
+            assertThat(list.size()).isEqualTo(1);
+            assertThat(list.get(0).get("totalScore").asInt()).isEqualTo(100);
+            assertThat(list.get(0).get("durationSeconds").asInt()).isEqualTo(65);
+            assertThat(list.get(0).get("reportReady").asBoolean()).isTrue();
+            var detail=call("GET",teacher+"/"+id+query,admin,null,200);
+            assertThat(detail.get("readings")).isEqualTo(input.get("readings"));
+            call("GET",teacher+"/"+id+query,other,null,404);
+        }
+    }
+
 }

@@ -23,11 +23,11 @@
     </div>
 
     <iframe
-      v-else
+      v-else-if="viewMode === 'active'"
       ref="frameRef"
       class="sim-frame flex-1 min-h-0 w-full border-0"
       :src="simulationUrl"
-      title="牛顿环虚拟仿真"
+      :title="simulationTitle"
       allow="fullscreen"
       @load="requestResult"
     />
@@ -65,9 +65,20 @@ async function syncResult() {
   const submission = pendingResult, experiment = code.value
   saving.value = true; syncError.value = false; syncMessage.value = '正在同步预习结果…'
   try {
+    if (new URL(simulationUrl.value).searchParams.get('student') !== localStorage.getItem('wxz_userId')) {
+      pendingResult = null
+      syncMessage.value = '账号已切换，原账号的预习草稿未提交，请重新进入。'
+      return
+    }
     const { data } = await studentExperimentApi.saveSimulationResult(experiment, submission)
     if (disposed || experiment !== code.value) return
+    if (data?.version !== 4 || data.experiment !== experiment || data.revision !== submission.revision) {
+      syncError.value = true
+      syncMessage.value = '平台返回的预习记录与本次提交不一致，请刷新核对。'
+      return
+    }
     if (data.passed) simulationCompleted.value = true
+    frameRef.value?.contentWindow?.postMessage({ type: 'wxz-optics-saved', experiment, result: data }, window.location.origin)
     if (pendingResult === submission) pendingResult = null
     syncMessage.value = ''
     window.dispatchEvent(new CustomEvent('wxz-simulation-updated', { detail: { code: experiment } }))
@@ -99,6 +110,8 @@ onUnmounted(() => {
 watch(code, load)
 
 async function load() {
+  clearTimeout(retryTimer)
+  const target = code.value
   if (!code.value) return
   loadError.value = ''
   pendingResult = null; syncMessage.value = ''; syncError.value = false
@@ -109,6 +122,7 @@ async function load() {
       experimentApi.get(code.value),
       studentExperimentApi.getProgress(code.value)
     ])
+    if (disposed || target !== code.value) return
     experimentName.value = cfgRes.data?.name || code.value
     simulationTitle.value = cfgRes.data?.simulation?.title || experimentName.value
     simulationCompleted.value = !!progRes.data?.simulationCompleted
@@ -118,9 +132,16 @@ async function load() {
       viewMode.value = 'unavailable'
       return
     }
-    simulationUrl.value = sim.url
+    if (sim.url.startsWith('/physics-lab/optics/')) {
+      const url = new URL(sim.url, window.location.origin)
+      const student = localStorage.getItem('wxz_userId')
+      if (!student) throw new Error('登录信息已失效，请重新登录')
+      url.searchParams.set('student', student)
+      simulationUrl.value = url.href
+    } else simulationUrl.value = sim.url
     viewMode.value = 'active'
   } catch (e) {
+    if (disposed || target !== code.value) return
     loadError.value = e.response?.data?.message || e.message || '加载失败'
     viewMode.value = 'error'
   }
@@ -129,7 +150,7 @@ async function load() {
 function onFrameMessage(event) {
   if (event.origin !== window.location.origin || event.source !== frameRef.value?.contentWindow) return
   const data = event.data
-  if (data?.type === 'wxz-simulation-result' && data.experiment === code.value && data.result?.version === 3) {
+  if (data?.type === 'wxz-simulation-result' && data.experiment === code.value && data.result?.version === 4 && data.result.experiment === code.value) {
     pendingResult = data.result
     syncResult()
     return
@@ -141,7 +162,7 @@ function onFrameMessage(event) {
   }
   if (!data || data.type !== 'wxz-simulation-complete') return
   if (data.experiment !== code.value) return
-  if (code.value === 'newton_rings') { requestResult(); return }
+  if (['newton_rings', 'air_wedge_thickness'].includes(code.value)) { requestResult(); return }
   markSimulationComplete()
 }
 

@@ -16,6 +16,10 @@ public class SimulationResultController {
 
     @PutMapping("/api/student/experiments/{code}/simulation-result")
     public JsonNode save(@PathVariable String code, @RequestBody JsonNode body, Authentication auth) {
+        // Older reports remain readable, but the old imaging quiz cannot replace a measurement.
+        if (!body.path("version").isIntegralNumber() || body.path("version").asInt()!=4)
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "请刷新页面并完成新版光学测量");
         return results.save(AuthSupport.currentUserId(auth), code, body);
     }
     @GetMapping("/api/teacher/simulation-results")

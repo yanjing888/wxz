@@ -109,12 +109,12 @@ public class StudentExperimentService {
 
     @Transactional
     public ExperimentProgressDto completeSimulation(Long userId, String experimentCode) {
-        if ("newton_rings".equals(experimentCode)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请最终确认预习题并提交成像挑战，由预习报告结果确认完成");
-        }
         requireAssigned(userId, experimentCode);
         requirePractical(experimentCode);
         accessService.requireCurrentIfStudent(userId,experimentCode);
+        if (OpticsPreparation.supports(experimentCode)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请提交仿真预习报告，由平台复核测量结果");
+        }
         StudentExperimentProgress progress = progressRepository.findByUserIdAndExperimentCode(userId, experimentCode)
                 .orElseGet(() -> newProgress(userId, experimentCode));
         progress.setSimulationCompleted(true);
