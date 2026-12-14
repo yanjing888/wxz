@@ -1,13 +1,27 @@
 <template>
   <aside class="grade-panel" aria-label="报告批改">
-    <section class="ai-review-card">
-      <header class="card-heading"><h2>AI 预评</h2><div class="ai-score" :class="{ 'is-empty': aiScore == null }"><strong>{{ reviewing ? '…' : aiScore ?? '—' }}</strong><span>/ {{ maxScore }}</span></div><button type="button" class="btn-review" :disabled="busy || !sessionId" @click="$emit('ai-review')">{{ reviewing ? '预评中…' : aiScore == null ? '开始预评' : '重新预评' }}</button></header>
-      <div class="ai-content">
-      <ReportReviewProgress :key="sessionId" :reviewing="reviewing" />
-      <div v-if="!reviewing" class="ai-result" :key="`${sessionId}-${aiScore}-${aiComment}`">
-        <p v-if="aiScore != null && !reviewError" class="result-ready"><span aria-hidden="true">✓</span> 预评已生成<span>待教师确认</span></p>
-        <div class="ai-comment custom-scroll" aria-label="AI 评语">{{ aiComment || '暂无预评结果，可先阅读报告并手动批改。' }}</div>
-      </div>
+    <section class="ai-review-card" :class="{ 'is-reviewing': reviewing }">
+      <header class="card-heading">
+        <h2>AI 预评</h2>
+        <div class="ai-score" :class="{ 'is-empty': aiScore == null }">
+          <div v-if="reviewing" class="score-wave" aria-hidden="true">
+            <i v-for="n in 7" :key="n" :style="{ animationDelay: -n * 0.13 + 's' }" />
+          </div>
+          <strong v-else>{{ aiScore ?? '—' }}</strong>
+          <span>/ {{ maxScore }}</span>
+        </div>
+        <button type="button" class="btn-review" :disabled="busy || !sessionId" @click="$emit('ai-review')">
+          {{ reviewing ? '预评中…' : aiScore == null ? '开始预评' : '重新预评' }}
+        </button>
+      </header>
+      <div class="ai-content" :key="sessionId">
+        <ReportReviewProgress v-if="reviewing" />
+        <Transition name="review-finish">
+          <div v-if="!reviewing" class="ai-result">
+            <p v-if="aiScore != null && !reviewError" class="result-ready"><span aria-hidden="true">✓</span> 预评已生成<span>待教师确认</span></p>
+            <div class="ai-comment custom-scroll" aria-label="AI 评语">{{ aiComment || '暂无预评结果，可先阅读报告并手动批改。' }}</div>
+          </div>
+        </Transition>
       </div>
       <p v-if="reviewError" class="review-error" role="alert">{{ reviewError }}</p>
     </section>
@@ -100,11 +114,23 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px
 @media (max-width: 1100px) { .grade-panel { height: 640px; min-height: 520px; } }
 .result-ready { display: flex; align-items: center; gap: 5px; margin: 10px 0 0; font-size: 12px; color: #047857; }
 .result-ready > span:last-child { margin-left: auto; color: #64748b; font-size: 11px; }
-.ai-content { position: relative; flex-shrink: 0; }
-.ai-result { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; animation: review-result-enter 220ms ease-out; }
+.ai-content { position: relative; height: 194px; flex-shrink: 0; }
+.ai-result { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; }
 .ai-result .ai-comment { flex: 1; min-height: 0; max-height: none; }
-@keyframes review-result-enter { from { opacity: .5; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.is-reviewing { border-color: #818cf8; background: #f5f6ff; }
+.is-reviewing .btn-review { color: #4338ca; background: #e0e7ff; border-color: transparent; opacity: 1; }
+.is-reviewing .ai-score { align-items: center; }
+.score-wave { display: flex; align-items: center; gap: 3px; height: 27px; }
+.score-wave i { width: 3px; height: 21px; background: #4f46e5; border-radius: 3px; animation: wave .55s ease-in-out infinite alternate; }
+@keyframes wave { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+/* Reveal the actual response without delaying the request or changing the text. */
+.review-finish-enter-active { animation: review-result-enter .95s ease-out; }
+@keyframes review-result-enter {
+  from { clip-path: inset(0 0 85%); opacity: .5; }
+  to { clip-path: inset(0); opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .ai-result { animation: none; }
+  .review-finish-enter-active, .score-wave i { animation: none; }
+  .score-wave i:nth-child(even) { height: 10px; }
 }
 </style>
