@@ -5,7 +5,7 @@
       <div class="p-6 overflow-y-auto custom-scroll flex-1 bg-slate-50">
         <StudentReportDocument :report="report" />
 
-        <section v-if="!reviewing && (reviewScore != null || reviewComment || reviewText || reviewError)" class="mt-8 max-w-[720px] mx-auto">
+        <section v-if="reviewScore != null || reviewComment || reviewText || reviewError || reviewing" class="mt-8 max-w-[720px] mx-auto">
           <h3 class="text-lg font-bold text-ink-strong flex items-center gap-3 mb-4">
             <span class="w-1.5 h-6 bg-indigo-500 rounded-full" />AI 预评（待教师确认）
           </h3>
@@ -17,10 +17,10 @@
             <span v-if="(reviewText || reviewComment) && !reviewFromDify" class="text-amber-700">（当前回退本地提示，专用批改工作流未接入）</span>
           </p>
           <p v-if="reviewError" class="text-sm text-rose-600 mb-2">{{ reviewError }}</p>
+          <p v-else-if="reviewing" class="text-sm text-ink-muted">正在生成预评…</p>
           <div v-else-if="reviewComment || reviewText" class="chat-md surface-card rounded-2xl p-5" v-html="renderMd(reviewComment || reviewText)" />
         </section>
       </div>
-      <ReportReviewProgress v-if="reviewing" class="mx-4 mb-3 shrink-0" />
       <div class="p-4 border-t border-line-soft bg-surface-soft flex justify-end gap-3 shrink-0">
         <button
           type="button"
@@ -46,7 +46,6 @@
 
 <script setup>
 import { renderChatMarkdown } from '../../utils/markdown'
-import ReportReviewProgress from '../teacher/ReportReviewProgress.vue'
 import StudentReportDocument from '../teacher/StudentReportDocument.vue'
 
 defineProps({
