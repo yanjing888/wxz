@@ -1,0 +1,84 @@
+/* User-directed liquid glass. Real 3D equipment remains the workspace background. */
+:root{--glass:rgba(250,252,255,.64);--glass-edge:rgba(255,255,255,.72);--glass-ink:#17202e;--glass-muted:#485262;--glass-shadow:0 16px 48px #12223424,0 3px 9px #1222340c;--text-base:#202a39;--text-strong:#131d2c;--text-muted:#485262;--text-faint:#586272;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+.application-title,.menubar,.window-taskbar,.statusbar{background:rgba(247,249,253,.84);backdrop-filter:blur(24px) saturate(135%);-webkit-backdrop-filter:blur(24px) saturate(135%);border-color:rgba(255,255,255,.6)}
+.application-title{height:44px;min-height:44px;padding-inline:18px;border-bottom:0}
+.application-title h1{font-size:14px;letter-spacing:0;gap:9px}.application-title h1::before{width:7px;height:7px;border-radius:50%}
+.menubar{height:40px;min-height:40px;padding-inline:12px;border-bottom:1px solid #ffffff75}
+.menu>summary{font-weight:500;border-radius:9px}.menu[open]>summary{outline:none;background:#ffffffa6;color:var(--glass-ink)}
+.menu>div{padding:6px;border:1px solid var(--glass-edge);border-radius:13px;background:rgba(250,252,255,.89);backdrop-filter:blur(24px);box-shadow:var(--glass-shadow)}
+.menu>div button{border-radius:7px;padding:8px 11px}.menu>div button:hover{background:#ffffffc9}
+.workspace-tools{padding:3px;margin-left:12px;border:1px solid #ffffff70;border-radius:11px;gap:2px;background:#17263808}
+.workspace-tools button{border-radius:8px;border:0;min-height:28px;padding:4px 11px;font-weight:500}
+.workspace-tools button[aria-pressed=true]{background:#ffffffe0;color:#273354;box-shadow:0 1px 4px #20304d12}
+.application-actions button{border-radius:9px;border-color:#ffffffd9;background:#ffffff90}.application-actions a{color:#485262}
+.lab-window:not(.scene-window),.paper-window{border:1px solid var(--glass-edge);border-radius:18px;background:var(--glass);backdrop-filter:blur(26px) saturate(125%);-webkit-backdrop-filter:blur(26px) saturate(125%);box-shadow:var(--glass-shadow),inset 0 1px 0 #ffffffd9;isolation:isolate}
+.lab-window:not(.scene-window)[data-active=true]{border-color:#fffffff0;box-shadow:0 22px 56px #1426402b,0 5px 15px #14264012,inset 0 1px 0 #fff}
+.window-titlebar,.paper-window>.window-titlebar,.lab-window[data-active=true]>.window-titlebar,.paper-window[data-active=true]>.window-titlebar{height:44px;min-height:44px;padding:0 13px 0 9px;background:linear-gradient(120deg,#ffffff80,#ffffff20);/* taste-skill-ignore: user explicitly requested the liquid-glass edge sheen */border:0;color:var(--glass-ink);gap:8px}
+.window-titlebar>span{font-size:13px;font-weight:600}
+/* Windows titlebar controls: right aligned, neutral glyphs and red close hover. */
+.window-tools{order:0;display:flex;gap:0;margin:0 0 0 auto;align-items:center;flex:none}
+.window-tools button{position:relative;width:36px;height:32px;min-height:32px;border:0!important;border-radius:5px;padding:0;font-size:17px;background:transparent;box-shadow:none!important;flex:none;color:#3b4658;line-height:32px}
+.window-tools button::before,.window-tools button::after{content:none!important;display:none!important}
+.window-tools .window-minimize,.window-tools .window-compact,.window-tools .window-close{order:0}
+.window-tools button.window-compact{font-size:16px}
+.window-tools .window-close{font-size:22px}
+.window-tools button:hover{background:#ffffffb3!important;color:#162236}
+.window-tools .window-close:hover{background:#c42b1c!important;color:#fff;border-color:transparent}
+.window-tools button:focus-visible{outline:2px solid var(--brand-500);outline-offset:-2px}
+.lab-window:not(.scene-window)>.window-body,.paper-window>.window-body,.utility-window .window-body{margin:0;padding:14px 16px 16px;background:transparent;border:0;font-family:inherit;color:var(--glass-ink)}
+.utility-window .window-body{padding:0 8px 8px}
+.form-block{background:#ffffff38;border:0;border-radius:12px;margin:0 0 14px;padding:12px}
+.form-block:has(#record-table){background:#ffffff7a}.form-block h3{font-size:12px;font-weight:600;color:#344054;margin-bottom:10px}
+.form-actions,.software-toolbar{gap:7px;background:transparent;border:0;padding:0;margin:0 0 12px}
+.form-actions:last-child{margin-bottom:0}.form-actions button{background:#ffffff8c;border-color:#ffffff9e;color:#323c52}
+button,a.classic-button{min-height:30px;border:1px solid #ffffffad;border-radius:9px;background:#ffffff80;color:#273247;box-shadow:0 1px 2px #14264007;transition:background .16s,box-shadow .16s,transform .16s}
+button:hover,a.classic-button:hover{background:#ffffffe6;border-color:#fff;color:#172638;box-shadow:0 2px 7px #1426400c}
+button:disabled{color:#647084;background:#ffffff38;border-color:#ffffff50;box-shadow:none}
+#record-current,.operation-notice .notice-resolve{background:var(--brand-600);border-color:transparent;color:#fff;box-shadow:0 3px 9px #4f46e51c}#record-current:hover{background:var(--brand-700)}
+input,select,textarea,.paper-window input,.paper-window select,.paper-window textarea{border:1px solid #ffffffb3;background:#ffffffad;border-radius:8px;color:#17202e;box-shadow:inset 0 1px 2px #1e314008}
+input,select{min-height:30px}input:focus,textarea:focus,select:focus{background:#fff;outline-color:var(--brand-500)}label{color:#344054!important;font-size:12px}
+.chart{background:#ffffffed;border:1px solid #ffffffc9;border-radius:10px}
+.instrument-readings{font-variant-numeric:tabular-nums;color:#344054;margin-bottom:10px}.monitor-status{background:#ffffff70;border:0;border-radius:9px;padding:9px 11px}
+.table-scroll{border-radius:10px;background:#ffffff70}
+.record-table{border-collapse:separate;border-spacing:0;background:transparent;font-size:13px}
+.record-table th,.record-table td,.table-scroll th:first-child,.table-scroll td:first-child{border:0;border-bottom:1px solid #4658710c;background:transparent;padding:10px 11px;font-size:inherit;color:#233044;font-variant-numeric:tabular-nums}
+.record-table th{background:#ffffff5c;color:#4d5869;font-weight:500;text-align:right}.record-table th:first-child,.record-table td:first-child{text-align:left}
+.record-table tbody tr:last-child td{border-bottom:0}.record-table tbody tr:hover td{background:#ffffff5c}
+.record-table td:first-child{min-width:70px}.record-table th:not(:first-child),.record-table td:not(:first-child){min-width:60px}
+.material-parameters-table{font-size:var(--sheet-font-size,13px);min-width:550px}.material-parameters-table th{background:#f2f5facf;backdrop-filter:blur(16px);white-space:normal}
+.material-parameters-table tr[data-plate="1"] td{border-top:10px solid #ffffff00}.material-parameters-table tr:first-child td{border-top:0}
+.material-parameters-table td:first-child{font-weight:600}.material-parameters-table .uncertain-value{background:transparent;color:#925c10}
+[data-window=material-sheet]>.window-body{display:flex;flex-direction:column;gap:0;padding-top:4px}
+#material-sheet-content{background:#ffffff8f;padding:0;border:0;border-radius:11px}.material-sheet-scroll{border:0}
+[data-window=material-sheet] .software-toolbar{justify-content:flex-end;margin-bottom:12px}
+.gamma-measurements{min-width:380px;table-layout:fixed}.gamma-measurements th,.gamma-measurements td{padding:9px 6px;font-size:12px}.gamma-measurements th{white-space:normal}
+#record-table details{margin:10px 0 0}#record-table summary{color:#4c586a;font-size:12px;padding:8px 4px}
+.tips-content{background:transparent;padding:5px 8px;line-height:1.7;color:#263145}.tips-content strong,.tips-content p{font-family:inherit;font-size:13px}.tips-content p{margin:7px 0}
+#tip-records,#tip-results{display:none}.lecture-source{background:#ffffff70;padding:3px 9px;min-height:26px;font-size:11px;border-radius:7px}
+.floating-instruments .instrument-list{padding:0;gap:3px}.instrument-list button{background:transparent;border:0;border-radius:10px;padding:5px 2px}.instrument-list button:hover{background:#ffffff80}
+.floating-steps ol{padding:0}.floating-steps li{margin:2px 0;padding:5px 8px;border:0;border-radius:8px;font-size:12px;color:#465365}.floating-steps li.current{background:#ffffffe0;color:#273247;box-shadow:0 1px 4px #14264008}
+.floating-steps li.done::after{color:#397653}
+.session-clock{width:164px;border:1px solid #ffffffb0;border-radius:16px;background:#f9fbffc4;backdrop-filter:blur(20px) saturate(120%);box-shadow:0 5px 20px #1426400e;padding:10px}
+.session-clock>span{font-size:11px;color:#4d5869;margin-bottom:3px}.session-clock output{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.025em;font-size:24px;font-weight:400;line-height:32px;background:transparent;color:#1d293d}
+.session-clock button{min-height:26px;border:0;border-radius:8px;background:#ffffff99;font-size:11px}
+.scene-window{border:1px solid #ffffffa0;border-radius:18px;box-shadow:var(--glass-shadow);background:transparent;backdrop-filter:none}.scene-window>.window-body{padding:0;background:transparent}.scene-window>.window-titlebar{background:#f4f7fbda;backdrop-filter:blur(20px)}
+.scene-window[data-mode=expanded]{border:0;border-radius:0;box-shadow:none}.scene-window[data-mode=expanded]>.window-body{border-radius:0}
+.window-taskbar{height:38px;min-height:38px;border-top:1px solid #ffffff80;padding:4px 12px;gap:6px}
+.window-taskbar .window-task{border:0;background:transparent;min-height:28px;padding:4px 11px;border-radius:9px;color:#465365}
+.window-taskbar .window-task[data-active=true]{background:#ffffffde;color:#263145;box-shadow:0 1px 5px #1726380e}.window-taskbar .window-task[data-minimized=true]{border:0;background:#ffffff48;color:#586272}
+.statusbar{height:24px;min-height:24px;border:0;font-size:11px}.statusbar #part-hint{background:none;border:0;color:#465365;font-size:11px}
+.resize-grip{opacity:.35;right:4px;bottom:4px}.lab-window:hover>.resize-grip{opacity:.65}
+.operation-notice>section{border:1px solid #ffffffc9;border-radius:20px;background:#f8faffed;backdrop-filter:blur(24px);box-shadow:var(--glass-shadow);padding:22px}.operation-notice header{font-size:15px}.operation-notice p{font-size:13px;color:#39455a}
+.readout{font-family:inherit;font-variant-numeric:tabular-nums;font-size:19px;color:#233044;margin-block:10px}.muted{color:#4d5869}.session-end-heading{display:none}
+#record-count{font-size:11px;margin-top:8px;color:#536072}
+@supports not (backdrop-filter:blur(1px)){.lab-window:not(.scene-window),.paper-window,.session-clock{background:#f4f7fcf5}}
+@media(prefers-reduced-transparency:reduce){.lab-window:not(.scene-window),.paper-window,.session-clock,.application-title,.menubar,.window-taskbar,.statusbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:#f3f6fb}.window-titlebar{background:#eaf0f6!important}}
+@media(max-width:900px){.application-title{height:44px;min-height:44px}.menubar{height:40px;min-height:40px}.window-titlebar{padding-left:7px}.window-tools{margin-right:3px}.workspace-tools{margin-left:4px}.workspace-tools button{padding:4px 8px}}
+@media(max-width:540px){.application-title{height:42px;min-height:42px;padding-inline:12px}.application-title h1{font-size:12px}.menubar{height:40px;min-height:40px;flex-wrap:nowrap;padding:0 6px}.menu>summary{padding:7px 8px}.workspace-tools{flex-basis:auto;order:0;margin-left:4px;padding:2px;gap:0}.workspace-tools button{min-width:32px;padding:4px 6px}.lab-window:not(.scene-window),.paper-window{border-radius:14px}.lab-window:not(.scene-window)>.window-body,.paper-window>.window-body{padding:10px}.window-titlebar,.paper-window>.window-titlebar{height:42px;min-height:42px}.window-titlebar>span{font-size:12px}.window-taskbar{padding-inline:6px}.window-taskbar .window-task{padding:4px 9px}.session-clock{right:8px;top:8px;width:148px}.table-scroll{border-radius:8px}.record-table th,.record-table td{padding:9px 8px}.window-tools button{width:30px}}
+
+.record-table td:first-child{background:transparent}
+
+button,a.classic-button,.workspace-tools button[aria-pressed=true],.window-taskbar .window-task[data-active=true],#record-current{box-shadow:none}.floating-steps li.current{box-shadow:none}.floating-steps li{padding:1px 8px;margin:0;line-height:18px}
+@media(max-width:540px){.application-title{padding-inline:16px}.window-titlebar,.paper-window>.window-titlebar{padding-left:10px}.statusbar #message{display:none}}
+
+@media(max-width:540px){.window-taskbar{padding-inline:8px}}
