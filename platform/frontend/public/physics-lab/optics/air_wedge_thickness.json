@@ -1,0 +1,7 @@
+{
+  "id": "air_wedge_thickness",
+  "name": "空气劈尖干涉 · 测量薄片厚度",
+  "entry": "optics/index.html?mode=wedge",
+  "mode": "preparation",
+  "schemaVersion": 4
+}

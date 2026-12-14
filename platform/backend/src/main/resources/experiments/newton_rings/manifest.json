@@ -169,7 +169,7 @@
     }
   },
   "simulation": {
-    "url": "/newton-rings-simulation/index.html",
+    "url": "/physics-lab/optics/index.html?mode=rings",
     "required": true,
     "title": "牛顿环虚拟仿真预习"
   },
