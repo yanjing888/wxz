@@ -16,7 +16,7 @@
           <button :aria-pressed="activeSection === 'base'" @click="activeSection = 'base'">实验内容</button>
           <button :aria-pressed="activeSection === 'steps'" @click="activeSection = 'steps'">实验步骤（{{ steps.length }}）</button>
         </nav>
-        <button v-if="!editing" class="secondary" @click="editing = true; message = ''">编辑</button>
+        <button v-if="!editing && !draft.simulation?.standalone" class="secondary" @click="editing = true; message = ''">编辑</button>
       </header>
       <p v-if="error" class="alert error" role="alert">{{ error }}</p><p v-if="message" class="alert success" role="status">{{ message }}</p>
 
@@ -41,7 +41,15 @@
           <ol><li v-for="[id, item] in steps" :key="id"><button :class="{ selected: selected === id }" @click="selected = id"><span class="step-number">{{ id }}</span><span>{{ item.title || '未命名步骤' }}</span></button></li></ol>
           <button v-if="editing" class="add-step" :disabled="busy || steps.length >= 30" @click="addStep">＋ 新增步骤</button>
         </aside>
-        <div v-if="step" class="step-main">
+        <div v-if="guideSteps.length && step" class="step-main">
+          <div :key="selected" class="step-scroll">
+            <div class="step-form">
+              <section class="form-section"><h3>{{ step.title }}</h3><p class="pre-wrap">{{ step.instruction }}</p></section>
+              <section class="form-section"><h3>记录与检查</h3><p class="pre-wrap">{{ step.record }}</p></section>
+            </div>
+          </div>
+        </div>
+        <div v-else-if="step" class="step-main">
           <nav class="step-tabs" aria-label="步骤编辑分组">
             <button v-for="tab in stepTabs" :key="tab.key" :aria-pressed="stepTab === tab.key" :class="{ active: stepTab === tab.key }" @click="stepTab = tab.key">{{ tab.label }}</button>
             <button v-if="editing && canRemoveStep" class="danger-link" :disabled="busy" @click="removeStep">删除此步骤</button>
@@ -95,8 +103,11 @@ const categoryOptions = computed(() => [...new Set([
   ...groups.value.map(group => group.key).filter(key => key !== 'uncategorized'),
   'optics', 'electromagnetism', 'thermal', 'modern_physics', 'electronics', 'mechanics'
 ])])
-const steps = computed(() => Object.entries(draft.value?.steps || {}).sort((a, b) => Number(a[0]) - Number(b[0])))
-const step = computed(() => draft.value?.steps?.[selected.value])
+const guideSteps = computed(() => draft.value?.simulation?.standalone ? draft.value.simulation.guideSteps || [] : [])
+const steps = computed(() => guideSteps.value.length
+  ? guideSteps.value.map((stage, index) => [String(index + 1), stage])
+  : Object.entries(draft.value?.steps || {}).sort((a, b) => Number(a[0]) - Number(b[0])))
+const step = computed(() => steps.value.find(([id]) => id === selected.value)?.[1])
 const canRemoveStep = computed(() => steps.value.length > 1 && Number(selected.value) > persistedStepCount.value)
 const stepTabs = [{ key: 'instructions', label: '操作说明' }, { key: 'media', label: '示教资源' }, { key: 'requirements', label: '采集与检查' }]
 const collectionRules = [{ key: 'imageRequired', label: '检查图片', hint: '必填时，至少上传或拍摄一张检查图片' }, { key: 'tableRequired', label: '表格数据', hint: '必填时，需填写表头及至少一组实验数据' }]

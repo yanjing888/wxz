@@ -5,12 +5,12 @@
       <span class="subject">{{ categoryLabel(item.category) }}</span>
       <span v-if="simulation" class="simulation">{{ simulation }}</span>
       <div class="actions">
+        <button type="button" :disabled="loading" @click="$emit('open', false)">查看详情</button>
         <template v-if="item.simulation?.standalone">
           <button type="button" :disabled="loading" @click="$emit('simulation', 'report')">查看成绩</button>
           <button type="button" :disabled="loading" @click="$emit('simulation', 'students')">分配实验</button>
         </template>
         <template v-else>
-          <button type="button" :disabled="loading" @click="$emit('open', false)">查看详情</button>
           <button type="button" :disabled="loading" @click="$emit('open', true)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L21 6a1.4 1.4 0 0 0 0-2l-1-1a1.4 1.4 0 0 0-2 0L5 16z"/></svg>编辑实验
           </button>
@@ -27,6 +27,18 @@
         <img v-if="preview" :src="preview" :alt="item.name + '仿真场景'" />
       </section>
       <template v-if="item.simulation?.standalone">
+        <section v-if="guide.length" class="guide">
+          <h3>实验流程</h3>
+          <ol>
+            <li v-for="(stage, index) in guide" :key="stage.title">
+              <button type="button" :disabled="loading" @click="$emit('open', false, String(index + 1))">
+                <span class="number">{{ index + 1 }}</span>
+                <span>{{ stage.title }}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              </button>
+            </li>
+          </ol>
+        </section>
         <section v-if="rubric.length" class="rubric">
           <header>
             <h3>仿真评分</h3>
@@ -101,6 +113,7 @@ const simulation = computed(() => {
   return ''
 })
 const steps = computed(() => Object.entries(props.item.steps || {}))
+const guide = computed(() => props.item.simulation?.guideSteps || [])
 const rubric = computed(() => props.item.simulation?.rubric || [])
 const rubricTotal = computed(() => rubric.value.reduce((sum, rule) => sum + rule.maxPoints, 0))
 const maxRubric = computed(() => Math.max(1, ...rubric.value.map(rule => rule.maxPoints)))
@@ -146,6 +159,11 @@ dt,.flow header span { font-size:13px; color:var(--muted) }
 dd { font-size:24px; line-height:1.25; font-weight:550; margin-top:5px }
 small { font-weight:400; font-size:13px; color:var(--muted) }
 .flow { margin-top:26px }
+.guide { margin-bottom:22px }
+.guide ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; margin-top:6px }
+.guide button { display:flex; align-items:center; width:100%; height:100%; gap:12px; text-align:left; padding:11px 4px; border-bottom:1px solid var(--rule) }
+.guide button:hover { color:var(--accent); background:#f7faff }
+.guide svg { margin-left:auto; color:var(--muted); flex:none }
 .rubric header { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:14px 18px; background:#f2f6fb; border-radius:8px }
 .rubric header span { color:var(--muted); font-size:13px }
 .rubric li { display:grid; grid-template-columns:20px minmax(0,1fr) minmax(90px,20%); gap:12px; align-items:center; padding:14px 18px; border-bottom:1px solid var(--rule); font-size:15px; font-weight:550 }
@@ -172,6 +190,7 @@ details[open] summary svg { transform:rotate(180deg) }
 .instructions strong { color:var(--ink); margin-right:12px }
 .instructions button { color:var(--accent); min-height:32px }
 @container preview (max-width:655px) {
+  .guide ol { grid-template-columns:1fr }
   .heading { padding:14px 16px 0; gap:8px }
   .actions { gap:6px }
   .actions button,.return { padding:0 9px }
@@ -185,7 +204,7 @@ details[open] summary svg { transform:rotate(180deg) }
   summary { grid-template-columns:minmax(0,1fr) 65px 16px; gap:5px 8px }
   .step { gap:10px }
   .requirements { grid-row:2; grid-column:1; padding-left:26px }
-  .score { grid-column:2; grid-row:1/3 }
+  summary .score { grid-column:2; grid-row:1/3 }
   summary svg { grid-column:3; grid-row:1/3 }
   .instructions { padding:0 12px 12px 30px }
   .summary div { padding:0; text-align:center }
@@ -198,6 +217,7 @@ details[open] summary svg { transform:rotate(180deg) }
   .subject { display:none }
 }
 @container preview (max-width:385px) {
+  .actions button,.return { padding-inline:6px; font-size:13px }
   .simulation { display:none }
   .compact { display:inline-block; margin-top:8px }
   .actions button,.return { min-height:40px }

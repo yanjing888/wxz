@@ -170,7 +170,15 @@ public class ExperimentConfigService {
     }
 
     private ExperimentConfig readDefinition(String content) {
-        try { return objectMapper.readValue(content, ExperimentConfig.class); }
+        try {
+            var config = objectMapper.readValue(content, ExperimentConfig.class);
+            var bundled = byCode.get(config.getCode());
+            if (config.simulationOnly() && config.getSimulation().getGuideSteps() == null
+                    && bundled != null && bundled.simulationOnly()) {
+                config.getSimulation().setGuideSteps(bundled.getSimulation().getGuideSteps());
+            }
+            return config;
+        }
         catch (IOException e) { throw new IllegalStateException("实验配置读取失败", e); }
     }
 
