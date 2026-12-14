@@ -45,12 +45,15 @@
     <div class="table-scroll">
       <table aria-label="学生实验评价" :class="{ standalone }">
         <colgroup v-for="group in groups" :key="group.key">
-          <col v-for="column in group.columns" :key="column.key" :style="{ width: (column.width * 100 / tableWidth) + '%' }" />
+          <col v-for="column in group.columns" :key="column.key" :class="column.key" :style="{ '--column-width': (column.width * 100 / tableWidth) + '%' }" />
         </colgroup>
         <thead>
           <tr class="groups">
             <th v-for="group in groups" :key="group.key" :class="group.key" scope="colgroup" :colspan="group.columns.length">
-              {{ group.label }}
+              <span class="group-label">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="group.icon" /></svg>
+                {{ group.label }}
+              </span>
             </th>
           </tr>
           <tr class="fields">
@@ -130,8 +133,10 @@
               <span v-else class="missing">—</span>
             </td>
             <td class="actions process-actions" data-label="过程操作">
-              <button :disabled="!sessionId(row)" @click="emit('process', row)">过程详情</button>
-              <ProcessRecordDownload :disabled="row.report?.status !== 'FINISHED' && row.status !== 'FINISHED'" :session-id="sessionId(row)" teacher compact />
+              <div class="action-pair">
+                <button :disabled="!sessionId(row)" @click="emit('process', row)">过程详情</button>
+                <ProcessRecordDownload :disabled="row.report?.status !== 'FINISHED' && row.status !== 'FINISHED'" :session-id="sessionId(row)" teacher compact />
+              </div>
             </td>
             <td class="date-cell group-start reportSubmission" data-label="提交时间" data-group="实验报告">
               <time v-if="reportSubmission" :datetime="reportSubmission.iso">
@@ -146,8 +151,10 @@
             <td class="teacher" data-label="教师评分" :class="{ missing: row.report?.teacherScore == null }">{{ row.report?.teacherScore ?? '—' }}</td>
             <td class="ai" data-label="AI 评分" :class="{ missing: row.report?.aiReviewScore == null }">{{ row.report?.aiReviewScore ?? '—' }}</td>
             <td class="actions report-actions" data-label="报告操作">
-              <button class="row-review" :disabled="!row.submitted" @click="emit('review', row)">{{ row.report?.gradingCompleted ? '查看报告' : '去批改' }}</button>
-              <button class="download" :disabled="!row.submitted" @click="emit('download', row)">下载报告</button>
+              <div class="action-pair">
+                <button class="row-review" :class="{ pending: row.submitted && !row.report?.gradingCompleted }" :disabled="!row.submitted" @click="emit('review', row)">{{ row.report?.gradingCompleted ? '查看报告' : '去批改' }}</button>
+                <button class="download" :disabled="!row.submitted" @click="emit('download', row)">下载报告</button>
+              </div>
             </td>
           </tr>
           <tr v-if="!visibleRows.length">
@@ -178,24 +185,24 @@ const props = defineProps({ rows: { type: Array, default: () => [] }, standalone
 const emit = defineEmits(['review', 'review-all', 'export-grades', 'export-reports', 'process', 'download', 'refresh', 'simulation', 'lab-detail', 'assign'])
 // A simulation attempt, a hands-on session and a submitted report have separate clocks.
 const groups = computed(() => [
-  { key: 'student', label: '学生信息', columns: [
+  { key: 'student', label: '学生信息', icon: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1', columns: [
     { key: 'identity', label: '姓名 / 学号', width: 132 },
     { key: 'class-name', label: '教学班', width: 94 }
   ] },
-  { key: 'simulation', label: '仿真预习', columns: [
+  { key: 'simulation', label: '仿真预习', icon: 'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 21h8 M12 18v3 M10 8l5 3-5 3Z', columns: [
     { key: 'simulation-time', label: '仿真开始', sort: 'simulationStartedAt', width: 94 },
     ...(props.standalone ? [{ key: 'simulation-duration', label: '仿真用时', width: 78 }] : []),
     { key: 'progress', label: '仿真进度', width: props.standalone ? 116 : 98 },
     { key: 'simulation-score', label: '仿真总分', sort: 'totalScore', title: '仿真总分（满分 100）', width: 86 },
     { key: 'analysis', label: '预习分析', width: 80 }
   ] },
-  { key: 'lab', label: '实验过程', columns: [
+  { key: 'lab', label: '实验过程', icon: 'M8 3h8 M9 3v7L4 18a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-5-8V3 M7 14h10', columns: [
     { key: 'start', label: '实验开始', sort: 'startTime', width: 94 },
     { key: 'duration', label: '实验用时', width: 80 },
     { key: 'process', label: '过程考核', sort: 'processScore', title: '过程考核总分', width: 88 },
-    { key: 'process-actions', label: '过程操作', width: 80 }
+    { key: 'process-actions', label: '过程操作', width: 88 }
   ] },
-  { key: 'report', label: '实验报告', columns: [
+  { key: 'report', label: '实验报告', icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6 M8 12h8 M8 16h6', columns: [
     { key: 'submit', label: '提交时间', sort: 'reportSubmittedAt', title: '报告提交时间', width: 94 },
     { key: 'status', label: '批改状态', width: 84 },
     { key: 'teacher', label: '教师评分', sort: 'teacherScore', title: '实验报告得分', width: 88 },
@@ -355,14 +362,18 @@ svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-lineca
 .table-scroll { overflow: auto; min-height: 0; flex: 1; scrollbar-width: thin; }
 table { width: 100%; min-width: 1170px; border-spacing: 0; border-collapse: separate; table-layout: fixed; text-align: center; }
 table.standalone { min-width: 1230px; }
+col { width: var(--column-width); }
 thead { position: sticky; top: 0; z-index: 3; }
 th, td { vertical-align: middle; padding: 8px 5px; border-bottom: 1px solid var(--rule); }
-.groups th { height: 38px; font-size: 14px; font-weight: 600; color: #354661; background: #eef2f7; }
-.groups .simulation { color: #304f9b; background: #e9f0ff; }
-.groups .lab { color: #19675f; background: #e5f4f1; }
-.groups .report { color: #504199; background: #efedff; }
-.groups th + th, .group-start:not(:first-child) { border-left: 1px solid #dbe3ed; }
-.fields th { height: 41px; background: #f8fafc; color: #43536b; font-weight: 500; white-space: nowrap; }
+.groups .student { --group-ink: #405596; --group-rule: #7189cc; }
+.groups .simulation, td.simulationStart { --group-ink: #935208; --group-rule: #e6a23c; }
+.groups .lab, td.labStart { --group-ink: #106966; --group-rule: #36a39a; }
+.groups .report, td.reportSubmission { --group-ink: #a0365c; --group-rule: #ce6d90; }
+.groups th { height: 42px; padding-block: 0; background: white; color: var(--group-ink); border-bottom: 2px solid var(--group-rule); }
+.group-label { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 15px; font-weight: 600; }
+.group-label svg { width: 18px; height: 18px; }
+.groups th + th, .group-start:not(:first-child) { border-left: 1px solid #d8e0eb; }
+.fields th { height: 39px; padding-block: 5px; background: #f6f8fb; color: #43536b; font-weight: 500; white-space: nowrap; }
 .fields button { display: inline-flex; justify-content: center; align-items: center; min-height: 26px; }
 .sort-icon { width: 11px; height: 16px; color: #94a2b8; }
 .sort-icon .chosen, .fields button:hover, .fields th[aria-sort] { color: var(--accent); }
@@ -379,37 +390,63 @@ tbody tr:hover td, tbody tr:focus-within td { background: #f7faff; }
 .class-name, .duration { color: #46566d; }
 .date-cell { white-space: nowrap; }
 .date-cell time strong { font-weight: 500; font-size: 13px; }
-.lab-attempt { display: inline-grid; justify-items: center; gap: 5px; max-width: 100%; font-size: 12px; white-space: normal; }
-.simulation-progress :deep(.lab-progress) { justify-content: center; gap: 5px; font-size: 12px; }
-.simulation-progress :deep(progress) { flex: 0 1 48px; min-width: 30px; width: 48px; height: 5px; }
+.lab-attempt { display: inline-grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 5px; max-width: 100%; font-size: 12px; white-space: normal; }
+.simulation-progress :deep(.lab-progress) { max-width: 100%; min-width: 0; justify-content: center; gap: 5px; font-size: 12px; }
+.simulation-progress :deep(progress) { flex: 0 1 40px; min-width: 16px; width: 40px; height: 5px; }
 .simulation-progress .passed { color: #097457; }
 .simulation-progress .failed { color: #b53a2e; }
 .simulation-progress .in-progress { color: #965608; }
 td.simulation-score, td.process, td.teacher, td.ai { font-size: 15px; font-weight: 600; }
 td.ai { color: #57677f; }
-.prep-state, .process-score, .lab-score, .empty button { color: var(--accent); min-height: 32px; }
+.process-score, .lab-score, .empty button { color: var(--accent); min-height: 32px; }
 .lab-score span { margin-top: 2px; }
-.prep-state:hover, .process-score:hover, .lab-score:hover, .lab-attempt:hover { text-decoration: underline; }
+.process-score:hover, .lab-score:hover, .lab-attempt:hover { text-decoration: underline; }
 .ungraded { font-size: 13px; font-weight: 400; }
 .missing, td.missing { font-size: 13px; color: #94a3b8; font-weight: 400; }
 .state { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border-radius: 5px; padding: 3px 7px; font-size: 12px; white-space: nowrap; background: #f1f4f8; color: #586880; }
 .state::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .state.graded { color: #0b7258; background: #e9f8f1; }
 .state.pending { color: #975607; background: #fff4dc; }
-td.actions > button, td.actions :deep(.record-actions > button) { display: block; width: 100%; min-height: 26px; padding: 0; color: var(--accent); font-size: 13px; }
-td.actions :deep(.record-actions) { width: 100%; justify-content: center; vertical-align: top; }
-td.actions :deep(button:hover:not(:disabled)) { text-decoration: underline; }
-td.actions :deep(button:disabled) { color: #a0acbd; }
-td.actions .row-review { font-weight: 600; }
+td.actions { padding: 6px 3px; }
+.action-pair { display: grid; justify-content: center; gap: 5px; }
+.action-pair :deep(.record-actions) { min-width: 0; justify-content: center; }
+.prep-state, .action-pair > button, td.actions :deep(.record-actions > button) {
+  width: var(--action-width, 68px);
+  max-width: 100%;
+  min-height: var(--action-height, 28px);
+  padding: 0;
+  border: 1px solid #c6d1e1;
+  border-radius: 6px;
+  background: white;
+  color: #364969;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px #1e365512;
+}
+.prep-state, .action-pair > button:first-child { color: #384e99; border-color: #c0cdf0; background: #f0f4ff; }
+.prep-state:hover, .action-pair > button:hover:enabled, td.actions :deep(.record-actions > button:hover:enabled) { color: #313a9c; border-color: #8799d8; background: #e6ecff; text-decoration: none; }
+.action-pair .row-review.pending { color: white; background: var(--accent); border-color: var(--accent); }
+.action-pair .row-review.pending:hover { color: white; background: #392fb7; border-color: #392fb7; }
+.action-pair > button:disabled, td.actions :deep(.record-actions > button:disabled) { background: #f5f7fa; border-color: #e2e7ef; color: #8794a9; box-shadow: none; cursor: not-allowed; opacity: 1; }
 .empty { height: 160px; text-align: center; color: var(--muted); }
 .table-footer { border-top: 1px solid var(--rule); padding-left: 18px; justify-content: space-between; }
 .class-count { white-space: nowrap; font-size: 12px; color: var(--muted); }
 .table-footer :deep(.list-pagination) { border-top: 0; flex-shrink: 1; }
 .mobile-sort { display: none; }
-@container evaluation (max-width: 1320px) {
+@container evaluation (min-width: 1380px) {
+  /* Leave both action columns the remaining space for side-by-side buttons. */
+  col { width: calc(var(--column-width) * .88); }
+  col.process-actions, col.report-actions { width: auto; }
+  .action-pair { grid-auto-flow: column; gap: 6px; }
+  tbody { --action-height: 32px; }
+}
+@container evaluation (max-width: 1450px) {
   th, td { padding-inline: 3px; }
   .row-index { display: none; }
   .fields th, .duration { font-size: 12px; }
+}
+@container evaluation (max-width: 1320px) {
   .table-toolbar { gap: 12px; padding-inline: 14px; }
   .status-tabs { gap: 14px; }
   .batch-actions button { padding-inline: 8px; }
@@ -453,19 +490,16 @@ td.actions .row-review { font-weight: 600; }
   td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-bottom: 3px; }
   .date-cell time strong { font-size: 13px; }
   tbody td.group-start:not(:first-child), td.group-start + td { margin-top: 34px; }
-  td.group-start::after { content: attr(data-group); position: absolute; left: 0; top: -34px; text-align: left; font-weight: 600; background: #edf3ff; color: #304f9b; padding: 3px 8px; border-radius: 4px; width: calc(300% + 16px); }
-  td.labStart::after { background: #e5f4f1; color: #19675f; }
-  td.reportSubmission::after { background: #efedff; color: #504199; }
+  td.group-start::after { content: attr(data-group); position: absolute; left: 0; top: -34px; text-align: left; font-weight: 600; color: var(--group-ink); border-left: 3px solid var(--group-rule); padding: 1px 8px; }
   tbody td.simulationStart:not(:first-child), td.simulationStart + td, tbody td.reportSubmission:not(:first-child), td.report-state,
   table:not(.standalone) td.simulation-score, table:not(.standalone) td.prep-analysis { grid-column: span 3; }
-  td.simulationStart::after, td.reportSubmission::after { width: calc(200% + 8px); }
   .lab-attempt { justify-items: start; }
   .simulation-progress :deep(.lab-progress) { justify-content: flex-start; }
-  .prep-state, .process-score, .lab-score { min-height: 0; }
-  td.actions.process-actions { display: flex; gap: 24px; align-items: center; grid-column: 1/-1; }
-  td.actions.process-actions::before { display: none; }
-  td.actions > button, td.actions :deep(.record-actions > button) { text-align: left; width: auto; }
-  td.actions :deep(.record-actions) { width: auto; }
+  .process-score, .lab-score { min-height: 0; }
+  tbody { --action-width: 88px; --action-height: 34px; }
+  tbody td.actions { grid-column: 1/-1; padding: 0; }
+  td.actions::before { display: none; }
+  .action-pair { grid-auto-flow: column; gap: 8px; justify-content: start; }
   td.empty { grid-column: 1/-1; text-align: center; }
   .class-count { display: none; }
   .table-footer { padding: 0; justify-content: center; }
@@ -480,7 +514,7 @@ td.actions .row-review { font-weight: 600; }
   tbody td.student, tbody td.class-name { grid-column: span 10; }
   .student-info > div { display: flex; align-items: baseline; gap: 12px; }
   .student-id { margin: 0; }
-  tbody td[data-label], tbody td.group-start:not(:first-child), tbody td.actions.process-actions {
+  tbody td[data-label], tbody td.group-start:not(:first-child) {
     grid-column: span 4;
     padding: 6px;
     text-align: center;
@@ -493,8 +527,8 @@ td.actions .row-review { font-weight: 600; }
   table:not(.standalone) tbody td.simulationStart:not(:first-child), tbody td.labStart:not(:first-child) { grid-column: span 7; }
   table:not(.standalone) tbody td.simulation-progress, tbody td.labStart + td { grid-column: span 5; }
   table:not(.standalone) tbody td.simulation-score, table:not(.standalone) tbody td.prep-analysis { grid-column: span 4; }
-  tbody td.actions.process-actions, tbody td.report-actions { display: flex; flex-direction: column; gap: 0; justify-content: center; align-items: center; }
-  tbody td.actions.report-actions::before { display: none; }
+  .action-pair { grid-auto-flow: row; gap: 5px; justify-content: center; }
+  tbody { --action-height: 30px; }
   tbody td.simulationStart + td.duration, tbody td.report-state { grid-column: span 3; }
 }
 @container evaluation (max-width: 550px) {
@@ -505,6 +539,7 @@ td.actions .row-review { font-weight: 600; }
 }
 @container evaluation (max-width: 669px) {
   td.labStart + td + td { margin-top: 34px; }
+  td.teacher, td.ai { grid-column: span 3; }
 }
 @media (max-width: 1100px) { .report-table-page { margin: 10px; } }
 </style>
