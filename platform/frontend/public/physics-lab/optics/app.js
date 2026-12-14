@@ -18,7 +18,7 @@ const initial=()=>({
   mounted:false,folded:false,power:false,mirror:37,sight:-5,focus:8,align:w?8:.4,
   offsetX:0,offsetY:0,crossAngle:0,x:w?14:25, raw:[], cells:{}, draft:{}, memo:'', value:null,note:'',clean:false
 })
-let s=initial(), scene, part=-1, noStore=false, last=performance.now(), visible=!document.hidden
+let s=initial(), scene, entered=false, part=-1, noStore=false, last=performance.now(), visible=!document.hidden
 try{ s=JSON.parse(localStorage.getItem(key))||s }catch{noStore=true}
 // Preserve earlier measurements. The eighth instrument is now the micrometer.
 if(Object.hasOwn(s,'ccd')){
@@ -39,15 +39,15 @@ if(s.step===4)for(const k of Object.keys(s.draft)){
 }
 function tick(){
   const now=performance.now()
-  if(scene&&visible&&s.step<7&&!s.finished)s.elapsed=(s.elapsed||0)+now-last
+  if(entered&&visible&&s.step<7&&!s.finished)s.elapsed=(s.elapsed||0)+now-last
   last=now
   s.durationSeconds=Math.floor((s.elapsed||0)/1000)
-  $('#run-state').textContent=s.step===7?'实验已结束':scene?'实验进行中':'准备实验'
+  $('#run-state').textContent=s.step===7?'实验已结束':entered?'实验进行中':'准备实验'
   $('#clock-stop').textContent=s.step===7?'查看成绩':'结束实验'
   $('#save-state').textContent='已填写 '+worksheet(w,s).readings.filter(Number.isFinite).length+' / '+goals.length+' 个位置'
   $('#device').textContent=s.power?'光源开启':'光源关闭'
   $('time').textContent=formatTime(s.durationSeconds)
-  $('#clock-label').textContent=s.step===7?'实验结束':scene?'实验已进行：':'准备实验'
+  $('#clock-label').textContent=s.step===7?'实验结束':entered?'实验已进行：':'准备实验'
 }
 function save(){
   tick()
@@ -106,9 +106,34 @@ const guideText=`<h2>显微镜操作</h2><p>单击实验仪器窗口里的部件
   <p>操作次序依据物小智实验讲义。<a href="https://jxzy.ustc.edu.cn/jxzy/teacher/jiangyi/file/2021/3/18150101.pdf#page=10" target="_blank" rel="noopener noreferrer">中国科大《读数显微镜》</a>说明调焦、横移和标尺读法。<a href="https://sose.uestc.edu.cn/__local/D/7E/E0/33E34B9078A0C1AE973D01EE78D_0490AB07_B6BFD.pdf?e=.pdf#page=37" target="_blank" rel="noopener noreferrer">电子科技大学实验七</a>说明由低向高调焦、越过起点和同向测量。<a href="https://www.phylab.sdu.edu.cn/syszl/jcwl/jichushiyan3-guangxue.pdf#page=48" target="_blank" rel="noopener noreferrer">山东大学光学实验讲义</a>说明半反镜、环心与劈尖夹座的调整。</p>
   <p>本练习按 0.01 mm 记录。测点级次、分组、退回位置和焦程为仿真设置。实际操作应以本校讲义和实物刻度为准。</p>`
 wm.create('help','操作说明',guideText,{width:460,height:360})
-wm.create('rules','注意事项',`<h2>开始前</h2><p>手持样品边框，避免触碰玻璃。安放并固定样品后收起底镜，调节半反镜和目镜，再缓慢上调镜筒。</p>
-  <h2>测量中</h2><p>${w?'保持横叉丝与暗纹平行。每组测量暗纹区间的起止位置和间隔数，再测交棱和薄片位置。':'将暗斑移到叉丝中心，沿直径从左侧第 12 级依次测至第 5 级，跨过中心，再按相反级序读右侧。'} 同一段内保持测量方向不变。改变方向后，先退到测点外再正向逼近，消除空程影响。</p>
-  <h2>结束时</h2><p>先关闭钠光灯，收好样品并整理台面。点击「提交实验记录」或「结束实验」，确认后查看本次成绩和预习报告。</p>`,{width:490,height:390})
+const intro=$('#optics-entry'),enter=$('#enter-laboratory')
+const application=$('#application')
+$('#admission-title').textContent=c.title
+$('#measurement-heading').textContent=w?'校正条纹并测量间隔':'沿直径测量暗环'
+$('#measurement-note').textContent=w
+  ?'使横叉丝与暗纹平行。每组记录起点和终点的位置及暗纹间隔数，再测交棱和薄片的位置。'
+  :'使叉丝对准环心。左侧从第 12 级测到第 5 级，跨过中心后，右侧从第 5 级测到第 12 级。'
+function showInstructions(review){
+  intro.dataset.mode=review?'review':'admission'
+  if(!review)application.classList.add('reading-intro')
+  intro.showModal()
+  $('.admission-reading').scrollTop=0
+}
+$('.admission-close').onclick=()=>intro.close()
+intro.oncancel=e=>{if(!entered)e.preventDefault()}
+function startDesk(){
+  entered=true
+  application.classList.remove('lab-starting','reading-intro')
+  for(const el of application.querySelectorAll('.menubar,.work-area,.window-taskbar'))el.inert=false
+  if(intro.open)intro.close()
+  last=performance.now()
+  save()
+}
+enter.onclick=()=>{
+  if(!scene)return
+  s.introRead=true
+  startDesk()
+}
 $('#hide-tools').onclick=()=>wm.minimizeAll()
 $('#current-work').onclick=()=>s.step===7?showResult():open([1,5].includes(s.step)?'sheet':s.step===4?'drum':'tips')
 const menus=[...document.querySelectorAll('.menu')]
@@ -142,7 +167,7 @@ function finish(){
   endPrompt.show()
 }
 function submission(){
-  const {memo,raw,draft,cells,payload,saved,...graded}=s
+  const {memo,raw,draft,cells,payload,saved,introRead,...graded}=s
   return {...graded,...worksheet(w,s)}
 }
 function showResult(){
@@ -291,7 +316,7 @@ function arrange(reset=false){
       if(narrow&&id!=='tips')wm.minimize(id)
     }
   }
-  for(const id of ['rules','help'])rect(id,(W-490)/2,(H-390)/2,490,390)
+  rect('help',(W-490)/2,(H-390)/2,490,390)
   const panelW=Math.min(W-12,Math.max(310,Math.min(385,W*.288)))
   rect('position',6,6,panelW,Math.min(w?407:372,H-12))
   const reading=s.step===4, lens=Math.max(180,Math.min(W*.36,h-163,400))
@@ -794,6 +819,7 @@ document.addEventListener('click',e=>{
     }
     scene?.view(Number(data.view))
   }
+  if(data.open==='rules')return showInstructions(true)
   if(data.open||id.startsWith('show-')){
     open(data.open||id.slice(5))
     refresh()
@@ -809,21 +835,35 @@ document.addEventListener('click',e=>{
   if(id==='enter')message('wxz-enter-lab')
   if(id==='restart'&&s.saved&&confirm(online?'已提交的成绩会保留，确定重新开始实验？':'重新开始将替换本机练习记录，请先下载需要保留的报告。')){
     scoreDialog.close()
-    s=initial();last=performance.now();part=-1;scene?.view();render();layout()
+    s=initial();s.introRead=true;last=performance.now();part=-1;scene?.view();render();layout()
   }
   if(id==='download')download(c.title+'-仿真预习报告.txt',report(w,s.saved||gradePractice(w,submission())).join('\r\n'))
 })
+// Older drafts predate introRead. Never put a returning student through entry again.
+const resume=s.introRead||s.step>0||s.elapsed>0||s.seen.length>0||Object.keys(s.cells).length>0||!!s.memo
+for(const el of application.querySelectorAll('.menubar,.work-area,.window-taskbar'))el.inert=true
 layout()
 render()
 if(s.step===7)showResult()
-createScene($('#scene'),w,c.parts,pick,{operate,enabled,continuous,inspect,notify,putDown,refresh},e=>{
-  if(e.total)$('#loading').textContent=e.loaded===e.total?'正在准备光学场景…':'正在载入仪器 '+Math.floor(100*e.loaded/e.total)+'%'
-}).then(api=>{
+else if(!resume)showInstructions(false)
+createScene($('#scene'),w,c.parts,pick,{operate,enabled,continuous,inspect,notify,putDown,refresh}).then(api=>{
   scene=api
-  last=performance.now()
-  $('#loading').hidden=true
-  refresh()
+  scene.update(s)
+  // Let the canvas resize and paint before uncovering it and starting the clock.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    $('#loading').hidden=true
+    if(resume)startDesk()
+    else{
+      $('#entry-read-state').textContent='实验室与仪器已就绪'
+      enter.disabled=false
+    }
+    refresh()
+  }))
 }).catch(e=>{
   console.error(e)
-  $('#loading').textContent='三维模型未加载，请检查网络与浏览器 WebGL 支持后刷新。'
+  if(intro.open)intro.close()
+  application.classList.remove('reading-intro')
+  $('.work-area').inert=false
+  $('#load-status').textContent='三维模型未加载，请检查网络与浏览器 WebGL 支持后重试。'
+  $('#reload-lab').hidden=false
 })

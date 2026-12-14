@@ -52,7 +52,19 @@ pre{white-space:pre-wrap;font:inherit;line-height:1.85;overflow-wrap:anywhere}
 #layer{inset:0}
 #scene{position:absolute;inset:0;touch-action:none;overflow:hidden}
 #scene canvas{width:100%;height:100%;display:block}
-#scene #loading{position:absolute;left:50%;top:33%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:9px;background:white;z-index:4}
+/* Keep the shared full-viewport loader. The desk is interactive only after its first rendered frame. */
+#scene #loading{background:#839599 var(--lab-preview) center/cover no-repeat;place-content:end center;padding:24px}
+#loading .loading-state{display:flex;gap:12px;align-items:center;background:#172e38d9;color:white;border-radius:10px;padding:10px 16px;font-size:14px}
+#loading button{background:white;color:#254451;border:0;padding:5px 12px;white-space:nowrap}
+#loading button[hidden],#optics-entry:not([open]),.reading-intro #loading .loading-state{display:none}
+.lab-starting .session-clock,.lab-starting .window-layer .lab-window:not(.scene-window),.lab-starting #window-tasks,.lab-starting .statusbar>*{visibility:hidden}
+.lab-starting .attention{visibility:hidden}
+#optics-entry{position:fixed;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;background:transparent;grid-template-columns:minmax(0,1fr)}
+#optics-entry::backdrop{background:#18232a70}
+#optics-entry .admission-dialog{max-height:calc(100dvh - 32px)}
+#optics-entry .admission-reading{overscroll-behavior:contain}
+#optics-entry .admission-chapters p:last-child{margin-bottom:14px}
+@media(max-height:660px){#optics-entry{padding:10px}#optics-entry .admission-dialog>header,#optics-entry .admission-dialog>footer{padding:12px 20px}#optics-entry .admission-reading{padding:12px 20px}}
 .application-title{position:relative;z-index:40}
 .application-title .menu>div button{display:block;width:100%;text-align:left}
 .application-actions .attention{border:1px solid #dce5e0;color:#54716e;background:#f0f5f3;min-height:28px;font-size:12px;padding:3px 12px;white-space:nowrap}
