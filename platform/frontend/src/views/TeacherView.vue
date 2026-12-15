@@ -1,5 +1,5 @@
 <template>
-  <div class="teacher-terminal" :class="{ 'physics-view': standalone && ['overview', 'report'].includes(activeTab) }">
+  <div class="teacher-terminal" :class="{ 'physics-view': standalone && ['overview', 'report'].includes(activeTab), 'evaluation-list': activeTab === 'report' && reportPage === 'list' }">
     <!-- ====== 顶栏（含 Tab 导航） ====== -->
     <header class="terminal-head">
       <div class="head-left">
@@ -384,8 +384,9 @@
       <PhysicsLabDetail v-if="standalone && simulationRow" :row="simulationRow" :experiment-name="currentExperimentName" @close="simulationRow = null" />
       <SimulationResultDialog v-else-if="simulationRow" :row="simulationRow" :experiment-code="selectedExpCode" @close="simulationRow = null" />
       <TeacherReportTable v-show="activeTab === 'report' && reportPage === 'list'" :key="selectedExpCode"
-        :rows="reportsByClass.flatMap(group => group.students)"
+        :rows="reportsByClass.flatMap(group => group.students)" :experiment-name="currentExperimentName"
         :standalone="standalone" :has-simulation="!!selectedExperiment?.simulation?.url" :loading="loading" :exporting="exportingEvaluation"
+        :simulation-pending="!standalone && simulationResults == null"
         :export-error="exportError" :simulation-error="simulationError" :load-error="loadError"
         @simulation="simulationRow = $event" @lab-detail="openLabDetail" @assign="activeTab = 'students'"
         @review="openReportReview" @review-all="openAllReports"
@@ -522,7 +523,7 @@ const experiments = ref([])
 const overview = ref(null)
 const classroom = ref(null)
 const reports = ref([])
-const simulationResults = ref([]), simulationRow = ref(null)
+const simulationResults = ref(null), simulationRow = ref(null)
 const labAttempts = shallowRef(null), progressFilter = ref('')
 const simulationError = ref('')
 const feedbackList = ref([]), feedbackError = ref('')
@@ -771,6 +772,7 @@ const sortedReports = computed(() =>
 
 const reportsByClass = computed(() => {
   const reportMap = new Map()
+  const simulations = new Map((simulationResults.value || []).map(item => [item.userId + '|' + item.studentClass, item]))
   currentReports.value.forEach((r) => {
     const key = (r.userId || r.studentName)+'|'+(r.studentClass||'未分班')
     reportMap.set(key, r)
@@ -790,7 +792,7 @@ const reportsByClass = computed(() => {
     group.students.push({
       ...s,
       report: report || null,
-      simulation: standalone.value ? s.simulation : simulationResults.value.find(item => item.userId === s.userId && item.studentClass === cls) || null,
+      simulation: standalone.value ? s.simulation : simulations.get(s.userId + '|' + cls) || null,
       submitted
     })
     group.total++
@@ -970,10 +972,13 @@ async function loadLabAttempts(scope, sequence) {
 }
 
 async function loadSimulationResults(code, sequence) {
+  // Reports can load first. Keep pending submissions distinct from an empty history.
+  simulationResults.value = null
   try {
     const { data } = await teacherApi.simulationResults({ experimentCode: code })
     if (sequence !== teachingLoadSequence || code !== selectedExpCode.value) return
-    simulationResults.value = data || []
+    if (!Array.isArray(data)) throw new Error()
+    simulationResults.value = data
     simulationError.value = ''
   } catch (e) {
     if (sequence !== teachingLoadSequence || code !== selectedExpCode.value) return
@@ -985,7 +990,7 @@ async function loadSimulationResults(code, sequence) {
 function clearTeachingData() {
   rememberGradeDraft(selectedReportId.value)
   previewSequence++
-  simulationResults.value = []; simulationRow.value = null; simulationError.value = ''
+  simulationResults.value = null; simulationRow.value = null; simulationError.value = ''
   labAttempts.value = null; progressFilter.value = ''
   classroom.value = null; reports.value = []; feedbackList.value = []; feedbackError.value = ''; overview.value = null
   selectedUserId.value = null; selectedStudentClass.value = ''; selectedFeedbackId.value = null
@@ -1872,7 +1877,7 @@ watch(selectedReportId, id => {
 }
 @media (max-width: 768px) {
   .teacher-terminal { height: auto; min-height: 100vh; overflow-y: auto; }
-  .teacher-terminal.physics-view { height:var(--app-height); min-height:0; }
+  .teacher-terminal.physics-view, .teacher-terminal.evaluation-list { height:var(--app-height); min-height:0; }
   .physics-view .terminal-nav { justify-content:safe center; }
   .physics-view .analysis-shell { display:flex; flex-direction:column }
   .physics-view .analysis-menu { padding:6px 12px; flex-direction:row; overflow:auto; flex:none }
