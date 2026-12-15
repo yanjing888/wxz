@@ -66,7 +66,9 @@ function mount(file, props, get) {
 }
 
 // Render the actual table and progress templates. A lab keeps the original report workflow.
+const HistoryDialog = compile('SimulationHistoryDialog.vue', {}, true)
 const ReportTable = compile('TeacherReportTable.vue', {
+  './SimulationHistoryDialog.vue': HistoryDialog,
   './PhysicsLabProgress.vue': compile('PhysicsLabProgress.vue', {}, true),
   '../common/ListPagination.vue': () => null,
   '../experiment/ProcessRecordDownload.vue': () => Vue.h('button', '下载过程记录')
@@ -87,9 +89,10 @@ async function evaluation(standalone) {
   assert.match(html, /查看仿真详情|查看计分记录/)
   const empty = await renderToString(Vue.h(ReportTable, { rows: [], standalone }))
   const [groupHeader, fieldHeader] = cells(html, 'tr')
-  assert.deepEqual(cells(groupHeader, 'th').map(textOf), ['学生信息', '仿真预习', '实验过程', '实验报告'])
+  assert.deepEqual(cells(groupHeader, 'th').map(textOf), ['学生信息', '仿真记录', '实验过程', '实验报告'])
   const spans = [...groupHeader.matchAll(/colspan="(\d+)"/g)].map(m => Number(m[1]))
-  assert.deepEqual(spans, [2, standalone ? 5 : 4, 4, 5])
+  assert.deepEqual(spans, [2, 4, 3, 5])
+  assert.doesNotMatch(textOf(html), /第\d+次|提交次数|历次得分/, 'Keep history out of the main roster')
   const headings = cells(fieldHeader, 'th').map(textOf)
   assert.equal(spans.reduce((sum, span) => sum + span), headings.length)
   assert.ok(empty.includes('colspan="' + headings.length + '"'))
@@ -104,9 +107,9 @@ async function evaluation(standalone) {
 const regular = await evaluation(false)
 const lab = await evaluation(true)
 assert.equal(regular.records.length, rows.length)
-assert.deepEqual(regular.headings, ['姓名/学号', '教学班', '仿真开始', '仿真进度', '仿真总分', '预习分析',
-  '实验开始', '实验用时', '过程考核', '过程操作', '提交时间', '批改状态', '教师评分', 'AI评分', '报告操作'])
-assert.deepEqual(lab.headings, [...regular.headings.slice(0, 3), '仿真用时', ...regular.headings.slice(3)])
+assert.deepEqual(regular.headings, ['姓名/学号', '教学班', '开始/用时', '仿真进度', '最近得分', '仿真详情',
+  '开始/用时', '过程考核', '过程操作', '提交时间', '批改状态', '教师评分', 'AI评分', '报告操作'])
+assert.deepEqual(lab.headings, regular.headings.map(name => name === '最近得分' ? '计入成绩' : name))
 assert.match(regular.records[0]['姓名/学号'], /^01.*0001/)
 assert.equal(lab.records[0].教学班, '一班')
 assert.deepEqual(regular.toolbar, ['全部3', '待批改0', '已批改0', '未提交3', '导出成绩', '导出全部报告', '批量批改'])
@@ -116,10 +119,10 @@ for (const list of [regular, lab]) {
   assert.equal(list.records[0].报告操作, '去批改下载报告')
 }
 assert.deepEqual(regular.records.map(row => row.仿真进度), ['已通过', '待提交挑战', '未通过'])
-assert.deepEqual(regular.records.map(row => row.仿真总分), ['95', '—', '0'])
-assert.deepEqual(lab.records.map(row => row.仿真总分.match(/^\d+|^—/)?.[0]), ['90', '—', '0'])
-assert.deepEqual(regular.records.map(row => row.预习分析), ['查看详情', '查看详情', '查看详情'])
-assert.deepEqual(lab.records.map(row => row.预习分析), ['查看详情', '—', '查看详情'])
+assert.deepEqual(regular.records.map(row => row.最近得分), ['95', '—', '0'])
+assert.deepEqual(lab.records.map(row => row.计入成绩), ['90', '—', '0'])
+assert.deepEqual(regular.records.map(row => row.仿真详情), ['查看详情', '查看详情', '查看详情'])
+assert.deepEqual(lab.records.map(row => row.仿真详情), ['查看详情', '—', '查看详情'])
 assert.match(lab.records[0].仿真进度, /2\/8/)
 assert.equal(lab.records[1].仿真进度, '未参加')
 assert.equal(lab.records[0].批改状态, '未提交', 'A scored simulation is not a submitted report')
@@ -130,6 +133,7 @@ async function progressCell(simulation, props = {}) {
 }
 assert.equal(await progressCell(null), '—')
 assert.equal(await progressCell(null, { hasSimulation: true }), '暂无记录')
+assert.equal(await progressCell(null, { hasSimulation: true, simulationPending: true }), '—')
 assert.equal(await progressCell(null, { hasSimulation: true, simulationError: 'offline' }), '—')
 assert.equal(await progressCell({ completed: true, hasResult: false }), '已完成')
 assert.equal(await progressCell({ completedSteps: 2, totalSteps: 7 }), '进行中2/7步')
@@ -144,13 +148,40 @@ const times = {
 for (const standalone of [true, false]) {
   const html = await renderToString(Vue.h(ReportTable, { rows: [times], standalone }))
   const names = standalone ? lab.headings : regular.headings
-  const record = Object.fromEntries(cells(html, 'td').map((value, index) => [names[index], textOf(value)]))
-  assert.equal(record.仿真开始, standalone ? '2026-12-0208:15:00' : '2026-12-0107:08:09')
-  if (standalone) assert.equal(record.仿真用时, '00:03:00')
-  assert.equal(record.实验开始, '2026-12-0309:10:00')
-  assert.equal(record.实验用时, '31分钟')
-  assert.equal(record.提交时间, '2026-12-0411:20:00')
+  const record = cells(html, 'td').map(textOf)
+  assert.equal(record[names.indexOf('开始/用时')], standalone ? '2026-12-0208:15:0000:03:00' : '2026-12-0107:08:09')
+  assert.equal(record[names.lastIndexOf('开始/用时')], '2026-12-0309:10:0031分钟')
+  assert.equal(record[names.indexOf('提交时间')], '2026-12-0411:20:00')
 }
+
+// A history can contain failed scores, an unfinished run and a different counted result.
+const renderHistory = (row, standalone) => renderToString(Vue.h(HistoryDialog, { row, standalone, experimentName: '测试实验' }))
+const labHistory = await renderHistory(rows[0], true)
+assert.match(textOf(labHistory), /共3次仿真已提交2次/)
+assert.deepEqual(cells(labHistory, 'tr').slice(1).map(textOf),
+  ['第3次—进行中—查看', '第2次—未通过98查看', '第1次计分—已通过90查看'])
+assert.match(textOf(await renderHistory(rows[2], true)), /未通过0查看/)
+const optics = { ...student, simulation: { hasResult: true, totalScore: 86, attempts: [
+  { revision: 401, score: 0, passed: false }, { revision: 510, score: 86, passed: true }
+] } }
+const opticsHistory = await renderHistory(optics, false)
+assert.match(textOf(opticsHistory), /共2次仿真/)
+assert.deepEqual(cells(opticsHistory, 'tr').slice(1).map(textOf), ['第2次—已通过86查看', '第1次—未通过0查看'])
+assert.equal(optics.simulation.attempts[0].revision, 401, 'Displaying newest first must not renumber archived reports')
+assert.match(textOf(await renderHistory({ ...student, simulation: { hasResult: true, totalScore: 0, passed: false } }, false)), /第1次—未通过0查看/)
+let selectedSimulation, selectedLab
+const drillDown = mount('TeacherReportTable.vue', {
+  rows: [optics], onSimulation: row => { selectedSimulation = row },
+  onLabDetail: (row, attempt) => { selectedLab = [row.userId, attempt.id] }
+})
+drillDown.state.historyRow = optics
+drillDown.state.openAttempt(optics.simulation.attempts[0])
+assert.equal(selectedSimulation.initialRevision, 401)
+drillDown.props.standalone = true
+drillDown.state.historyRow = rows[0]
+drillDown.state.openAttempt(rows[0].attempts[1])
+assert.deepEqual(selectedLab, [1, 'two'])
+drillDown.app.unmount()
 const order = mount('TeacherReportTable.vue', { standalone: true, rows: [times, {
   ...times, userId: 5, startTime: '2026-12-01T02:00:00', latest: { ...first, startedAt: '2026-12-05T01:00:00' }
 }] })
