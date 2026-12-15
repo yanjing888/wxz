@@ -35,7 +35,7 @@
       </div>
       <div class="mobile-sort">
         <select v-model="sortField" aria-label="排序依据">
-          <option v-for="field in columns.filter(item => item.sort)" :key="field.key" :value="field.sort">{{ field.label }}</option>
+          <option v-for="field in columns.filter(item => item.sort)" :key="field.key" :value="field.sort">{{ field.sortLabel || field.label }}</option>
         </select>
         <button :aria-label="descending ? '改为升序' : '改为降序'" @click="descending = !descending">{{ descending ? '↓' : '↑' }}</button>
       </div>
@@ -43,7 +43,7 @@
     <p v-if="exportError" class="export-error" role="alert">{{ exportError }}</p>
     <p v-if="simulationError" class="export-error" role="status">{{ simulationError }}</p>
     <div class="table-scroll">
-      <table aria-label="学生实验评价" :class="{ standalone }">
+      <table aria-label="学生实验评价">
         <colgroup v-for="group in groups" :key="group.key">
           <col v-for="column in group.columns" :key="column.key" :class="column.key" :style="{ '--column-width': (column.width * 100 / tableWidth) + '%' }" />
         </colgroup>
@@ -61,7 +61,8 @@
               <th v-for="(column, index) in group.columns" :key="column.key" scope="col"
                 :class="[column.key, { 'group-start': index === 0 }]"
                 :aria-sort="column.sort === sortField ? (descending ? 'descending' : 'ascending') : undefined">
-                <button v-if="column.sort" :title="column.title || column.label" @click="sort(column.sort)">
+                <button v-if="column.sort" :title="column.title || column.label"
+                  :aria-label="(column.sortLabel || column.label) + (column.sort === sortField && descending ? '，点击升序排列' : '，点击降序排列')" @click="sort(column.sort)">
                   {{ column.label }}
                   <svg viewBox="0 0 12 16" aria-hidden="true" class="sort-icon">
                     <path d="m3 6 3-3 3 3" :class="{ chosen: sortField === column.sort && !descending }" />
@@ -74,7 +75,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="({ row, simulationStart, labStart, reportSubmission }, index) in displayRows" :key="row.userId + '|' + row.studentClass">
+          <tr v-for="({ row, simulationStart, simulationDuration, labStart, reportSubmission }, index) in displayRows" :key="row.userId + '|' + row.studentClass">
             <td class="student">
               <div class="student-info">
                 <span class="row-index">{{ String(reportOffset + index + 1).padStart(2, '0') }}</span>
@@ -85,47 +86,51 @@
               </div>
             </td>
             <td class="class-name"><span :title="row.studentClass">{{ row.studentClass || '未分班' }}</span></td>
-            <td class="date-cell group-start simulationStart" data-label="仿真开始" data-group="仿真预习">
+            <td class="date-cell group-start simulationStart" data-label="仿真开始 / 用时" data-group="仿真记录">
               <time v-if="simulationStart" :datetime="simulationStart.iso">
                 <span>{{ simulationStart.day }}</span>
                 <strong>{{ simulationStart.clock }}</strong>
               </time>
               <span v-else class="missing">—</span>
+              <span v-if="simulationDuration != null" class="elapsed" title="仿真用时">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                {{ duration(simulationDuration) }}
+              </span>
             </td>
-            <td v-if="showSimulationDuration" class="duration" data-label="仿真用时">{{ duration(standalone ? row.latest?.durationSeconds : row.simulation?.durationSeconds) }}</td>
             <td class="simulation-progress" data-label="仿真进度">
               <button v-if="row.latest" class="lab-attempt" :aria-label="row.studentName + '的最近仿真进度'" @click="emit('lab-detail', row, row.latest)">
-                <span>第 {{ row.latest.attemptNo }} 次 · {{ statusLabels[row.latestStatus] }}</span>
+                <span :class="row.latestStatus">{{ statusLabels[row.latestStatus] }}</span>
                 <PhysicsLabProgress :attempt="row.latest" />
               </button>
               <template v-else>
-                <button v-if="row.simulation?.attemptCount" class="attempt-count" @click="emit('simulation', row)">已提交 {{ row.simulation.attemptCount }} 次</button>
                 <span :class="progressClass(row.simulation)">{{ progressLabel(row.simulation) }}</span>
                 <PhysicsLabProgress v-if="row.simulation?.totalSteps > 0 && row.simulation.completedSteps != null" :attempt="row.simulation" />
               </template>
             </td>
-            <td class="simulation-score" data-label="仿真总分">
-              <button v-if="row.best" class="lab-score" :title="row.best.passed ? '已通过 · 查看计分记录' : '未通过 · 查看计分记录'" :aria-label="row.studentName + '的仿真详情'" @click="emit('lab-detail', row, row.best)">
+            <td class="simulation-score" :data-label="scoreLabel">
+              <button v-if="row.best" class="lab-score" :title="row.best.passed ? '已通过 · 查看计分记录' : '未通过 · 查看计分记录'" :aria-label="row.studentName + '的计分记录，' + row.best.score + ' 分'" @click="emit('lab-detail', row, row.best)">
                 {{ row.simulation.totalScore }}
-                <span>第 {{ row.best.attemptNo }} 次计分</span>
               </button>
               <button v-else-if="row.simulation?.hasResult && row.simulation.totalScore != null" class="lab-score" title="查看仿真详情"
-                :aria-label="row.studentName + '的仿真详情'" @click="emit('simulation', row)">{{ row.simulation.totalScore }}<span v-if="row.simulation.attemptCount > 1">最近一次</span></button>
+                :aria-label="row.studentName + '的最近预习报告，' + row.simulation.totalScore + ' 分'" @click="emit('simulation', row)">{{ row.simulation.totalScore }}</button>
               <span v-else :class="{ missing: row.simulation?.totalScore == null }">{{ row.simulation?.totalScore ?? '—' }}</span>
             </td>
-            <td class="prep-analysis" data-label="预习分析">
-              <button v-if="standalone ? row.latest : row.simulation?.hasResult" class="prep-state" :aria-label="row.studentName + '的预习分析'"
-                @click="standalone ? emit('lab-detail', row, row.latest) : emit('simulation', row)">{{ row.simulation?.reportReady ? '预习报告' : '查看详情' }}</button>
+            <td class="prep-analysis" data-label="仿真详情">
+              <button v-if="standalone ? row.latest : row.simulation?.hasResult" class="prep-state" :aria-label="row.studentName + '的仿真详情'"
+                aria-haspopup="dialog" @click="historyRow = row">查看详情</button>
               <span v-else class="missing" :title="simulationError || undefined">—</span>
             </td>
-            <td class="date-cell group-start labStart" data-label="实验开始" data-group="实验过程">
+            <td class="date-cell group-start labStart" data-label="实验开始 / 用时" data-group="实验过程">
               <time v-if="labStart" :datetime="labStart.iso">
                 <span>{{ labStart.day }}</span>
                 <strong>{{ labStart.clock }}</strong>
               </time>
               <span v-else class="missing">—</span>
+              <span v-if="row.sessionId && row.minutesOnSession != null" class="elapsed" title="实验用时">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                {{ sessionDuration(row.minutesOnSession) }}
+              </span>
             </td>
-            <td class="duration" data-label="实验用时">{{ row.sessionId ? sessionDuration(row.minutesOnSession) : '—' }}</td>
             <td class="process" data-label="过程考核">
               <button v-if="sessionId(row)" class="process-score" title="过程考核详情"
                 :class="{ ungraded: (row.report?.processScore ?? row.processScore) == null }" @click="emit('process', row)">
@@ -173,42 +178,48 @@
       <span class="class-count">{{ visibleClassCount }} 个教学班</span>
       <ListPagination v-model:page="reportPage" v-model:page-size="reportSize" :total="reportTotal" />
     </div>
+    <SimulationHistoryDialog v-if="historyRow" :row="historyRow" :standalone="standalone" :experiment-name="experimentName"
+      @close="historyRow = null" @select="openAttempt" />
   </section>
 </template>
 <script setup>
 import ProcessRecordDownload from '../experiment/ProcessRecordDownload.vue'
 import ListPagination from '../common/ListPagination.vue'
 import { usePagination } from '../../composables/usePagination'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import PhysicsLabProgress from './PhysicsLabProgress.vue'
+import SimulationHistoryDialog from './SimulationHistoryDialog.vue'
 import { duration, statusLabels } from '../../utils/physicsLabResults.js'
-const props = defineProps({ rows: { type: Array, default: () => [] }, standalone: Boolean, hasSimulation: Boolean, loading: Boolean, exporting: String, exportError: String, simulationError: String, loadError: String })
+const props = defineProps({ rows: { type: Array, default: () => [] }, experimentName: String, standalone: Boolean, hasSimulation: Boolean, simulationPending: Boolean, loading: Boolean, exporting: String, exportError: String, simulationError: String, loadError: String })
 const emit = defineEmits(['review', 'review-all', 'export-grades', 'export-reports', 'process', 'download', 'refresh', 'simulation', 'lab-detail', 'assign'])
-// A simulation attempt, a hands-on session and a submitted report have separate clocks.
-const showSimulationDuration = computed(() => props.standalone || props.rows.some(row => row.simulation?.durationSeconds != null))
+const scoreLabel = computed(() => props.standalone ? '计入成绩' : '最近得分')
+const historyRow = shallowRef(null)
+function openAttempt(attempt) {
+  if (props.standalone) emit('lab-detail', historyRow.value, attempt)
+  else emit('simulation', { ...historyRow.value, initialRevision: attempt.revision })
+}
+
 const groups = computed(() => [
   { key: 'student', label: '学生信息', icon: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1', columns: [
-    { key: 'identity', label: '姓名 / 学号', width: 132 },
-    { key: 'class-name', label: '教学班', width: 94 }
+    { key: 'identity', label: '姓名 / 学号', width: 123 },
+    { key: 'class-name', label: '教学班', width: 97 }
   ] },
-  { key: 'simulation', label: '仿真预习', icon: 'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 21h8 M12 18v3 M10 8l5 3-5 3Z', columns: [
-    { key: 'simulation-time', label: '仿真开始', sort: 'simulationStartedAt', width: 94 },
-    ...(showSimulationDuration.value ? [{ key: 'simulation-duration', label: '仿真用时', width: 78 }] : []),
-    { key: 'progress', label: '仿真进度', width: props.standalone ? 116 : 98 },
-    { key: 'simulation-score', label: '仿真总分', sort: 'totalScore', title: '仿真总分（满分 100）', width: 86 },
-    { key: 'analysis', label: '预习分析', width: 80 }
+  { key: 'simulation', label: '仿真记录', icon: 'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 21h8 M12 18v3 M10 8l5 3-5 3Z', columns: [
+    { key: 'simulation-time', label: '开始 / 用时', sort: 'simulationStartedAt', sortLabel: '仿真开始', title: '按最近一次仿真开始时间排序', width: 98 },
+    { key: 'progress', label: '仿真进度', width: 108 },
+    { key: 'simulation-score', label: scoreLabel.value, sort: 'totalScore', title: props.standalone ? '通过优先，同类取最高分，同分取首次' : '最近一次提交的仿真得分', width: 82 },
+    { key: 'analysis', label: '仿真详情', width: 84 }
   ] },
   { key: 'lab', label: '实验过程', icon: 'M8 3h8 M9 3v7L4 18a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-5-8V3 M7 14h10', columns: [
-    { key: 'start', label: '实验开始', sort: 'startTime', width: 94 },
-    { key: 'duration', label: '实验用时', width: 80 },
-    { key: 'process', label: '过程考核', sort: 'processScore', title: '过程考核总分', width: 88 },
+    { key: 'start', label: '开始 / 用时', sort: 'startTime', sortLabel: '实验开始', title: '按实验开始时间排序', width: 98 },
+    { key: 'process', label: '过程考核', sort: 'processScore', title: '过程考核总分', width: 82 },
     { key: 'process-actions', label: '过程操作', width: 88 }
   ] },
   { key: 'report', label: '实验报告', icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6 M8 12h8 M8 16h6', columns: [
-    { key: 'submit', label: '提交时间', sort: 'reportSubmittedAt', title: '报告提交时间', width: 94 },
+    { key: 'submit', label: '提交时间', sort: 'reportSubmittedAt', title: '报告提交时间', width: 98 },
     { key: 'status', label: '批改状态', width: 84 },
-    { key: 'teacher', label: '教师评分', sort: 'teacherScore', title: '实验报告得分', width: 88 },
-    { key: 'ai', label: 'AI 评分', sort: 'aiReviewScore', width: 78 },
+    { key: 'teacher', label: '教师评分', sort: 'teacherScore', title: '实验报告得分', width: 82 },
+    { key: 'ai', label: 'AI 评分', sort: 'aiReviewScore', width: 72 },
     { key: 'report-actions', label: '报告操作', width: 88 }
   ] }
 ])
@@ -251,7 +262,7 @@ function progressLabel(result) {
   if (result?.quizDone) return '待提交挑战'
   if (result?.completed) return '已完成'
   if (result?.hasResult || result?.completedSteps != null) return '进行中'
-  if (props.loading || props.simulationError || props.loadError) return '—'
+  if (props.loading || props.simulationPending || props.simulationError || props.loadError) return '—'
   if (props.standalone) return '未参加'
   return props.hasSimulation ? '暂无记录' : '—'
 }
@@ -297,6 +308,7 @@ const { page: reportPage, pageSize: reportSize, total: reportTotal, offset: repo
 const displayRows = computed(() => reportItems.value.map(row => ({
   row,
   simulationStart: displayTime(row, 'simulationStartedAt'),
+  simulationDuration: props.standalone ? row.latest?.durationSeconds : row.simulation?.durationSeconds,
   labStart: displayTime(row, 'startTime'),
   reportSubmission: displayTime(row, 'reportSubmittedAt')
 })))
@@ -362,46 +374,49 @@ svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-lineca
 .export-error { padding: 8px 18px; background: #fff5f5; color: #b42318; }
 
 .table-scroll { overflow: auto; min-height: 0; flex: 1; scrollbar-width: thin; }
-table { width: 100%; min-width: 1170px; border-spacing: 0; border-collapse: separate; table-layout: fixed; text-align: center; }
-table.standalone { min-width: 1230px; }
+table { width: 100%; border-spacing: 0; border-collapse: separate; table-layout: fixed; text-align: center; }
 col { width: var(--column-width); }
-thead { position: sticky; top: 0; z-index: 3; }
+thead { position: sticky; top: 0; z-index: 3; box-shadow: 0 2px 4px #26365008; }
 th, td { vertical-align: middle; padding: 8px 5px; border-bottom: 1px solid var(--rule); }
-.groups .student { --group-ink: #405596; --group-rule: #7189cc; }
-.groups .simulation, td.simulationStart { --group-ink: #935208; --group-rule: #e6a23c; }
-.groups .lab, td.labStart { --group-ink: #106966; --group-rule: #36a39a; }
-.groups .report, td.reportSubmission { --group-ink: #a0365c; --group-rule: #ce6d90; }
-.groups th { height: 42px; padding-block: 0; background: white; color: var(--group-ink); border-bottom: 2px solid var(--group-rule); }
-.group-label { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 15px; font-weight: 600; }
-.group-label svg { width: 18px; height: 18px; }
-.groups th + th, .group-start:not(:first-child) { border-left: 1px solid #d8e0eb; }
-.fields th { height: 39px; padding-block: 5px; background: #f6f8fb; color: #43536b; font-weight: 500; white-space: nowrap; }
-.fields button { display: inline-flex; justify-content: center; align-items: center; min-height: 26px; }
-.sort-icon { width: 11px; height: 16px; color: #94a2b8; }
-.sort-icon .chosen, .fields button:hover, .fields th[aria-sort] { color: var(--accent); }
+.groups .student { --group-ink: #3c526e; --group-bg: #edf2f8; }
+.groups .simulation, td.simulationStart { --group-ink: #4442b4; --group-bg: #edeeff; }
+.groups .lab, td.labStart { --group-ink: #0b6a66; --group-bg: #e8f6f3; }
+.groups .report, td.reportSubmission { --group-ink: #265b9c; --group-bg: #eaf3ff; }
+.groups th { height: 40px; padding-block: 0; background: var(--group-bg); color: var(--group-ink); }
+.group-label { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; font-weight: 650; }
+.group-label svg { width: 17px; height: 17px; }
+.groups th + th, .group-start:not(:first-child) { border-left: 1px solid #dce3ee; }
+.fields th { height: 38px; padding: 0; background: #f8fafd; color: #485b74; font-weight: 500; white-space: nowrap; }
+.fields button { display: flex; justify-content: center; align-items: center; min-height: 38px; width: 100%; gap: 1px; }
+.fields button:focus-visible { outline-offset: -2px; }
+.sort-icon { width: 11px; height: 16px; color: #9baac0; }
+.fields button:hover, .fields th[aria-sort] { color: var(--accent); background: #f0f2ff; }
+.fields th[aria-sort] { box-shadow: inset 0 -2px #7779db; font-weight: 600; }
+.sort-icon .chosen { color: var(--accent); stroke-width: 2.5; }
 td { height: 72px; background: #fff; line-height: 1.55; }
 tbody tr:hover td, tbody tr:focus-within td { background: #f7faff; }
 .student-info { display: flex; align-items: center; text-align: left; gap: 9px; padding-left: 7px; }
 .student-info > div { min-width: 0; }
 .student-info strong, .student-id { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .student-info strong { color: #192942; font-size: 14px; font-weight: 600; }
-.student-id, .lab-score span, .date-cell time span { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.student-id, .date-cell time span { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
 .student-id { margin-top: 2px; }
 .row-index { color: #8997ac; font-size: 12px; }
 .class-name span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.class-name, .duration { color: #46566d; }
+.class-name { color: #46566d; }
 .date-cell { white-space: nowrap; }
-.date-cell time strong { font-weight: 500; font-size: 13px; }
+.date-cell time strong { display: block; font-weight: 500; font-size: 13px; }
+.elapsed { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 12px; }
+.elapsed svg { width: 13px; height: 13px; }
 .lab-attempt { display: inline-grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 5px; max-width: 100%; font-size: 12px; white-space: normal; }
 .simulation-progress :deep(.lab-progress) { max-width: 100%; min-width: 0; justify-content: center; gap: 5px; font-size: 12px; }
 .simulation-progress :deep(progress) { flex: 0 1 40px; min-width: 16px; width: 40px; height: 5px; }
 .simulation-progress .passed { color: #097457; }
 .simulation-progress .failed { color: #b53a2e; }
-.simulation-progress .in-progress { color: #965608; }
+.simulation-progress .in-progress, .simulation-progress .active, .simulation-progress .ended { color: #965608; }
 td.simulation-score, td.process, td.teacher, td.ai { font-size: 15px; font-weight: 600; }
 td.ai { color: #57677f; }
 .process-score, .lab-score, .empty button { color: var(--accent); min-height: 32px; }
-.lab-score span { margin-top: 2px; }
 .process-score:hover, .lab-score:hover, .lab-attempt:hover { text-decoration: underline; }
 .ungraded { font-size: 13px; font-weight: 400; }
 .missing, td.missing { font-size: 13px; color: #94a3b8; font-weight: 400; }
@@ -436,17 +451,20 @@ td.actions { padding: 6px 3px; }
 .class-count { white-space: nowrap; font-size: 12px; color: var(--muted); }
 .table-footer :deep(.list-pagination) { border-top: 0; flex-shrink: 1; }
 .mobile-sort { display: none; }
-@container evaluation (min-width: 1380px) {
+@container evaluation (min-width: 1321px) {
   /* Leave both action columns the remaining space for side-by-side buttons. */
   col { width: calc(var(--column-width) * .88); }
   col.process-actions, col.report-actions { width: auto; }
   .action-pair { grid-auto-flow: column; gap: 6px; }
   tbody { --action-height: 32px; }
 }
-@container evaluation (max-width: 1450px) {
+@container evaluation (max-width: 1420px) {
   th, td { padding-inline: 3px; }
   .row-index { display: none; }
-  .fields th, .duration { font-size: 12px; }
+  .fields th { font-size: 12px; }
+  .student-info { padding-left: 4px; }
+  .elapsed { gap: 2px; }
+  tbody { --action-width: 62px; }
 }
 @container evaluation (max-width: 1320px) {
   .table-toolbar { gap: 12px; padding-inline: 14px; }
@@ -460,10 +478,6 @@ td.actions { padding: 6px 3px; }
   .filters select { width: 160px; }
   .refresh { margin-left: auto; }
   .status-tabs { min-height: 36px; }
-}
-@container evaluation (min-width: 1111px) and (max-width: 1230px) {
-  th.student, .fields th.identity, td.student { position: sticky; left: 0; z-index: 1; }
-  .fields th.identity, td.student { box-shadow: 1px 0 #dbe3ed; }
 }
 @container evaluation (max-width: 1110px) {
   .table-toolbar { padding: 0 12px 12px; }
@@ -479,29 +493,31 @@ td.actions { padding: 6px 3px; }
   .mobile-sort select { min-width: 0; background: #fff; }
   .mobile-sort button { width: 30px; height: 34px; justify-content: center; }
   .table-scroll { background: #eef2f7; }
-  table, table.standalone, tbody { display: block; min-width: 0; }
+  table, tbody { display: block; min-width: 0; }
   colgroup, thead { display: none; }
-  tbody tr { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); padding: 12px 14px; gap: 10px 8px; background: white; }
+  tbody tr { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); padding: 12px 14px; gap: 10px 4px; background: white; }
   tbody tr + tr { margin-top: 10px; }
-  tbody td, tbody td.group-start:not(:first-child) { position: relative; min-width: 0; height: auto; padding: 0; border: none; background: transparent; grid-column: span 2; text-align: left; }
+  tbody td, tbody td.group-start:not(:first-child) { position: relative; min-width: 0; height: auto; padding: 0; border: none; background: transparent; grid-column: span 4; text-align: left; }
   tbody tr:hover td, tbody tr:focus-within td { background: transparent; }
-  td.student, td.class-name { grid-column: span 3; }
+  td.student, td.class-name { grid-column: span 6; }
   .student-info { padding: 0; }
   .student-id, .student-info strong { overflow-wrap: anywhere; white-space: normal; }
   td.class-name span { display: block; text-align: right; }
   td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-bottom: 3px; }
   .date-cell time strong { font-size: 13px; }
-  tbody td.group-start:not(:first-child), td.group-start + td { margin-top: 34px; }
-  td.group-start::after { content: attr(data-group); position: absolute; left: 0; top: -34px; text-align: left; font-weight: 600; color: var(--group-ink); border-left: 3px solid var(--group-rule); padding: 1px 8px; }
-  tbody td.simulationStart:not(:first-child), td.simulationStart + td, tbody td.reportSubmission:not(:first-child), td.report-state,
-  table:not(.standalone) td.simulation-score, table:not(.standalone) td.prep-analysis { grid-column: span 3; }
+  tbody td.group-start:not(:first-child), td.group-start + td, td.process-actions { margin-top: 34px; }
+  td.group-start::after { content: attr(data-group); position: absolute; left: 0; top: -34px; text-align: left; font-weight: 600; color: var(--group-ink); border-left: 3px solid currentColor; padding: 1px 8px; }
+  tbody td.labStart:not(:first-child) { grid-column: span 5; }
+  td.process, td.teacher, td.ai { grid-column: span 3; }
+  tbody td.simulationStart:not(:first-child), td.simulation-progress, td.simulation-score, td.prep-analysis,
+  tbody td.reportSubmission:not(:first-child), td.report-state, td.report-actions { grid-column: span 6; }
   .lab-attempt { justify-items: start; }
   .simulation-progress :deep(.lab-progress) { justify-content: flex-start; }
   .process-score, .lab-score { min-height: 0; }
-  tbody { --action-width: 88px; --action-height: 34px; }
-  tbody td.actions { grid-column: 1/-1; padding: 0; }
+  tbody { --action-width: 78px; --action-height: 34px; }
+  tbody td.actions { padding: 0; }
   td.actions::before { display: none; }
-  .action-pair { grid-auto-flow: column; gap: 8px; justify-content: start; }
+  .action-pair { gap: 5px; justify-content: start; }
   td.empty { grid-column: 1/-1; text-align: center; }
   .class-count { display: none; }
   .table-footer { padding: 0; justify-content: center; }
@@ -512,26 +528,30 @@ td.actions { padding: 6px 3px; }
   .batch-actions { order: 2; }
   .filters { order: 3; }
   .mobile-sort { justify-content: flex-end; }
-  tbody tr { grid-template-columns: repeat(20, minmax(0,1fr)); padding: 12px 18px; gap: 6px 0; }
-  tbody td.student, tbody td.class-name { grid-column: span 10; }
+  tbody tr { grid-template-columns: repeat(24, minmax(0,1fr)); padding: 12px 16px; gap: 6px 0; }
+  tbody td.student, tbody td.class-name { grid-column: span 12; }
   .student-info > div { display: flex; align-items: baseline; gap: 12px; }
   .student-id { margin: 0; }
   tbody td[data-label], tbody td.group-start:not(:first-child) {
     grid-column: span 4;
-    padding: 6px;
+    padding: 6px 2px;
     text-align: center;
     margin: 0;
     background: #f8fafc;
   }
-  tbody td.group-start:not(:first-child) { padding-left: 85px; grid-column: span 4; }
-  table.standalone td.simulationStart:not(:first-child), tbody td.reportSubmission:not(:first-child) { grid-column: span 5; }
-  tbody td.group-start::after { left: 0; top: 0; width: 76px; height: 100%; box-sizing: border-box; text-align: center; display: grid; place-content: center; }
-  table:not(.standalone) tbody td.simulationStart:not(:first-child), tbody td.labStart:not(:first-child) { grid-column: span 7; }
-  table:not(.standalone) tbody td.simulation-progress, tbody td.labStart + td { grid-column: span 5; }
-  table:not(.standalone) tbody td.simulation-score, table:not(.standalone) tbody td.prep-analysis { grid-column: span 4; }
-  .action-pair { grid-auto-flow: row; gap: 5px; justify-content: center; }
+  tbody td.group-start:not(:first-child) { padding-left: 72px; grid-column: span 6; }
+  tbody td.group-start::after { left: 0; top: 0; width: 68px; height: 100%; padding: 0; text-align: center; display: grid; place-content: center; background: var(--group-bg); }
+  tbody td.simulationStart:not(:first-child) { grid-column: span 8; }
+  tbody td.simulation-progress { grid-column: span 6; }
+  tbody td.simulation-score, tbody td.prep-analysis { grid-column: span 5; }
+  tbody td.labStart:not(:first-child), tbody td.process-actions { grid-column: span 9; }
+  tbody td.process, tbody td.report-actions { grid-column: span 6; }
+  .lab-attempt { justify-items: center; }
+  .simulation-progress :deep(.lab-progress) { justify-content: center; }
+  .action-pair { justify-content: center; }
+  .process-actions .action-pair { grid-auto-flow: column; }
+  td.actions { align-content: center; }
   tbody { --action-height: 30px; }
-  tbody td.simulationStart + td.duration, tbody td.report-state { grid-column: span 3; }
 }
 @container evaluation (max-width: 550px) {
   .batch-actions { width: 100%; flex: auto; }
@@ -539,11 +559,5 @@ td.actions { padding: 6px 3px; }
   .mobile-sort { width: 100%; justify-content: end; height: 24px; font-size: 12px; }
   .filters, .batch-actions { gap: 6px; }
 }
-@container evaluation (max-width: 669px) {
-  td.labStart + td + td { margin-top: 34px; }
-  td.teacher, td.ai { grid-column: span 3; }
-}
 @media (max-width: 1100px) { .report-table-page { margin: 10px; } }
-.attempt-count{display:block;margin:0 auto 3px;padding:0 3px;color:#4744b4;background:transparent;border:0;font-size:12px;cursor:pointer;white-space:nowrap}
-.attempt-count:hover{text-decoration:underline}
 </style>

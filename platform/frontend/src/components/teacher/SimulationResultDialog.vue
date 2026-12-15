@@ -30,7 +30,8 @@ const emit = defineEmits(['close'])
 const dialog = ref(null), preview = ref(null), loading = ref(true), error = ref(''), incomplete = ref(''), downloadUrl = ref('')
 const history = computed(() => (props.row.simulation?.attempts || [])
   .map((item, i) => ({ ...item, number:i+1 })).reverse())
-const chosen = ref(history.value[0]?.revision)
+const initialRevision = () => props.row.initialRevision ?? history.value[0]?.revision
+const chosen = ref(initialRevision())
 function selectAttempt(revision) {
   chosen.value = revision
   load()
@@ -98,8 +99,13 @@ function onBackdrop(event) {
   const r = dialog.value.getBoundingClientRect()
   if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.value.close()
 }
-watch(() => [props.row.userId, props.row.studentClass, props.experimentCode], () => selectAttempt(history.value[0]?.revision))
-onMounted(() => { dialog.value.showModal(); load() })
+watch(() => [props.row.userId, props.row.studentClass, props.experimentCode, props.row.initialRevision], () => selectAttempt(initialRevision()))
+onMounted(() => {
+  dialog.value.showModal()
+  // An older report may be outside the visible part of the attempt selector.
+  dialog.value.querySelector('.attempts [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  load()
+})
 onBeforeUnmount(() => { sequence++; clearDownload(); dialog.value?.close() })
 </script>
 <style scoped>
