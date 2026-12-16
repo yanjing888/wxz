@@ -2,9 +2,9 @@
 // Drives an installed Chrome / Edge / Chromium in headless mode over Node's built-in WebSocket.
 // Requires Node 22+. No npm install.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir, hostname } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -42,6 +42,23 @@ export function findChrome() {
 // and neither process is alive. A profile without one (made before 2.1.4, or by another tool) is never touched.
 const OWNER = 'taste-skill-owner.json';
 
+// An exit handler cannot await timers. On Windows Chrome can keep cache files
+// open briefly after taskkill, and rmSync can return EPERM without retrying.
+function removeRunDirectory(dir) {
+  const diagnostics = join(dir, 'diagnostics');
+  const delays = [75, 150, 300, 600, 1000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      rmSync(diagnostics, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (err) {
+      if (attempt >= delays.length || !['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY'].includes(err.code)) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delays[attempt]);
+    }
+  }
+}
+
 function alive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
@@ -56,7 +73,7 @@ export function sweepProfiles(base) {
     try {
       const o = JSON.parse(readFileSync(join(p, OWNER), 'utf8'));
       if (o.host !== hostname() || !Number.isInteger(o.pid) || alive(o.pid) || alive(o.chrome)) continue;
-      rmSync(p, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+      removeRunDirectory(p);
     } catch {}
   }
 }
@@ -83,10 +100,12 @@ export class Browser {
     let pid = 0;
     const drop = () => {
       try { if (pid) { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(pid, 'SIGKILL'); } } catch {}
-      try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
+      try { removeRunDirectory(dir); } catch (err) { console.warn('Unable to clean up browser profile:', err.message); }
     };
     process.once('exit', drop);
-    for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { drop(); process.exit(130); });
+    const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+    const interrupt = () => process.exit(130);
+    for (const sig of signals) process.once(sig, interrupt);
     const args = [
       '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`,
       '--disk-cache-size=16777216', '--media-cache-size=16777216',
@@ -98,6 +117,7 @@ export class Browser {
     ];
     const proc = spawn(exe, args, { stdio: ['ignore', 'ignore', 'pipe'] });
     pid = proc.pid;
+    proc.once('exit', () => { pid = 0; });
     claim(pid);
     const wsUrl = await new Promise((resolve, reject) => {
       let buf = '';
@@ -111,6 +131,14 @@ export class Browser {
     });
     const b = new Browser();
     b.proc = proc; b.dir = dir; b.nextId = 1; b.pending = new Map(); b.listeners = new Map();
+    // Screenshots and reports share the temporary profile's close, error and exit cleanup.
+    b.outputDir = join(dir, 'diagnostics') + sep;
+    mkdirSync(b.outputDir);
+    b.cleanup = () => {
+      removeRunDirectory(dir);
+      process.off('exit', drop);
+      for (const sig of signals) process.off(sig, interrupt);
+    };
     b.ws = new WebSocket(wsUrl);
     await new Promise((res, rej) => { b.ws.onopen = res; b.ws.onerror = () => rej(new Error('CDP socket failed')); });
     b.ws.onmessage = (ev) => {
@@ -161,7 +189,7 @@ export class Browser {
     try { this.ws.close(); } catch {}
     try { this.proc.kill(); } catch {}
     await sleep(300);
-    try { rmSync(this.dir, { recursive: true, force: true, maxRetries: 3 }); } catch {}
+    this.cleanup();
   }
 }
 

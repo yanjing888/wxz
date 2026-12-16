@@ -1,12 +1,15 @@
 package com.wuxiaozhi.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.BooleanNode;
 import com.fasterxml.jackson.databind.node.MissingNode;
 import com.wuxiaozhi.dto.experiment.SimulationConfig.Criterion;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -20,6 +23,7 @@ public class PhysicsLabScoring {
     public record Grade(boolean passed, int score, int completedSteps, int totalSteps, int durationSeconds,
                         int recordCount, int violationCount, List<Item> rubric) {}
 
+    private static final int MINIMUM_READ_SECONDS = 10;
     private static final List<Double> COPPER = List.of(3.14, 2.90, 3.00, 2.84, 2.90, 2.90, 2.96, 2.80, 2.88, 2.80);
     private static final Set<Double> CALIBRATION = Set.of(.184, .662, 1.170, 1.330);
     private static final Set<String> AFTER_END = Set.of("view-analysis", "stop", "safety-violation",
@@ -29,7 +33,7 @@ public class PhysicsLabScoring {
         JsonNode state = result.path("state");
         var events = array(state, "events", 50000);
         var records = array(state, "records", 1000);
-        if (state.path("version").asInt() != 1 || !state.path("discussion").isTextual()
+        if (state.path("version").asInt() != 1 || ("gamma".equals(code) && !state.path("discussion").isTextual())
                 || !spectrum(state.path("counts")) || !finite(state, "sessionSeconds")
                 || state.path("sessionSeconds").asDouble() < 0 || state.path("sessionSeconds").asDouble() > Integer.MAX_VALUE)
             throw invalid();
@@ -49,7 +53,8 @@ public class PhysicsLabScoring {
                 sawEnd = true;
             }
             counts.merge(action, 1, Integer::sum);
-            if (action.equals("entry-rules-acknowledged") && e.path("minimumReadSeconds").asInt() >= 15) admitted = true;
+            if (action.equals("entry-rules-acknowledged")
+                    && e.path("minimumReadSeconds").asInt() >= MINIMUM_READ_SECONDS) admitted = true;
         }
         boolean ended = state.path("sessionEnded").asBoolean();
         if (counts.getOrDefault("session-ended", 0) != (ended ? 1 : 0)
@@ -81,27 +86,269 @@ public class PhysicsLabScoring {
                                           List<JsonNode> records, Map<String, Integer> counts, JsonNode analysis) {
         var rubric = new ArrayList<Item>();
         switch (code) {
-            case "gamma" -> gamma(state, events, records, counts, rubric);
-            case "relativity" -> relativity(state, records, counts, analysis, rubric);
+            case "gamma" -> {
+                gamma(state, events, records, counts, rubric);
+                boolean discussed = !state.path("discussion").asText().isBlank() && events.stream().anyMatch(e ->
+                        "set".equals(e.path("action").asText()) && "discussion".equals(e.path("key").asText())
+                                && state.path("discussion").equals(e.path("value")));
+                rubric.add(item("填写误差分析与讨论", discussed, 5));
+            }
+            case "relativity" -> {
+                relativity(state, records, counts, analysis, rubric);
+                rubric.add(item("防护、取源与剂量登记",
+                        preparationComplete(state, events, true) && doseRegistered(state, events), 5));
+            }
             default -> throw invalid();
         }
-        boolean discussed = !state.path("discussion").asText().isBlank() && events.stream().anyMatch(e ->
-                "set".equals(e.path("action").asText()) && "discussion".equals(e.path("key").asText())
-                        && state.path("discussion").equals(e.path("value")));
-        rubric.add(item("填写误差分析与讨论", discussed, 5));
         boolean off = !records.isEmpty() && counts.getOrDefault("power", 0) >= 2
                 && state.path("power").isBoolean() && !state.path("power").asBoolean()
                 && finite(state, "hv") && state.get("hv").asDouble() == 0
-                && ("gamma".equals(code) ? state.path("plates").isEmpty() : !state.path("sourceOpen").asBoolean(true));
-        rubric.add(item("整理仪器并关机", off, 5));
+                && BooleanNode.FALSE.equals(state.path("sourceOpen"))
+                && ("gamma".equals(code) ? state.path("plates").isArray() && state.path("plates").isEmpty()
+                        : BooleanNode.FALSE.equals(state.path("pump")));
+        if ("gamma".equals(code)) {
+            rubric.add(item("整理仪器并登记累计剂量", off && doseRegistered(state, events), 5));
+        } else {
+            rubric.add(item("整理仪器并关机", off, 5));
+        }
         return rubric;
+    }
+
+    private enum DoseStage { INITIAL, LEGACY, PREPARING, CABINET_OPEN, CS_TAKEN, READY }
+    private enum MeterPower { NOT_STARTED, ON, OFF }
+
+    // Gamma earns preparation credit before the student takes a final reading.
+    private static boolean preparationComplete(JsonNode state, List<JsonNode> events, boolean relativity) {
+        var dose = state.path("dose");
+        if (state.path("doseWorkflow").asInt() != 2 || state.path("sourceWorkflow").asInt() != 1
+                || !finite(dose, "startUSv", "elapsedSeconds")
+                || dose.get("startUSv").asDouble() != 0 || dose.get("elapsedSeconds").asDouble() < 0) return false;
+        try {
+            Instant.parse(dose.path("startedAt").asText());
+        } catch (DateTimeParseException ex) { return false; }
+
+        var admission = state.path("entryAcknowledgement");
+        String revision = relativity ? "admission-r5-scene" : "admission-r3-no-door";
+        if (!revision.equals(admission.path("revision").asText())
+                || !state.path("attemptId").equals(admission.path("attemptId"))
+                || !BooleanNode.TRUE.equals(state.path("csTaken")) || !BooleanNode.FALSE.equals(state.path("cabinetOpen")))
+            return false;
+        var stage = DoseStage.INITIAL;
+        var missing = new HashSet<>(Set.of("suit", "visor", "gloves"));
+        var meter = MeterPower.NOT_STARTED;
+        boolean installed = false, power = false;
+        String source = "CS", acquisitionSource = null;
+        int recordIndex = 0;
+        // Pre-monitor drafts retain earlier measurements. The upgrade marker precedes the new actions.
+        int upgrade = -1, sourceUpgrade = -1;
+        for (int i = 0; i < events.size(); i++) {
+            String action = events.get(i).path("action").asText();
+            if ("preparation-upgraded".equals(action)) {
+                if (upgrade != -1) return false;
+                upgrade = i;
+            } else if ("source-workflow-upgraded".equals(action)) {
+                if (sourceUpgrade != -1) return false;
+                sourceUpgrade = i;
+            }
+        }
+        for (int i = 0; i < events.size(); i++) {
+            var event = events.get(i);
+            String action = event.path("action").asText();
+            boolean legacy = i < sourceUpgrade;
+            if ("power".equals(action)) {
+                power = !power;
+                if (!power && installed) return false;
+            }
+            if ("start".equals(action)) acquisitionSource = source;
+            if ("record".equals(action)) {
+                var config = state.path("records").path(recordIndex++).path("config");
+                if (!legacy && (acquisitionSource == null || "BG".equals(acquisitionSource)
+                        || !acquisitionSource.equals(config.path("source").asText())
+                        || !BooleanNode.TRUE.equals(config.path("sourceOpen")))) return false;
+            }
+            if ("set".equals(action) && "source".equals(event.path("key").asText())) {
+                if (installed) return false;
+                source = event.path("value").asText();
+            }
+            if (legacy && (("start".equals(action) && event.has("sourceOpen"))
+                    || "dose-off".equals(action) || "dose-on".equals(action)
+                    || "place-source".equals(action) || "remove-source".equals(action))) return false;
+            if (i < upgrade) {
+                // Only the old log format may precede a migration. New acquisitions already
+                // identify their source and must never be skipped by a later marker.
+                if (("start".equals(action) && event.has("source")) || ("source".equals(action) && event.has("sourceOpen"))
+                        || action.startsWith("cabinet-") || "take-cs".equals(action)) return false;
+                if (!"entry-rules-acknowledged".equals(action) || !revision.equals(event.path("revision").asText()))
+                    continue;
+            }
+            switch (action) {
+                case "entry-rules-acknowledged" -> {
+                    if ((stage != DoseStage.INITIAL && stage != DoseStage.LEGACY)
+                            || event.path("minimumReadSeconds").asInt() < MINIMUM_READ_SECONDS) return false;
+                    // Pre-monitor drafts keep their original measurements before the new admission.
+                    if (relativity && "admission-r3-no-door".equals(event.path("revision").asText())) {
+                        stage = DoseStage.LEGACY;
+                    } else {
+                        if (!admission.path("revision").equals(event.path("revision"))
+                                || !admission.path("minimumReadSeconds").equals(event.path("minimumReadSeconds"))) return false;
+                        stage = DoseStage.PREPARING;
+                    }
+                }
+                case "wear-suit", "wear-visor", "wear-gloves" -> {
+                    String item = action.substring("wear-".length());
+                    if (stage == DoseStage.INITIAL || stage == DoseStage.LEGACY || !missing.remove(item)) return false;
+                }
+                case "remove-suit", "remove-visor", "remove-gloves" -> {
+                    if (legacy || installed || stage == DoseStage.CABINET_OPEN || stage == DoseStage.CS_TAKEN
+                            || !missing.add(action.substring("remove-".length()))) return false;
+                }
+                case "safety-violation" -> {
+                    if (legacy && !relativity && "GLOVES_REMOVED".equals(event.path("code").asText())) missing.add("gloves");
+                }
+                case "dose-start" -> {
+                    if (stage != DoseStage.PREPARING || meter != MeterPower.NOT_STARTED
+                            || !dose.path("startedAt").equals(event.path("startedAt"))
+                            || !dose.path("startUSv").equals(event.path("startUSv"))) return false;
+                    meter = MeterPower.ON;
+                }
+                case "dose-off" -> {
+                    if (meter != MeterPower.ON || installed
+                            || stage == DoseStage.CABINET_OPEN || stage == DoseStage.CS_TAKEN) return false;
+                    meter = MeterPower.OFF;
+                }
+                case "dose-on" -> {
+                    if (meter != MeterPower.OFF) return false;
+                    meter = MeterPower.ON;
+                }
+                case "cabinet-open" -> {
+                    if (stage != DoseStage.PREPARING || meter != MeterPower.ON || !missing.isEmpty()) return false;
+                    stage = DoseStage.CABINET_OPEN;
+                }
+                case "take-cs" -> {
+                    if (stage != DoseStage.CABINET_OPEN || meter != MeterPower.ON || !missing.isEmpty()) return false;
+                    stage = DoseStage.CS_TAKEN;
+                }
+                case "cabinet-close" -> {
+                    if (stage == DoseStage.CABINET_OPEN) stage = DoseStage.PREPARING;
+                    else if (stage == DoseStage.CS_TAKEN) stage = DoseStage.READY;
+                    else return false;
+                }
+                case "place-source", "remove-source" -> {
+                    boolean place = "place-source".equals(action);
+                    if (stage != DoseStage.READY || meter != MeterPower.ON || !missing.isEmpty() || installed == place
+                            || "BG".equals(source) || !source.equals(event.path("source").asText())
+                            || !BooleanNode.valueOf(place).equals(event.path("sourceOpen"))) return false;
+                    installed = place;
+                }
+                case "source", "start", "record" -> {
+                    // Earlier drafts used a switch and gamma did not log a separate placement.
+                    if (legacy) {
+                        if (stage == DoseStage.LEGACY && !event.has("source") && !event.has("sourceOpen")) continue;
+                        if ("source".equals(action) && BooleanNode.FALSE.equals(event.path("sourceOpen"))) continue;
+                        if ("start".equals(action) && "BG".equals(source) && "BG".equals(event.path("source").asText())) continue;
+                        if (stage != DoseStage.READY || !missing.isEmpty()) return false;
+                        continue;
+                    }
+                    if ("source".equals(action)) return false;
+                    // A previously acquired spectrum can be saved after removing the source and PPE.
+                    if ("record".equals(action)) continue;
+                    if (!source.equals(event.path("source").asText())
+                            || !BooleanNode.valueOf(installed).equals(event.path("sourceOpen"))) return false;
+                    if ("BG".equals(source) ? installed
+                            : (!installed || meter != MeterPower.ON || stage != DoseStage.READY || !missing.isEmpty()))
+                        return false;
+                }
+            }
+        }
+        for (String item : List.of("suit", "visor", "gloves")) {
+            if (!BooleanNode.valueOf(!missing.contains(item)).equals(state.path("ppe").path(item))) return false;
+        }
+        // Older attempts had no power switch and stayed on after dose-start.
+        var savedPower = dose.has("powered") ? dose.get("powered") : BooleanNode.TRUE;
+        if (!BooleanNode.valueOf(meter == MeterPower.ON).equals(savedPower)
+                || !state.path("gloves").equals(state.at("/ppe/gloves"))
+                || !BooleanNode.valueOf(installed).equals(state.path("sourceOpen"))
+                || (installed && state.path("sessionEnded").asBoolean())) return false;
+        return stage == DoseStage.READY;
+    }
+
+    private static boolean doseRegistered(JsonNode state, List<JsonNode> events) {
+        var dose = state.path("dose");
+        if (!finite(dose, "elapsedSeconds", "endUSv", "recordedUSv") || dose.get("elapsedSeconds").asDouble() < 0
+                || !BooleanNode.FALSE.equals(state.path("running"))) return false;
+        try {
+            var start = Instant.parse(dose.path("startedAt").asText());
+            if (Instant.parse(dose.path("endedAt").asText()).isBefore(start)) return false;
+        } catch (DateTimeParseException ex) { return false; }
+
+        // The meter may be switched off after reading. Only resuming monitoring
+        // invalidates that reading and permits another round of measurements.
+        JsonNode reading = null, registration = null;
+        boolean meterOff = false, instrumentOn = false, voltageOn = false, running = false;
+        int plates = 0;
+        for (var event : events) {
+            String action = event.path("action").asText();
+            switch (action) {
+                case "preparation-upgraded" -> {
+                    reading = registration = null;
+                    meterOff = false;
+                }
+                case "dose-off" -> meterOff = true;
+                case "dose-on" -> meterOff = false;
+                case "dose-read" -> {
+                    if (reading != null || meterOff || instrumentOn || voltageOn || running || plates != 0) return false;
+                    reading = event;
+                }
+                case "dose-record" -> {
+                    if (reading == null || registration != null) return false;
+                    registration = event;
+                }
+                case "dose-resume" -> {
+                    if (reading == null || meterOff) return false;
+                    reading = registration = null;
+                }
+                case "set" -> {
+                    if ("hv".equals(event.path("key").asText())) {
+                        if (reading != null) return false;
+                        voltageOn = !finite(event, "value") || event.get("value").asDouble() != 0;
+                    }
+                }
+                case "power" -> {
+                    if (reading != null) return false;
+                    instrumentOn = !instrumentOn;
+                    running = false; // Restoring an interrupted draft also stops acquisition.
+                }
+                case "start" -> {
+                    if (reading != null) return false;
+                    running = true;
+                }
+                case "stop", "clear", "safety-violation", "acquisition-completed" -> running = false;
+                case "add", "remove" -> {
+                    if (reading != null) return false;
+                    plates += "add".equals(action) ? 1 : -1;
+                }
+                case "inventory-restored" -> plates = 0;
+                case "dose-start", "pump", "cabinet-open", "take-cs", "cabinet-close",
+                     "place-source", "remove-source", "record" -> {
+                    if (reading != null) return false;
+                }
+            }
+        }
+        if (reading == null || registration == null) return false;
+        // Match toFixed(2) on the binary value, with the simulator's constant rate of 0.25 μSv/h.
+        double expected = new BigDecimal(dose.get("elapsedSeconds").asDouble() * .25 / 3600)
+                .setScale(2, RoundingMode.HALF_UP).doubleValue();
+        return dose.get("endUSv").asDouble() == expected && dose.get("recordedUSv").asDouble() == expected
+                && dose.path("endedAt").equals(reading.path("endedAt"))
+                && dose.path("endUSv").equals(reading.path("endUSv"))
+                && dose.path("recordedUSv").equals(registration.path("recordedUSv"));
     }
 
     private static void gamma(JsonNode s, List<JsonNode> events, List<JsonNode> records,
                               Map<String, Integer> actions, List<Item> out) {
-        boolean warmed = actions.containsKey("gloves-worn") && actions.containsKey("power")
+        boolean warmed = actions.containsKey("power") && preparationComplete(s, events, false)
                 && (s.path("warm").asDouble() >= 1200 || !records.isEmpty());
-        out.add(item("防护与预热", warmed, 10));
+        out.add(item("防护、取源与预热", warmed, 10));
         int identified = 0;
         for (String name : List.of("photopeak", "compton", "xray", "backscatter")) {
             var f = s.path("features").path(name);

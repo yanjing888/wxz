@@ -48,7 +48,7 @@ tower=bounds(next(o for o in objs if o.name.startswith('联想主机外壳')));p
 screen=bounds(next(o for o in objs if 'ThinkVision屏幕' in o.name));assert screen[0][1]<device[0][0];assert tower[0][1]<device[0][0];assert pump[0][0]>device[0][1]
 assert abs((probe.matrix_world.translation.x-rail['zeroWorldX'])/.01-35)<.001
 report={'revision':'R14','basis':'Front photos show screen left and pump right; PC tower placement and clearances are layout choices, not measured dimensions','deviceOffsetX':dx,'computerOffsetX':-.92,'towerBounds':tower,'pumpBounds':pump,'deviceBounds':device,'screenBounds':screen,'sourcePhoto':'83b0f8f943a769e12fe7c7f61c4ad74c_origin(1).jpg'}
-sc['photo_layout_r14']=json.dumps(report,ensure_ascii=False);json.dump(report,open(os.path.join(base,'verification','relativity-layout-r14.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
+sc['photo_layout_r14']=json.dumps(report,ensure_ascii=False)
 v=bpy.context.preferences.filepaths.save_version
 try:
  bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)

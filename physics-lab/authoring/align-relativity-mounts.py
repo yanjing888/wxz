@@ -53,5 +53,4 @@ sc['mount_alignment']=json.dumps(report,ensure_ascii=False)
 versions=bpy.context.preferences.filepaths.save_version
 try:bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
 finally:bpy.context.preferences.filepaths.save_version=versions
-json.dump(report,open(r'D:\yanjing\97 projects\物小智-landa\physics-lab\verification\relativity-mount-alignment.json','w',encoding='utf-8'),ensure_ascii=False,indent=2)
 print(json.dumps(report,ensure_ascii=False))

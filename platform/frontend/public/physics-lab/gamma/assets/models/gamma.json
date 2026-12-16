@@ -13,10 +13,17 @@
     ]
   ],
   "roles": [
+    "bay-gloves",
+    "bay-suit",
+    "bay-visor",
+    "cabinet-door",
     "computer",
+    "cs-tray",
+    "dose",
+    "dose-button",
+    "dose-sheet",
     "environment",
     "gain",
-    "gloves",
     "hv",
     "hv_display",
     "inspect_probe",
@@ -31,6 +38,7 @@
     "link_SIG_OUT",
     "lower",
     "material_sheet",
+    "mounted-source",
     "plate_Al_00",
     "plate_Al_01",
     "plate_Al_02",
@@ -71,7 +79,9 @@
     "room_wall_left",
     "room_wall_right",
     "scope",
+    "source-slot",
     "static",
+    "take-cs",
     "tray",
     "tweezer_0_arm_0",
     "tweezer_0_arm_1",
@@ -82,7 +92,13 @@
     "tweezers_0",
     "tweezers_1",
     "tweezers_2",
-    "upper"
+    "upper",
+    "wear-gloves",
+    "wear-suit",
+    "wear-visor",
+    "worn-gloves",
+    "worn-suit",
+    "worn-visor"
   ],
   "probeX": 22,
   "initialProbeWorld": null,
@@ -91,8 +107,8 @@
     0.095,
     0.164
   ],
-  "objects": 139,
-  "triangles": 299429,
+  "objects": 337,
+  "triangles": 344817,
   "rigs": {
     "hv": {
       "gesture": "rotate",
@@ -610,15 +626,6 @@
         12
       ]
     },
-    "gloves": {
-      "gesture": "click-to-wear",
-      "pivot": [
-        0.10999999940395355,
-        -0.26499998569488525,
-        0.003000000026077032
-      ],
-      "modelRevision": "R3"
-    },
     "plate_Fe_00": {
       "gesture": "carry",
       "pivot": [
@@ -748,6 +755,134 @@
         0,
         1
       ]
+    },
+    "bay-suit": {
+      "gesture": "click",
+      "pivot": [
+        -0.82,
+        3.885,
+        0.134
+      ]
+    },
+    "worn-suit": {
+      "gesture": "click",
+      "pivot": [
+        -0.82,
+        3.866,
+        0.093
+      ]
+    },
+    "bay-visor": {
+      "gesture": "click",
+      "pivot": [
+        -0.103,
+        3.885,
+        0.511
+      ]
+    },
+    "worn-visor": {
+      "gesture": "click",
+      "pivot": [
+        -0.103,
+        3.866,
+        0.398
+      ]
+    },
+    "bay-gloves": {
+      "gesture": "click",
+      "pivot": [
+        -0.103,
+        3.885,
+        -0.277
+      ]
+    },
+    "worn-gloves": {
+      "gesture": "click",
+      "pivot": [
+        -0.103,
+        3.866,
+        -0.283
+      ]
+    },
+    "wear-suit": {
+      "gesture": "click",
+      "pivot": [
+        -0.82,
+        3.68,
+        -0.82
+      ]
+    },
+    "wear-visor": {
+      "gesture": "click",
+      "pivot": [
+        -0.103,
+        3.68,
+        -0.82
+      ]
+    },
+    "wear-gloves": {
+      "gesture": "click",
+      "pivot": [
+        -0.103,
+        3.631,
+        -0.212
+      ]
+    },
+    "cabinet-door": {
+      "gesture": "hinge",
+      "pivot": [
+        -3.47702,
+        3.03179,
+        0.261
+      ]
+    },
+    "take-cs": {
+      "gesture": "click",
+      "pivot": [
+        -3.35682,
+        3.45182,
+        0.085
+      ]
+    },
+    "cs-tray": {
+      "gesture": "click",
+      "pivot": [
+        -0.834,
+        -0.207,
+        -0.003
+      ]
+    },
+    "mounted-source": {
+      "gesture": "click",
+      "pivot": [
+        -3.35682,
+        3.45182,
+        0.1875
+      ]
+    },
+    "source-slot": {
+      "gesture": "click",
+      "pivot": [
+        -0.615,
+        0.095,
+        0.06
+      ]
+    },
+    "dose": {
+      "gesture": "click",
+      "pivot": [
+        0.77,
+        -0.371,
+        -0.003
+      ]
+    },
+    "dose-button": {
+      "gesture": "click",
+      "pivot": [
+        0.867,
+        -0.414,
+        0.042
+      ]
     }
   },
   "sampleThickness": {
@@ -871,7 +1006,7 @@
     "sourceUpdated": true
   },
   "computerDesktopRevision": "R3-symbol-only",
-  "assetRevision": "be1dd3ad3e116343",
+  "assetRevision": "c85979379316fe22",
   "sampleCounts": {
     "Fe": 10,
     "Al": 7,
@@ -891,6 +1026,7 @@
     "sidePreparationBench": true,
     "windowCabinets": false,
     "heightM": 3.57,
-    "dimensionsSource": "教学场景设计值，非现场实测"
+    "dimensionsSource": "教学场景设计值，非现场实测",
+    "preparation": "Blender V6"
   }
 }

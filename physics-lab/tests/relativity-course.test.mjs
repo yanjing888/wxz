@@ -19,7 +19,7 @@ const b=await Browser.launch();try{
   assert.equal(await p.eval(()=>physicsLab.windows.isOpen('help')),true);assert.match(await p.eval(()=>document.getElementById('help-content').textContent),/ΔCH=0.5/);assert.equal(await p.eval(()=>document.querySelectorAll('#relativity-lecture-guide section').length),6);assert.doesNotMatch(await p.eval(()=>document.getElementById('relativity-lecture-guide').textContent),/第\d+页|\bp\d|§\d|讲义对应/);
   assert.equal(await p.eval(()=>document.querySelectorAll('.lecture-discussion-prompts li').length),4);assert.equal(await p.eval(()=>document.getElementById('rail-position')),null);
   const pdf=await p.eval(async()=>{const r=await fetch('./assets/reference/relativity-lecture.pdf');return{status:r.status,header:(await r.text()).slice(0,4)};});assert.equal(pdf.status,404);assert.notEqual(pdf.header,'%PDF');assert.equal(await p.eval(()=>document.querySelector('#help-content a[href$=".pdf"]')),null);
-  await p.screenshot({path:`verification/relativity-lecture-guide-${width}.png`,format:'png'});
+  await p.screenshot({path:b.outputDir+`relativity-lecture-guide-${width}.png`,format:'png'});
   await p.eval(()=>{physicsLab.windows.closeAll();physicsLab.open('reference-tables');});assert.equal(await p.eval(()=>getComputedStyle(document.getElementById('lecture-window-material')).display==='none'),false);
   const confirmed=await p.eval(()=>{physicsLab.windows.closeAll();physicsLab.open('analysis');const e=document.getElementById('independent-plot'),expected=!e.checked;e.click();return expected;});assert.equal(await p.eval(()=>physicsLab.lab.s.independentPlotConfirmed),confirmed);assert.equal(await p.eval(()=>physicsLab.lab.checklist()[4].done),false);
   assert.deepEqual(p.consoleErrors,[]);await p.close();

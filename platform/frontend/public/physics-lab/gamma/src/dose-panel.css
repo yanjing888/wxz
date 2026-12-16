@@ -1,0 +1,138 @@
+[data-window="dose"]>.window-body{container-type:inline-size;padding:16px;overflow:auto}
+.dose-layout{display:grid;grid-template-columns:146px 1fr;gap:20px;align-items:center}
+.dose-meter{background:#202b38;padding:15px 8px;border-radius:16px;border-inline:6px solid #ad333c;box-shadow:inset 0 2px 5px #0005,0 4px 9px #15253f25;text-align:center}
+.dose-meter div{background:#e0f3ff;color:#17354f}
+.dose-meter span{display:block;background:#2862a5;color:white;font-size:12px;line-height:20px}
+.dose-meter strong{display:block;font:600 26px/34px Consolas,monospace;letter-spacing:1px}
+[data-dose-power=off] .dose-meter div{background:#334451;color:#dfe6ee}
+[data-dose-power=off] .dose-meter span{background:#283844;color:#c6d4df}
+[data-dose-power=off] .dose-meter #dose-total{color:#fff}
+.dose-controls{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.dose-controls>button{min-height:36px}
+.dose-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%}
+#dose-power{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:6px 13px;
+ font-weight:600;white-space:nowrap;color:white;background:var(--brand-600);border-color:var(--brand-600)
+}
+#dose-power:hover{background:var(--brand-700)}
+[data-dose-power=on] #dose-power{color:#9d2127;background:#fff4f3;border-color:#e9adaf}
+[data-dose-power=on] #dose-power:hover{background:#ffe4e3;border-color:#d87479}
+#dose-status{font-size:16px;color:#203046}
+#dose-instruction{font-size:14px;line-height:1.5;margin:0;color:#714411}
+#dose-instruction:empty{display:none}
+#dose-instruction.dose-warning{font-weight:600;color:#ae2725}
+.dose-controls:has(.dose-warning) :is(#dose-setup,#dose-power):focus{outline:2px solid #be3427;outline-offset:2px}
+#dose-form table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+#dose-form caption{font-size:15px;font-weight:600;text-align:left;padding:14px 0 8px;color:#263749}
+#dose-form :is(th,td){border:1px solid #c9d3e2;padding:7px 10px;text-align:left}
+#dose-form th{font-weight:500;color:#334a61;background:#f0f5fc;width:34%}
+#dose-form td{background:#ffffffb0}
+#dose-input{width:116px}
+#dose-input[aria-invalid=true]{border-color:#b43729}
+.dose-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:10px}
+.dose-actions:has(#dose-save[hidden] + #dose-finish[hidden]){display:none}
+#dose-feedback{font-size:13px;color:#126459;line-height:1.5}
+#dose-feedback:empty{display:none}
+.dose-actions button{margin-left:auto;min-height:36px}
+#dose-form:has([aria-invalid=true]) #dose-feedback{color:#a23b26}
+.lab-window[data-window=dose] button.primary{background:var(--brand-600);border-color:var(--brand-600);color:#fff}
+.lab-window[data-window=dose] button.primary:disabled{background:#d8e0eb;border-color:#d8e0eb;color:#546374}
+#locate-source{color:var(--brand-700);font-weight:600}
+#settings-guide,#source-status{font-size:13px;line-height:1.65;color:#42546d}
+#settings-guide{margin:0 0 12px}
+@container (max-width:355px){
+ .dose-layout{grid-template-columns:108px 1fr;gap:12px}
+ .dose-meter{padding:11px 4px;border-inline-width:4px}
+ .dose-meter strong{font-size:21px}
+ #dose-status{font-size:14px}
+ #dose-form :is(th,td){padding:6px}
+ #dose-input{width:94px;font-size:16px}
+ .dose-controls button{font-size:13px;padding:5px;min-height:36px}
+ #dose-power{padding:5px 9px}
+}
+
+.lab-window.dose-off{max-height:274px}
+#step-action{margin-right:8px;color:var(--brand-700);background:var(--brand-50);border-color:var(--brand-100)}
+.floating-instruments .instrument-list{grid-template-columns:repeat(3,minmax(0,1fr));padding:2px 0}
+.floating-instruments .instrument-list button{padding:2px;font-size:11px}
+.floating-steps #procedure-list{gap:1px;padding-block:1px}
+.floating-steps #procedure-list li{padding-block:0;min-height:22px}
+
+
+/* Keep navigation in the window taskbar, outside the WebGL viewport. */
+.scene-surface{container:scene / size}
+.entry-pending .station-guide,.station-guide[hidden]{display:none}
+.station-guide{
+ display:flex;align-items:center;gap:12px;flex:none;min-width:0;
+ padding-left:14px;border-left:1px solid #d4dce7;
+ color:#465365;font-size:12px;pointer-events:auto
+}
+.station-guide .station-links{display:flex;align-items:center;gap:2px;white-space:nowrap}
+.station-links::before{content:"定位";padding-right:7px;color:#697789;font-size:12px}
+.station-guide button{
+ display:inline-flex;align-items:center;justify-content:center;gap:3px;
+ flex:none;height:30px;min-height:28px;padding:3px 9px;
+ border:1px solid transparent;border-radius:7px;background:none;
+ font-size:12px;font-weight:500;color:#29394e
+}
+.station-guide .worn-glove{width:17px;height:19px}
+.station-guide button:hover{background:#eceeff;color:var(--brand-700)}
+.station-guide button:focus-visible{outline:2px solid var(--brand-500);outline-offset:-1px}
+.station-guide [data-done=true]{color:#186449}
+.station-guide [data-done=true]::after{content:"✓";font-weight:600}
+.station-guide [data-mounted=true]{color:#3730a3;background:#e5eaff}
+/* Keep the hint and the five station shortcuts in view even on narrow screens. */
+.application .window-taskbar{
+ height:38px;min-height:38px;flex-wrap:nowrap;padding:3px 12px;gap:12px;pointer-events:auto
+}
+.window-taskbar .statusbar,#task-switcher:not([popover]){display:contents}
+.window-taskbar .statusbar #part-hint{
+ flex:0 1 clamp(210px,18vw,320px);min-width:155px;padding:0;font-size:12px;line-height:24px;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto
+}
+.window-taskbar #window-tasks{flex:1 1 265px;gap:3px;pointer-events:auto;scrollbar-width:thin}
+.window-taskbar .window-task{padding-inline:8px}
+.window-taskbar .statusbar #message{max-width:21vw;font-variant-numeric:tabular-nums}
+#window-switch{display:none}
+@media(max-width:1320px){
+ .application .window-taskbar{gap:7px;padding-inline:8px}
+ .station-guide{padding-left:7px}
+ .station-guide button{padding-inline:5px}
+ .station-links::before{display:none}
+ .window-taskbar .window-task{padding-inline:5px}
+ .window-taskbar .statusbar #message{font-size:10.5px}
+ .window-taskbar .statusbar #part-hint{font-size:11px;flex-basis:18vw}
+}
+@media(max-width:1060px){
+ .window-taskbar .statusbar #part-hint{flex:1;min-width:0;font-size:12px}
+ #window-switch{display:grid;place-items:center;flex:none;width:34px;height:30px;padding:0;color:#29394e}
+ #task-switcher:popover-open{
+  display:grid;gap:10px;inset:auto 8px 44px auto;margin:0;padding:12px;
+  width:min(350px,calc(100% - 16px));max-height:calc(100% - 60px);overflow:auto;
+  background:#f8fafff5;color:#29394e;border:1px solid #fff;border-radius:14px;box-shadow:0 5px 25px #17315b32
+ }
+ #task-switcher #window-tasks{flex-wrap:wrap}
+ #task-switcher #window-tasks button{min-height:34px;background:#fff}
+ #task-switcher :is(#message,#save-state){display:block;max-width:none;white-space:normal;font-size:12px}
+}
+@media(max-width:560px){
+ .application .window-taskbar{padding-inline:5px;gap:4px}
+ .station-guide{padding-left:3px}
+ .station-guide .station-links{gap:0}
+ .station-guide button{padding-inline:4px;gap:1px}
+ .station-guide button span{display:none}
+ .station-guide button::before{content:attr(data-short)}
+ .station-guide .worn-glove{order:-1;width:14px;height:16px}
+ .window-taskbar .statusbar #part-hint{font-size:11px}
+}
+@media(max-width:360px){
+ .station-guide button{padding-inline:2px}
+ .station-guide .worn-glove{display:none}
+}
+@container scene (max-width:640px){
+ .scene-surface .session-clock{display:flex;align-items:center;gap:8px;top:6px;right:6px;width:auto;padding:2px 4px 2px 10px;border-radius:9px}
+ .scene-surface .session-clock>span{display:none}
+ .scene-surface .session-clock output{font-size:14px;line-height:22px}
+ .scene-surface .session-clock>div{margin:0}
+ .scene-surface .session-clock button{min-height:24px;padding:1px 6px}
+}

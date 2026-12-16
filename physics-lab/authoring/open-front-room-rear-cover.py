@@ -31,7 +31,7 @@ if kind=='relativity':
  manifest=json.loads(sc['web_rig_manifest']);manifest['cover'].update(pivot=list(cover.matrix_world.translation),hingeBasis='short upper rear lip; teaching animation, not measured hardware hinge',rearPanelBottom=bottom,rearPanelTop=top);sc['web_rig_manifest']=json.dumps(manifest,ensure_ascii=False)
  pts=[rear.matrix_world@v.co for v in rear.data.vertices];assert abs(min(p.z for p in pts)-bottom)<1e-5
  proof={'rearLipWorldZ':[bottom,top],'rearOpenBelow':bottom,'roomWalls':3,'frontOpen':True};sc['rear_cover_photo_revision']=json.dumps(proof,ensure_ascii=False)
- json.dump(proof,open(os.path.join(base,'verification','relativity-rear-cover-short.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
+ print(json.dumps(proof,ensure_ascii=False))
 v=bpy.context.preferences.filepaths.save_version
 try:
  bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)

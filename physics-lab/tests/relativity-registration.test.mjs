@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {fileURLToPath} from 'node:url';
 import {Lab} from '../src/lab-state.js';
 import {Browser,sleep} from './helpers/browser.mjs';
 const meta=JSON.parse(readFileSync(new URL('../assets/models/relativity.json',import.meta.url)));
@@ -10,7 +9,7 @@ assert.equal(meta.assetRevision,hash);assert.equal(meta.mountAlignment.revision,
 assert.deepEqual(meta.mountAlignment.leftBlockRangeCm,[0,7.5]);assert.deepEqual(meta.mountAlignment.rightBlockRangeCm,[39.5,47]);
 const old=new Lab('relativity').s;old.x=42;old.counts[100]=17;old.records=[{x:42,ch:100}];old.snapshot={x:42};
 const restored=new Lab('relativity',old);assert.equal(restored.s.x,35.5);assert.deepEqual(restored.s.records,old.records);assert.deepEqual(restored.s.counts,old.counts);assert.deepEqual(restored.s.snapshot,old.snapshot);assert.equal(restored.s.spectrumSafetyValid,false);
-const browser=await Browser.launch(),out=fileURLToPath(new URL('../verification/',import.meta.url));
+const browser=await Browser.launch(),out=browser.outputDir;
 try{
  const p=await browser.newPage({width:1500,height:1000});await p.goto('http://127.0.0.1:8767/lab.html?experiment=relativity');
  for(let i=0;i<100&&!await p.eval(()=>!!window.physicsLab);i++)await sleep(150);

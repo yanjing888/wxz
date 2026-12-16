@@ -45,5 +45,4 @@ version=bpy.context.preferences.filepaths.save_version
 try:
  bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
 finally:bpy.context.preferences.filepaths.save_version=version
-json.dump(report,open(os.path.join(base,'verification','relativity-mount-alignment.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
 print(json.dumps(report,ensure_ascii=False))

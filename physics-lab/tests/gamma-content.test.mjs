@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {Lab} from '../src/lab-state.js';
 import {Browser,sleep} from './helpers/browser.mjs';
 const l=new Lab('gamma');assert.throws(()=>l.act('source'),/手套/);assert.equal(l.s.sourceOpen,false);assert.throws(()=>l.change('tweezers',true),/手套/);assert.throws(()=>l.act('thickness',{material:'Cu',index:0,value:3.14}),/手套/);
@@ -14,7 +13,7 @@ l.change('smooth',true);assert.equal(JSON.stringify(l.s.counts),counts);l.act('r
 // Old saved sessions cannot bypass protection just because the source flag was already true.
 const old=structuredClone(l.s);old.gloves=false;old.thicknessReadings=undefined;delete old.thicknessReadings;
 const recovered=new Lab('gamma',old);assert.throws(()=>recovered.act('remove'),/手套/);assert.throws(()=>recovered.act('start'),/手套/);assert.equal(recovered.s.records.length,2);for(const action of ['record','feature','resolution','calpoint','background'])assert.throws(()=>recovered.act(action,'photopeak'),/手套/);assert.equal(recovered.s.records.length,2);const bg=new Lab('gamma');bg.change('gloves',true);bg.change('source','BG');assert.throws(()=>bg.change('gloves',false),/手套已摘下/);assert.throws(()=>bg.act('start'),/手套/);
-const b=await Browser.launch(),out=fileURLToPath(new URL('../verification/',import.meta.url));
+const b=await Browser.launch(),out=b.outputDir;
 async function click(p,selector){const a=await p.eval(selector=>{const e=document.querySelector(selector),r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2};},selector);for(const type of ['mousePressed','mouseReleased'])await p.send('Input.dispatchMouseEvent',{type,...a,button:'left',buttons:type==='mousePressed'?1:0,clickCount:1});await sleep(100);}
 try{
  const p=await b.newPage({width:1440,height:960});await p.goto('http://127.0.0.1:8767/lab.html?experiment=gamma');

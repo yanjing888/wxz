@@ -108,4 +108,4 @@ try:
  bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
 finally:bpy.context.preferences.filepaths.save_version=v
 exec(open(os.path.join(base,'authoring','export-computer-current.py'),encoding='utf-8').read())
-json.dump(proof,open(os.path.join(base,'verification','gamma-gloves-r3.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2);print('GLOVE_R3_COMPLETE',json.dumps(proof,ensure_ascii=False))
+print('GLOVE_R3_COMPLETE',json.dumps(proof,ensure_ascii=False))

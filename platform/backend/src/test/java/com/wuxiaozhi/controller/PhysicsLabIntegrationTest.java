@@ -7,12 +7,15 @@ import com.wuxiaozhi.entity.StudentClassMembership;
 import com.wuxiaozhi.entity.StudentExperimentProgress;
 import com.wuxiaozhi.entity.User;
 import com.wuxiaozhi.entity.UserRole;
+import com.wuxiaozhi.repository.PhysicsLabAttemptRepository;
 import com.wuxiaozhi.repository.StudentClassMembershipRepository;
 import com.wuxiaozhi.repository.StudentExperimentProgressRepository;
 import com.wuxiaozhi.repository.UserRepository;
 import com.wuxiaozhi.security.JwtUtil;
 import com.wuxiaozhi.support.MySqlIntegrationTestSupport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -45,6 +48,7 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired UserRepository users;
     @Autowired StudentClassMembershipRepository memberships;
     @Autowired StudentExperimentProgressRepository progress;
+    @Autowired PhysicsLabAttemptRepository attempts;
 
     @Test
     void newtonPrelabDoesNotReleaseThePracticalTaskAndUntouchedSimulationCanBeRemoved() throws Exception {
@@ -133,6 +137,12 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         var ready = call(student, put(GAMMA + "/" + second), save(1, complete, false), 200);
         assertThat(ready.path("score").isNull()).isTrue();
         assertThat(ready.path("completedSteps").asInt()).isEqualTo(8);
+        var changedPpe = complete.deepCopy();
+        changedPpe.withObject("/state/ppe").put("suit", false);
+        call(student, put(GAMMA + "/" + second), save(2, changedPpe, true), 409);
+        var changedSource = complete.deepCopy();
+        changedSource.withObject("/state").remove("sourceWorkflow");
+        call(student, put(GAMMA + "/" + second), save(2, changedSource, true), 409);
         queue(student, "CURRENT", "QUEUED", "QUEUED");
         var submitted = call(student, put(GAMMA + "/" + second), save(2, complete, true), 200);
         assertThat(submitted.get("score").asInt()).isEqualTo(100);
@@ -155,12 +165,74 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         assertThat(history.get("attempts").findValuesAsText("id")).containsExactly(third, second, id);
         assertThat(history.get("attempts").findValues("result")).isEmpty();
         String relId = call(student, post(RELATIVITY), null, 200).get("id").asText();
-        call(student, put(RELATIVITY + "/" + relId), save(1, fixture("relativity-pass", relId), true), 200);
+        var rel = fixture("relativity-pass", relId);
+        call(student, put(RELATIVITY + "/" + relId), save(1, rel, false), 200);
+        var changedDose = rel.deepCopy();
+        changedDose.withObject("/state/dose").put("recordedUSv", 9);
+        call(student, put(RELATIVITY + "/" + relId), save(2, changedDose, true), 409);
+        call(student, put(RELATIVITY + "/" + relId), save(2, rel, true), 200);
         queue(student, "SIMULATION_PASSED", "SIMULATION_PASSED", "CURRENT");
         var summaries = call(teacher, get(TEACHER + "?experimentCode=gamma"), null, 200);
         assertThat(summaries.findValuesAsText("id")).containsExactly(third, second, id);
         assertThat(summaries.findValues("result")).isEmpty();
         assertThat(call(teacher, get(TEACHER + "/" + second), null, 200).path("result")).isEqualTo(complete);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"gamma", "relativity"})
+    void submittingAnOlderEndedAttemptKeepsItsOriginalGrade(String code) throws Exception {
+        User teacher = user("prior-teacher-" + code, UserRole.TEACHER, "prior-" + code);
+        User student = user("prior-student-" + code, UserRole.STUDENT, "prior-" + code);
+        assign(teacher, List.of(student.getId()), List.of(code));
+        String endpoint = ROOT + code + "/physics-lab";
+        String id = call(student, post(endpoint), null, 200).get("id").asText();
+        String path = endpoint + "/" + id;
+        var result = fixture(code + "-pass", id);
+        call(student, put(path), save(1, result, false), 200);
+
+        // Model the stored result and rubric snapshot from before dose monitoring was introduced.
+        var row = attempts.findById(id).orElseThrow();
+        result.withObject("/state").remove(List.of("dose", "doseWorkflow", "sourceWorkflow", "entryAcknowledgement", "ppe", "csTaken", "cabinetOpen"));
+        var events = result.withArray("/state/events");
+        for (int i = events.size() - 1; i >= 0; i--) {
+            var event = (ObjectNode) events.get(i);
+            String action = event.path("action").asText();
+            if (action.equals("entry-rules-acknowledged")) event.put("revision", "admission-r3-no-door");
+            if (action.startsWith("dose-") || action.startsWith("wear-") || action.startsWith("cabinet-")
+                    || action.equals("take-cs") || action.equals("place-source") || action.equals("remove-source")) events.remove(i);
+        }
+        row.setResultJson(result.toString());
+        String former = "gamma".equals(code) ? "防护与预热" : "填写误差分析与讨论";
+        row.setGradeJson(row.getGradeJson().replace("防护、取源与剂量登记", former).replace("防护、取源与预热", former));
+        attempts.saveAndFlush(row);
+        var submitted = call(student, put(path), save(2, result, true), 200);
+        assertThat(submitted.path("passed").asBoolean()).isTrue();
+        assertThat(submitted.path("rubric").findValuesAsText("label")).contains(former);
+    }
+
+    @Test
+    void endedGammaWithCabinetButNoPlacementKeepsItsStoredScore() throws Exception {
+        User teacher = user("cabinet-teacher", UserRole.TEACHER, "cabinet-A");
+        User student = user("cabinet-student", UserRole.STUDENT, "cabinet-A");
+        assign(teacher, List.of(student.getId()), List.of("gamma"));
+        String id = call(student, post(GAMMA), null, 200).get("id").asText();
+        String path = GAMMA + "/" + id;
+        var result = fixture("gamma-pass", id);
+        call(student, put(path), save(1, result, false), 200);
+        var row = attempts.findById(id).orElseThrow();
+        result.withObject("/state").remove("sourceWorkflow");
+        var events = result.withArray("/state/events");
+        for (int i = events.size() - 1; i >= 0; i--) {
+            var event = (ObjectNode) events.get(i);
+            String action = event.path("action").asText();
+            if (action.equals("start")) event.remove("sourceOpen");
+            if (action.equals("place-source") || action.equals("remove-source")) events.remove(i);
+        }
+        row.setResultJson(result.toString());
+        attempts.saveAndFlush(row);
+        var submitted = call(student, put(path), save(2, result, true), 200);
+        assertThat(submitted.path("passed").asBoolean()).isTrue();
+        assertThat(submitted.path("score").asInt()).isEqualTo(100);
     }
 
     @Test
@@ -220,6 +292,8 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         try (var in = getClass().getResourceAsStream("/physics-lab/" + name + ".json")) {
             var result = (ObjectNode) json.readTree(in);
             ((ObjectNode) result.get("state")).put("attemptId", id);
+            if (result.path("state").hasNonNull("entryAcknowledgement"))
+                result.withObject("/state/entryAcknowledgement").put("attemptId", id);
             return result;
         }
     }

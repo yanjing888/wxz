@@ -13,7 +13,7 @@ const b=await Browser.launch();try{
  const clickGloves=async()=>{const a=await p.eval(()=>physicsLab.scene.projected('gloves'));await p.send('Input.dispatchMouseEvent',{type:'mousePressed',...a,button:'left',buttons:1,clickCount:1});await p.send('Input.dispatchMouseEvent',{type:'mouseReleased',...a,button:'left',buttons:0,clickCount:1});await sleep(200);};
  await clickGloves();assert.equal(await p.eval(()=>physicsLab.lab.s.gloves),true);assert.ok((await p.eval(()=>getComputedStyle(physicsLab.scene.renderer.domElement).cursor)).includes('glove-cursor.svg'));
  await p.send('Input.dispatchMouseEvent',{type:'mousePressed',x:700,y:650,button:'right',buttons:2,clickCount:1});await p.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:700,y:650,button:'right',buttons:0,clickCount:1});await sleep(100);
- assert.equal(await p.eval(()=>document.querySelector('.glove-context-menu').hidden),false);await p.screenshot({path:'verification/gamma-gloves-context-menu.png',format:'png'});
+ assert.equal(await p.eval(()=>document.querySelector('.glove-context-menu').hidden),false);await p.screenshot({path:b.outputDir+'gamma-gloves-context-menu.png',format:'png'});
  await p.eval(()=>document.querySelector('.glove-context-menu button').click());assert.equal(await p.eval(()=>physicsLab.lab.s.gloves),false);assert.equal(await p.eval(()=>document.querySelector('.notice-dismiss').hidden),false);
  await p.eval(()=>document.querySelector('.notice-dismiss').click());assert.equal(await p.eval(()=>document.querySelector('.operation-notice').hidden),true);
  await p.eval(()=>physicsLab.open('monitor'));assert.equal(await p.eval(()=>physicsLab.windows.isOpen('monitor')),true);

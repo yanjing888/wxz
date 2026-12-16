@@ -84,5 +84,5 @@ try:
 finally:bpy.context.preferences.filepaths.save_version=version
 exec(open(os.path.join(BASE,'authoring','export-relativity-current.py' if kind=='relativity' else 'export-computer-current.py'),encoding='utf-8').read())
 dest=os.path.join(BASE,'assets','models',kind+'.json');meta=json.load(open(dest,encoding='utf-8'));meta['roomEnvironment']={'revision':'simple-room-r3','frontOpen':True,'walls':3,'instrumentGeometryUnchanged':True};json.dump(meta,open(dest,'w',encoding='utf-8'),ensure_ascii=False,indent=2)
-json.dump(proof,open(os.path.join(BASE,'verification',kind+'-simple-room.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
+print(json.dumps(proof,ensure_ascii=False))
 print('SIMPLE_ROOM_COMPLETE',kind,'changed',len(changed),'instrument geometry unchanged')

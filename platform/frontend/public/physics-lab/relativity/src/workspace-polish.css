@@ -1,3 +1,6 @@
+/* Floats may cross both toolbars. An explicitly opened menu stays accessible. */
+.window-layer{overflow:visible;z-index:2100}
+.application-title:has(.menu[open]){z-index:2200}
 /* One compact command bar on desktop; glass belongs to the floating windows. */
 .application-title{height:60px;min-height:60px;display:grid;grid-template-columns:minmax(180px,max-content) minmax(0,1fr) auto;gap:22px;padding:0 22px;background:#fafbfe;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid #dfe5ed}
 .application-title h1{display:flex;align-items:center;font-size:16px;font-weight:600;max-width:none;white-space:nowrap;gap:12px;line-height:1.4;letter-spacing:0}
@@ -33,3 +36,25 @@
 @media(max-width:540px){.application-title{height:94px;min-height:94px;grid-template-rows:48px 46px;padding:0 16px}.application-title h1{font-size:14px;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis;display:block}.application-title h1::before{display:none}.application-title .application-actions a{display:none}.application-actions #fullscreen{min-height:32px;padding:5px 10px;font-size:13px}.application-actions #fullscreen svg{width:14px;height:14px}.application-title .menubar{padding:0;gap:0;overflow:visible}.menu>summary{font-size:13px;padding-inline:9px}.workspace-tools{margin-left:auto;padding:2px}.workspace-tools button{font-size:12px;min-height:30px;min-width:40px;padding:3px 7px}.application-title .workspace-tools button>span{display:none}.application-title .workspace-tools button::after{content:attr(data-short)}.menu>div{top:37px}.utility-window .window-titlebar>span{font-size:13px}}
 
 @media(prefers-reduced-motion:reduce){.application-title :is(button,a,summary){transition:none!important}}
+.lab-window[data-window="scale"] .window-body{container-type:inline-size}
+#ruler-canvas{border-radius:10px;border:1px solid #1f2e4426;background:#c5c9c9}
+#scale-readout{
+ display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:7px;
+ font:500 14px/1.4 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+ font-variant-numeric:tabular-nums;color:#273349;padding:14px 0 15px
+}
+#scale-readout span{white-space:nowrap}
+#scale-readout span:first-child{font-size:17px;color:#ac271e;font-weight:650}
+.lab-window[data-window="scale"]>.window-body>label:has(#scale-position){
+ grid-template-columns:auto 1fr;gap:15px;align-items:center;font-size:14px;
+ border-top:1px solid #23365d23;padding-top:12px;margin:0
+}
+@container (max-width:335px){
+ #scale-readout{justify-content:flex-start;gap:4px 15px;padding:5px 0}
+ #scale-readout span:first-child{flex-basis:100%}
+}
+@media(max-width:600px){
+ #scale-readout{padding:6px 0;gap:4px 8px;font-size:13px}
+ #scale-readout span:first-child{font-size:15px}
+ .lab-window[data-window="scale"]>.window-body>label:has(#scale-position){padding-top:5px;gap:9px}
+}

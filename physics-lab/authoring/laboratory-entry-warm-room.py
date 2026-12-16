@@ -84,5 +84,5 @@ try:bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile
 finally:bpy.context.preferences.filepaths.save_version=v
 exec(open(os.path.join(BASE,'authoring','export-relativity-current.py' if kind=='relativity' else 'export-computer-current.py'),encoding='utf-8').read())
 dest=os.path.join(BASE,'assets','models',kind+'.json');meta=json.load(open(dest,encoding='utf-8'));meta['roomEnvironment']={'revision':'warm-room-r4','frontOpenAfterEntry':True,'entryDoor':True};json.dump(meta,open(dest,'w',encoding='utf-8'),ensure_ascii=False,indent=2)
-json.dump(proof,open(os.path.join(BASE,'verification',kind+'-warm-room.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
+print(json.dumps(proof,ensure_ascii=False))
 print('WARM_ROOM_COMPLETE',kind)

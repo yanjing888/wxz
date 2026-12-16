@@ -22,7 +22,7 @@ const b=await Browser.launch();try{
  await p.eval(()=>{physicsLab.windows.closeAll();physicsLab.open('monitor');});await sleep(200);
  assert.deepEqual(await p.eval(()=>Array.from(document.getElementById('spectrum').getContext('2d').getImageData(370,80,1,1).data)),[255,255,255,255],'empty spectrum has no phantom ROI band');
  assert.equal(await p.eval(()=>document.querySelector('[data-feature=photopeak]').disabled),true);
- await p.screenshot({path:'verification/gamma-spectrum-empty.png',format:'png'});
+ await p.screenshot({path:b.outputDir+'gamma-spectrum-empty.png',format:'png'});
  assert.ok(await p.eval(()=>{const c=document.getElementById('spectrum');return c.width>=Math.floor(c.getBoundingClientRect().width*2);}), 'chart uses at least 2x pixel backing for crisp rendering');
  assert.ok(await p.eval(()=>{const b=document.getElementById('monitor-save').getBoundingClientRect(),w=document.querySelector('.spectrum-window').getBoundingClientRect();return b.top>=w.top&&b.bottom<=w.bottom;}),'next action remains visible');
  // Test fixture accelerates preparation/acquisition; does not import fake spectra.
@@ -37,7 +37,7 @@ const b=await Browser.launch();try{
   const measured=await p.eval(k=>physicsLab.lab.s.features[k],key);assert.ok(measured,key+' must be readable');
   assert.ok(Math.abs(measured.channel-energyChannel(CS_FEATURES[key].energy,c))<(key==='compton'?7:2),key+' measured location');
   assert.equal(await p.eval(()=>JSON.stringify(physicsLab.lab.s.counts)),original);
-  await sleep(80);await p.screenshot({path:`verification/gamma-spectrum-${key}.png`,format:'png'});
+  await sleep(80);await p.screenshot({path:b.outputDir+`gamma-spectrum-${key}.png`,format:'png'});
  }
  assert.equal(new Set(ranges.map(JSON.stringify)).size,4,'four distinct feature selections');
  await p.eval(()=>document.querySelector('[data-feature=photopeak]').click());
@@ -47,8 +47,8 @@ const b=await Browser.launch();try{
   const small=await b.newPage({width,height:960});await small.goto('http://127.0.0.1:8767/lab.html?experiment=gamma');
   for(let i=0;i<100&&!await small.eval(()=>!!window.physicsLab);i++)await sleep(150);
   await small.eval(()=>{physicsLab.windows.closeAll();physicsLab.open('monitor');});await sleep(150);
-  await small.screenshot({path:`verification/gamma-spectrum-${width}.png`,format:'png'});assert.deepEqual(small.consoleErrors,[]);await small.close();
+  await small.screenshot({path:b.outputDir+`gamma-spectrum-${width}.png`,format:'png'});assert.deepEqual(small.consoleErrors,[]);await small.close();
  }
- writeFileSync('verification/gamma-spectrum-features.json',JSON.stringify({referenceKeV:{photopeak:CS_ENERGY*1000,compton:CS_EDGE*1000,backscatter:CS_BACK*1000,xray:32},measurements,checks:['empty ROI hidden','four distinct selections','counts unchanged by feature selection/read','physical peak width','Klein–Nishina continuum and edge','exponential material attenuation'],limitation:'Illustrative response with Poisson statistics, not a calibrated spectrum of this instrument.'},null,2));
+ writeFileSync(b.outputDir+'gamma-spectrum-features.json',JSON.stringify({referenceKeV:{photopeak:CS_ENERGY*1000,compton:CS_EDGE*1000,backscatter:CS_BACK*1000,xray:32},measurements,checks:['empty ROI hidden','four distinct selections','counts unchanged by feature selection/read','physical peak width','Klein–Nishina continuum and edge','exponential material attenuation'],limitation:'Illustrative response with Poisson statistics, not a calibrated spectrum of this instrument.'},null,2));
  console.log('PASS physical Cs spectrum, material attenuation, empty chart, four feature selections/readouts without count mutation, desktop/tablet/mobile rendering');
 }finally{await b.close();}

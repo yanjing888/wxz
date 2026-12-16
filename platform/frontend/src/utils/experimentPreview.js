@@ -2,20 +2,20 @@
 // where a single criterion can cover several stages and is shown only once.
 const simulationStages = {
   gamma: [
-    { submission: '操作记录', criteria: ['防护与预热'] },
+    { submission: '穿戴、监测、取源与预热', criteria: ['防护、取源与预热'] },
     { submission: '能谱读数', reading: true, criteria: ['标定四个谱特征'] },
     { submission: '基准读数', reading: true, scoreNote: '与第 4 步合评' },
     { submission: '逐片测量', reading: true, criteria: ['Al 基准与逐片测量', 'Cu 基准与逐片测量', 'Pb 基准与逐片测量'] },
     { submission: '曲线拟合', criteria: ['吸收曲线分析'] },
-    { submission: '操作记录 · 讨论', criteria: ['填写误差分析与讨论', '整理仪器并关机'] }
+    { submission: '讨论与剂量登记', reading: true, criteria: ['填写误差分析与讨论', '整理仪器并登记累计剂量'] }
   ],
   relativity: [
+    { submission: '穿戴、监测与取源', scoreNote: '与第 6 步合评' },
     { submission: '定标读数', reading: true, criteria: ['四点能量定标'] },
     { submission: '七组测量 · 两种方法', reading: true, criteria: ['平均场测量', '等效场测量'] },
-    { submission: '动能计算', scoreNote: '不单独计分' },
-    { submission: '动量计算', scoreNote: '不单独计分' },
+    { submission: '动能与动量计算', scoreNote: '与第 3 步合评' },
     { submission: '拟合 · 绘图确认', criteria: ['拟合比较与独立绘图确认'] },
-    { submission: '操作记录 · 讨论', criteria: ['填写误差分析与讨论', '整理仪器并关机'] }
+    { submission: '关机与剂量记录', reading: true, criteria: ['防护、取源与剂量登记', '整理仪器并关机'] }
   ]
 }
 

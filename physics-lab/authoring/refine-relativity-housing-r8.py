@@ -68,5 +68,4 @@ sc['housing_detail_r8']=json.dumps(proof,ensure_ascii=False)
 v=bpy.context.preferences.filepaths.save_version
 try:bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
 finally:bpy.context.preferences.filepaths.save_version=v
-json.dump(proof,open(os.path.join(base,'verification','relativity-housing-r8.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
 print(json.dumps(proof,ensure_ascii=False))

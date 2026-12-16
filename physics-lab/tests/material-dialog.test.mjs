@@ -7,6 +7,6 @@ const b=await Browser.launch();try{
   assert.equal(await p.eval(()=>document.querySelector('.material-parameters-table th').textContent),'钢块');
   await p.eval(()=>{document.getElementById('sheet-zoom-in').click();});assert.equal(await p.eval(()=>document.getElementById('sheet-zoom-level').textContent),'125%');await p.eval(()=>document.getElementById('sheet-fit').click());assert.equal(await p.eval(()=>document.getElementById('sheet-zoom-level').textContent),'100%');
   const box=await p.eval(()=>{const b=physicsLab.windows.windows.get('material-sheet').body;return{w:b.clientWidth,sw:b.scrollWidth};});assert.ok(box.sw<=box.w+1,'dialog body must not scroll sideways; table owns overflow');
-  await p.screenshot({path:`verification/material-dialog-${width}.png`,format:'png'});assert.deepEqual(p.consoleErrors,[]);await p.close();
+  await p.screenshot({path:b.outputDir+`material-dialog-${width}.png`,format:'png'});assert.deepEqual(p.consoleErrors,[]);await p.close();
  }console.log('PASS original material grid, steel-first order, data retention, zoom and responsive overflow');
 }finally{await b.close();}

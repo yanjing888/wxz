@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
-import {writeFileSync,mkdirSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
+import {writeFileSync} from 'node:fs';
 import {Browser,sleep} from './helpers/browser.mjs';
-const out=fileURLToPath(new URL('../verification/',import.meta.url));mkdirSync(out,{recursive:true});
 const base=process.env.LAB_URL||'http://127.0.0.1:8767';
-const browser=await Browser.launch();const report=[];
+const browser=await Browser.launch(),out=browser.outputDir;const report=[];
 const trace=(...args)=>{if(process.env.LAB_TEST_TRACE)console.log(...args);};
 async function wait(page,fn){for(let i=0;i<100;i++){if(await page.eval(fn))return;await sleep(200);}throw Error('Timed out waiting for scene: '+page.consoleErrors.join('\n'));}
 async function mouse(p,type,x,y){await p.send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});}

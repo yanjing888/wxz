@@ -80,5 +80,5 @@ try:bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile
 finally:bpy.context.preferences.filepaths.save_version=v
 exec(open(os.path.join(BASE,'authoring','export-relativity-current.py' if kind=='relativity' else 'export-computer-current.py'),encoding='utf-8').read())
 path=os.path.join(BASE,'assets','models',kind+'.json');meta=json.load(open(path,encoding='utf-8'));meta['roomEnvironment']={'revision':'open-formula-room-r6','frontOpen':True,'entryDoor':False};json.dump(meta,open(path,'w',encoding='utf-8'),ensure_ascii=False,indent=2)
-json.dump(proof,open(os.path.join(BASE,'verification',kind+'-formula-room.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
+print(json.dumps(proof,ensure_ascii=False))
 print('OPEN_FORMULA_ROOM_COMPLETE',kind)

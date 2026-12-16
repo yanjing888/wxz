@@ -1,4 +1,3 @@
-import {REL_RAIL} from './instrument-config.js';
 import {CS_FEATURES,energyChannel} from './gamma-spectrum.js';
 import {sum,smoothed,relEnergy,classicalEnergy} from './physics.js';
 export const margin={l:66,r:26,t:35,b:48};
@@ -61,16 +60,7 @@ export function drawComputerScreen(canvas,s,smooth=true){
  const hasData=s.elapsed>0&&s.counts.some(v=>v>0);
  if(hasData){let plot=computerPlots.get(canvas);if(!plot){plot=document.createElement('canvas');computerPlots.set(canvas,plot);}plot.width=cw-16;plot.height=ch-112;drawSpectrum(plot,s,false,smooth);ctx.drawImage(plot,x+8,y+82);}
  else {ctx.strokeStyle='#cad6dc';ctx.strokeRect(x+20,y+90,cw-40,ch-125);}
- if(s.kind==='relativity'&&!s.cover){ctx.fillStyle='#a52e28';ctx.fillText('开罩安全联锁：停止采集，当前谱不可记录',x+16,y+ch-10);}
 
-}
-export function drawRuler(canvas,s){
-  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;ctx.fillStyle='#f4f6f6';ctx.fillRect(0,0,w,h);
-  const l=32,r=w-32,min=Math.max(REL_RAIL.rulerMin,Math.min(REL_RAIL.rulerMax-4,s.x-2)),max=min+4,x=v=>l+(v-min)/(max-min)*(r-l);
-  ctx.strokeStyle='#526466';ctx.fillStyle='#34494c';ctx.font='18px Microsoft YaHei';
-  ctx.beginPath();ctx.moveTo(l,105);ctx.lineTo(r,105);ctx.stroke();
-  for(let k=Math.ceil(min*10);k<=Math.floor(max*10);k++){const v=k/10,p=x(v),major=k%10===0,mid=k%5===0;ctx.beginPath();ctx.moveTo(p,105);ctx.lineTo(p,105-(major?43:mid?30:18));ctx.stroke();if(major)ctx.fillText(String(v),p-12,138);}
-  const px=x(s.x);ctx.fillStyle='#4f46e5';ctx.beginPath();ctx.moveTo(px,92);ctx.lineTo(px-8,63);ctx.lineTo(px+8,63);ctx.closePath();ctx.fill();ctx.fillText('随动指针',px+16,45);
 }
 export function drawAnalysis(canvas,lab){
   const s=lab.s,ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,m={l:80,r:32,t:72,b:55};ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);

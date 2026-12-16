@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {Lab} from '../src/lab-state.js';
 import {Browser,sleep} from './helpers/browser.mjs';
 const l=new Lab('relativity');assert.throws(()=>l.act('source'),/安全警告/);assert.equal(l.s.sourceOpen,false);assert.equal(l.result().safety.incidents.length,1);
@@ -8,7 +7,7 @@ l.act('check-safety');l.act('power');l.change('hv',600);l.act('source');l.change
 assert.throws(()=>l.act('cover'),/防护罩已打开/);assert.equal(l.s.cover,false);assert.equal(l.s.running,false);assert.equal(l.s.safetyChecked,false);assert.deepEqual(l.s.counts,spectrum);assert.equal(l.result().safety.incidents.at(-1).code,'COVER_OPENED');assert.equal(l.result().safety.scoreDeductionApplied,false);for(const action of ['power','pump','start','record','source','roi'])assert.throws(()=>l.act(action),/已锁定/);assert.throws(()=>l.change('x',25),/已锁定/);assert.throws(()=>l.importData({}),/已锁定/);
 assert.equal(l.s.sourceOpen,false);assert.equal(l.s.spectrumSafetyValid,false);assert.throws(()=>l.act('start'));assert.throws(()=>l.act('check-safety'),/已锁定/);l.act('cover');assert.equal(l.s.safetyChecked,false);assert.throws(()=>l.act('link','HV'),/禁止带电/);assert.equal(l.s.links.HV,true);l.act('check-safety');assert.throws(()=>l.change('hv',1100),/安全警告/);assert.equal(l.s.hv,600);l.act('check-safety');l.change('source','BETA');assert.throws(()=>l.act('source'),/四点能量定标/);
 const old=structuredClone(l.s);old.cover=false;old.running=true;const restored=new Lab('relativity',old);assert.equal(restored.s.cover,true);assert.equal(restored.s.sourceOpen,false);assert.equal(restored.s.running,false);assert.equal(restored.s.spectrumSafetyValid,false);assert.equal(restored.s.counts.length,512);
-const b=await Browser.launch(),out=fileURLToPath(new URL('../verification/',import.meta.url));
+const b=await Browser.launch(),out=b.outputDir;
 try{const p=await b.newPage({width:1440,height:960});await p.goto('http://127.0.0.1:8767/lab.html?experiment=relativity');for(let i=0;i<100&&!await p.eval(()=>!!window.physicsLab);i++)await sleep(150);assert.ok(await p.eval(()=>!!window.physicsLab));
 await p.eval(()=>{physicsLab.windows.closeAll();physicsLab.open('setup');document.getElementById('check-safety').click();});assert.equal(await p.eval(()=>physicsLab.lab.s.safetyChecked),true);
 await p.eval(()=>{physicsLab.windows.closeAll();physicsLab.scene.view('bench');});await sleep(650);

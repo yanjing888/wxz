@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {Browser,sleep} from './helpers/browser.mjs';
-const browser=await Browser.launch(),out=fileURLToPath(new URL('../verification/',import.meta.url));
+const browser=await Browser.launch(),out=browser.outputDir;
 try{
  const p=await browser.newPage({width:1500,height:1000});
  await p.goto('http://127.0.0.1:8767/lab.html?experiment=relativity');

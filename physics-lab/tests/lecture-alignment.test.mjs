@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {Lab} from '../src/lab-state.js';
 import {REL_RAIL} from '../src/instrument-config.js';
 import {AL_CORRECTION,PLASTIC_CORRECTION,CU_EXAMPLE_THICKNESS} from '../src/lecture-tables.js';
@@ -16,7 +15,7 @@ const gm=JSON.parse(readFileSync(new URL('../assets/models/gamma.json',import.me
 const rm=JSON.parse(readFileSync(new URL('../assets/models/relativity.json',import.meta.url)));for(const k of Object.keys(REL_RAIL).filter(k=>k!=='zeroWorldX'))near(rm.ruler[k],REL_RAIL[k]);
 const railLab=new Lab('relativity');railLab.change('x',16);railLab.change('x',35.5);assert.throws(()=>railLab.change('x',15.95),/范围/);assert.throws(()=>railLab.change('x',35.55),/范围/);
 railLab.importData({uniformLecture:true,source:'讲义均匀场算例',fieldSamples:Array.from({length:33},(_,i)=>[i*Math.PI/32,.079])});railLab.change('B',.080);assert.equal(railLab.s.fieldModel,'');assert.equal(railLab.s.fieldSamples.length,0);
-const b=await Browser.launch(),out=fileURLToPath(new URL('../verification/',import.meta.url)),results=[];
+const b=await Browser.launch(),out=b.outputDir,results=[];
 async function ready(p){for(let i=0;i<100;i++){if(await p.eval(()=>!!window.physicsLab))return;await sleep(200);}throw Error(p.consoleErrors.join('\n')||'Load timeout');}
 async function mouse(p,type,point){await p.send('Input.dispatchMouseEvent',{type,...point,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});}
 

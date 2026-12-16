@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {Lab} from '../src/lab-state.js';
 import {stepCompletion} from '../src/step-progress.js';
 import {Browser,sleep} from './helpers/browser.mjs';
 function completeSpectrumStage(l){l.act('power');l.change('hv',600);l.change('gloves',true);l.change('speed',120);l.change('duration',120);l.act('source');for(let i=0;i<10;i++)l.tick(1);l.act('start');l.tick(1);for(const [feature,energy,width]of [['photopeak',.662,20],['compton',.478,8],['backscatter',.184,12],['xray',.032,8]]){const ch=(energy+.0337)/.0044;l.act('roi',[Math.max(0,Math.round(ch-width)),Math.round(ch+width)]);l.act('feature',feature);}}
 const l=new Lab('gamma');assert.deepEqual(stepCompletion(l),[false,false,false,false,false,false]);completeSpectrumStage(l);assert.deepEqual(stepCompletion(l),[true,true,false,false,false,false]);
-const b=await Browser.launch(),out=fileURLToPath(new URL('../verification/',import.meta.url));
+const b=await Browser.launch(),out=b.outputDir;
 async function click(p,selector){const point=await p.eval(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2};},selector);await p.send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',buttons:1,clickCount:1});await p.send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',buttons:0,clickCount:1});}
 async function checkBottomEntries(p){for(const id of ['instruments','tips','steps']){await click(p,`[data-window="${id}"] .window-close`);assert.equal(await p.eval(id=>physicsLab.windows.isOpen(id),id),false);assert.ok(await p.eval(id=>{const b=document.querySelector(`[data-task="${id}"]`),r=b.getBoundingClientRect();return !b.hidden&&r.width>0&&r.bottom<=innerHeight;},id),'closed utility retains its bottom entry');await click(p,`[data-task="${id}"]`);assert.equal(await p.eval(id=>physicsLab.windows.isOpen(id),id),true);await click(p,`[data-task="${id}"]`);assert.equal(await p.eval(id=>physicsLab.windows.isOpen(id),id),false);await click(p,`[data-task="${id}"]`);assert.equal(await p.eval(id=>physicsLab.windows.isOpen(id),id),true);}}
 async function ready(p){for(let i=0;i<100&&!await p.eval(()=>!!window.physicsLab);i++)await sleep(150);assert.ok(await p.eval(()=>!!window.physicsLab));}

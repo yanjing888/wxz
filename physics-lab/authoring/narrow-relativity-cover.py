@@ -36,7 +36,6 @@ assert abs(right[0][1]-right[0][0]-.005)<1e-6
 proof={'sideShiftEachMm':shift*1000,'outerWidthMm':(right[0][1]-left[0][0])*1000,'sideThicknessMm':5,'rightMotorClearanceMm':(right[0][0]-motor[0][1])*1000,'rearRecessPreserved':True,'basis':'model adjustment, not measured equipment dimensions','driveIdentification':'Photo label 57BYGH001A Motor; manufacturer lists hybrid stepping motor. Exact controller remains unconfirmed.'}
 sc['cover_width_revision']=json.dumps(proof,ensure_ascii=False)
 manifest=json.loads(sc['web_rig_manifest']);manifest['cover']['widthAdjustment']=proof;sc['web_rig_manifest']=json.dumps(manifest,ensure_ascii=False)
-json.dump(proof,open(os.path.join(base,'verification','relativity-cover-width.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
 v=bpy.context.preferences.filepaths.save_version
 try:
  bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)

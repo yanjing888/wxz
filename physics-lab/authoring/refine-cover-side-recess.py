@@ -32,7 +32,6 @@ bpy.context.view_layer.update()
 manifest=json.loads(sc['web_rig_manifest']);manifest['cover'].update(pivot=list(cover.matrix_world.translation),rearPanelBottom=lipZ,rearPanelTop=.263,rearEdgeInsetEstimateMm=30,hingeBasis='inset upper rear lip; geometry inferred from supplied photos, not measured hinge');sc['web_rig_manifest']=json.dumps(manifest,ensure_ascii=False)
 proof={'rearEdgeWorldY':rearY,'deviceRearWorldY':.285,'rearInsetMm':30,'rearLipWorldZ':[lipZ,.263],'sideProfileWorldYZ':profile,'basis':'estimated from supplied side/rear photos; not measured dimensions'}
 sc['cover_side_recess_revision']=json.dumps(proof,ensure_ascii=False)
-json.dump(proof,open(os.path.join(base,'verification','relativity-cover-side-recess.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
 v=bpy.context.preferences.filepaths.save_version
 try:
  bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)

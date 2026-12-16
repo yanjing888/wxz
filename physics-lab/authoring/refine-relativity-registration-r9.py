@@ -52,8 +52,7 @@ for name in ['R6_左独立固定块','R6_右独立固定块','R6_左短槽侧边
  b=bounds(bpy.data.objects[name]);checks[name]=[(v+.695)*100 for v in b[0]]
 proof={'revision':'R9','basis':'User photo ruler intervals, not measured dimensions','registeredBoundsCm':checks,'rail':rail,'clearanceScanStepCm':.05,'clearancePaddingMm':2,'safeUnroundedRangeCm':[min(safe),max(safe)],'leftBlockingAt5':conflicts(5),'rightBlockingAt42':conflicts(42),'wholeRangeChecked':True}
 sc['registration_r9']=json.dumps(proof,ensure_ascii=False)
-json.dump(proof,open(os.path.join(base,'verification','relativity-registration-r9.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
-json.dump(report,open(os.path.join(base,'verification','relativity-mount-alignment.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
+print(json.dumps(report,ensure_ascii=False))
 v=bpy.context.preferences.filepaths.save_version
 try:bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
 finally:bpy.context.preferences.filepaths.save_version=v

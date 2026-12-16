@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {Browser,sleep} from './helpers/browser.mjs';
 const data=readFileSync(new URL('../assets/models/gamma.glb',import.meta.url)),gltf=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)).toString());
 assert.ok(gltf.nodes.some(n=>n.extras?.interaction==='material_sheet'));assert.ok((gltf.images?.length||0)>0,'paper must embed the clean typeset table');
 assert.ok(gltf.images.some(i=>(i.name||'').includes('material-geometry-clean')));assert.ok(!gltf.images.some(i=>(i.name||'').includes('material-geometry-photo')));
 const params=JSON.parse(readFileSync(new URL('../assets/reference/material-parameters.json',import.meta.url)));assert.equal(params.rows.length,34);assert.equal(params.rows.find(r=>r.material==='Cu'&&r.plate===6).measured,null);
-const b=await Browser.launch(),out=fileURLToPath(new URL('../verification/',import.meta.url));
+const b=await Browser.launch(),out=b.outputDir;
 async function mouse(p,type,a,count=1){await p.send('Input.dispatchMouseEvent',{type,...a,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:count});}
 async function click(p,a){await mouse(p,'mousePressed',a);await mouse(p,'mouseReleased',a);await sleep(120);}
 try{

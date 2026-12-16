@@ -40,12 +40,16 @@ try:
  bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
 finally:bpy.context.preferences.filepaths.save_version=version
 old=json.load(open(os.path.join(dest,kind+'.json'),encoding='utf-8'))
-stage=os.path.join(base,'authoring','computer-export-'+kind);os.makedirs(stage,exist_ok=True)
 code=open(os.path.join(base,'authoring','export-modern-blender.py'),encoding='utf-8').read().split("export_model(bpy.context.scene,'relativity')")[0]
-ns={};exec(code,ns);ns['OUT']=stage;ns['DIRECT_RIGS']={o['interaction']:o for o in sc.objects if o.type=='EMPTY' and o.get('interaction')};ns['DIRECT_DESCRIPTIONS']=manifest
-with contextlib.redirect_stdout(io.StringIO()):ns['export_model'](sc,kind)
-new=json.load(open(os.path.join(stage,kind+'.json'),encoding='utf-8'));merged={**old,**new,'source':bpy.data.filepath,'probeX':old['probeX'],'computerDesktopRevision':'R1'}
-merged['assetRevision']=hashlib.sha256(open(os.path.join(stage,kind+'.glb'),'rb').read()).hexdigest()[:16]
-json.dump(merged,open(os.path.join(stage,kind+'.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
-for f in [kind+'.glb',kind+'.json']:shutil.copy2(os.path.join(stage,f),os.path.join(dest,f))
+import tempfile
+from pathlib import Path
+with tempfile.TemporaryDirectory(prefix='lab-export-') as stage:
+    ns={};exec(code,ns);ns['OUT']=stage;ns['DIRECT_RIGS']={o['interaction']:o for o in sc.objects if o.type=='EMPTY' and o.get('interaction')};ns['DIRECT_DESCRIPTIONS']=manifest
+    with contextlib.redirect_stdout(io.StringIO()):ns['export_model'](sc,kind)
+    metadata=Path(stage, kind+'.json')
+    new=json.loads(metadata.read_text(encoding='utf-8'))
+    merged={**old,**new,'source':bpy.data.filepath,'probeX':old['probeX'],'computerDesktopRevision':'R1'}
+    merged['assetRevision']=hashlib.sha256(Path(stage, kind+'.glb').read_bytes()).hexdigest()[:16]
+    metadata.write_text(json.dumps(merged,ensure_ascii=False,indent=2),encoding='utf-8')
+    for f in [kind+'.glb',kind+'.json']:shutil.copy2(os.path.join(stage,f),os.path.join(dest,f))
 print('COMPUTER_DESKTOP_COMPLETE',kind,merged['assetRevision'],backup)

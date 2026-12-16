@@ -34,7 +34,6 @@ assert not any(conflicts(16+i*.05) for i in range(391))
 report={'revision':'R10','basis':'Photo estimates; physical travel not measured','whiteBaseWorldX':checks[names[0]],'boundsWorldX':checks,'leftBlockRangeCm':[0,7.5],'rightBlockRangeCm':[39.5,47],'plateRangeCm':[9,13],'travelCm':[16,35.5],'scanStepCm':.05,'clearancePaddingMm':2,'wholeRangeChecked':True,'backup':backup}
 sc['base_alignment_r10']=json.dumps(report,ensure_ascii=False)
 m=json.loads(sc['mount_alignment']);m.update(whiteBaseWorldX=checks[names[0]],alignmentBasis='White base side edges',baseRevision='R10');m.pop('blockWidthRevision',None);sc['mount_alignment']=json.dumps(m,ensure_ascii=False)
-json.dump(report,open(os.path.join(base,'verification','relativity-base-r10.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
 version=bpy.context.preferences.filepaths.save_version
 try:
     bpy.context.preferences.filepaths.save_version=0

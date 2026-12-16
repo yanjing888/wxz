@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {Browser,sleep} from './helpers/browser.mjs';
-const base=process.env.LAB_URL||'http://127.0.0.1:8767',out=fileURLToPath(new URL('../verification/',import.meta.url));
-const browser=await Browser.launch(),results=[];
+const base=process.env.LAB_URL||'http://127.0.0.1:8767';
+const browser=await Browser.launch(),out=browser.outputDir,results=[];
 async function wait(p,fn){for(let i=0;i<100;i++){if(await p.eval(fn))return;await sleep(150);}throw Error('Workspace load timed out: '+p.consoleErrors.join('\n'));}
 async function mouse(p,type,x,y){await p.send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});}
 async function click(p,pt){await mouse(p,'mouseMoved',pt.x,pt.y);await mouse(p,'mousePressed',pt.x,pt.y);await mouse(p,'mouseReleased',pt.x,pt.y);await sleep(260);}

@@ -1,6 +1,6 @@
 // Admission belongs to an attempt, never to a browser-wide “read” flag.
 export function hasEntryAcknowledgement(state){
- return state.entryAcknowledgement?.attemptId===state.attemptId||state.events?.some(e=>e.action==='entry-rules-acknowledged'&&e.minimumReadSeconds>=15);
+ return state.entryAcknowledgement?.attemptId===state.attemptId||state.events?.some(e=>e.action==='entry-rules-acknowledged'&&e.minimumReadSeconds>=10);
 }
 export function restartAttempt(storage,key,state,makeState){
  if(!state.sessionEnded)throw Error('请先结束当前实验');

@@ -31,8 +31,11 @@ function createSessionConfirmation(application, onConfirm) {
 }
 
 // src/session-lifecycle.js
+var ENTRY_SECONDS = 10;
 function hasEntryAcknowledgement(state) {
-  return state.entryAcknowledgement?.attemptId === state.attemptId || state.events?.some((e) => e.action === "entry-rules-acknowledged" && e.minimumReadSeconds >= 15);
+  const ack = state.entryAcknowledgement;
+  const revision = state.kind === "relativity" ? "admission-r5-scene" : "admission-r3-no-door";
+  return !!ack && ack.attemptId === state.attemptId && ack.minimumReadSeconds >= ENTRY_SECONDS && ack.revision === revision;
 }
 function restartAttempt(storage, key, state, makeState) {
   if (!state.sessionEnded) throw Error("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u5B9E\u9A8C");
@@ -44,79 +47,116 @@ function restartAttempt(storage, key, state, makeState) {
 }
 
 // src/laboratory-entry.js
-var notes = {
-  gamma: { name: "\u03B3\u5C04\u7EBF\u5438\u6536\u5B9E\u9A8C", before: [["\u5148\u505A\u9632\u62A4\u51C6\u5907", "\u6309\u8BB2\u4E49\u4F69\u6234\u624B\u5957\uFF0C\u53D6\u653E\u91D1\u5C5E\u5438\u6536\u7247\u4F7F\u7528\u954A\u5B50\u3002\u666E\u901A\u624B\u5957\u4E0D\u80FD\u5C4F\u853D\u03B3\u5C04\u7EBF\u3002"], ["\u68C0\u67E5\u4EEA\u5668\u4E0E\u9884\u70ED", "\u63A5\u7EBF\u524D\u65AD\u7535\u3001\u9AD8\u538B\u5F52\u96F6\uFF1B\u6309\u5B9E\u9A8C\u5BA4\u89C4\u5B9A\u8BBE\u7F6E\u5DE5\u4F5C\u503C\uFF0C\u5B9E\u9A8C\u524D\u9884\u70ED20\u5206\u949F\u3002"]], during: [["\u653E\u5E73\u6837\u54C1\uFF0C\u4FDD\u6301\u4F4D\u7F6E", "\u4FDD\u6301\u6E90\u3001\u5438\u6536\u7247\u4E0E\u63A2\u5934\u7684\u6D4B\u91CF\u51E0\u4F55\uFF1B\u6BCF\u6B21\u589E\u52A0\u539A\u5EA6\u540E\u91CD\u65B0\u91C7\u8C31\uFF0C\u767B\u8BB0\u7247\u539A\u5E76\u4FDD\u5B58\u8BB0\u5F55\u3002"], ["\u8BFB\u5CF0\u524D\u5148\u5E73\u6ED1", "\u533A\u5206\u5168\u80FD\u5CF0\u3001\u5EB7\u666E\u987F\u8FB9\u7F18\u3001\u53CD\u6563\u5C04\u5CF0\u548CX\u5C04\u7EBF\u5CF0\uFF1B\u5438\u6536\u6D4B\u91CF\u8BFB\u53D6\u5B8C\u6574\u5168\u80FD\u5CF0\u3002"]], finish: "\u5F52\u8FD8\u5438\u6536\u7247\uFF0C\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u95ED\u4EEA\u5668\uFF0C\u6574\u7406\u5B9E\u9A8C\u53F0\u3002" },
-  relativity: { name: "\u76F8\u5BF9\u8BBA\u6548\u5E94\u5B9E\u9A8C", before: [["\u68C0\u67E5\u9632\u62A4\u4E0E\u63A5\u7EBF", "\u786E\u8BA4\u9632\u62A4\u7F69\u5C31\u4F4D\uFF0C\u68C0\u67E5\u4EEA\u5668\u8FDE\u63A5\uFF1B\u9AD8\u538B\u3001\u771F\u7A7A\u548C\u653E\u5C04\u6E90\u64CD\u4F5C\u9075\u5FAA\u6559\u5E08\u4E0E\u8BBE\u5907\u89C4\u7A0B\u3002"], ["\u5148\u5B9A\u6807\uFF0C\u518D\u6D4B\u91CF", "\u5148\u5B8C\u6210\u80FD\u91CF\u5B9A\u6807\uFF0C\u518D\u8FDB\u884C\u540E\u7EED\u6D4B\u91CF\uFF1B\u4E0D\u5957\u7528\u03B3\u5438\u6536\u5B9E\u9A8C\u7684\u9884\u70ED\u6761\u4EF6\u3002"]], during: [["\u5F00\u7F69\u540E\u505C\u6B62\u64CD\u4F5C", "\u9632\u62A4\u7F69\u6253\u5F00\u65F6\u505C\u6B62\u5B9E\u9A8C\u64CD\u4F5C\uFF0C\u89C2\u5BDF\u540E\u5408\u7F69\u5E76\u91CD\u65B0\u68C0\u67E5\uFF1B\u4E0D\u81EA\u884C\u62C6\u5378\u6CF5\u3001\u7BA1\u8DEF\u6216\u9632\u62A4\u90E8\u4EF6\u3002"], ["\u4E0D\u8981\u64C5\u81EA\u79FB\u52A8\u63A2\u6D4B\u5668", "\u8C03\u4F4D\u63A7\u5236\u65B9\u5F0F\u5C1A\u5F85\u5B9E\u673A\u6838\u5B9E\uFF0C\u4E0D\u76F4\u63A5\u62C9\u52A8\u63A2\u6D4B\u5668\u6216\u8F6C\u52A8\u672A\u77E5\u90E8\u4EF6\u3002"]], finish: "\u6309\u89C4\u7A0B\u7ED3\u675F\u6D4B\u91CF\uFF0C\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u95ED\u4EEA\u5668\uFF0C\u4FDD\u7559\u6570\u636E\u3001\u6574\u7406\u5B9E\u9A8C\u53F0\u3002" }
+var readingTime = ENTRY_SECONDS * 1e3;
+var rules = {
+  gamma: {
+    title: "\u03B3 \u5C04\u7EBF\u5438\u6536\u5B9E\u9A8C\u6CE8\u610F\u4E8B\u9879",
+    action: ["\u7528\u954A\u5B50\u53D6\u653E\u5438\u6536\u7247", "\u6362\u7247\u540E\u91CD\u65B0\u91C7\u8C31\u3002"],
+    icon: '<path d="M9 6l8.5 13.5M9 6l4 15.5M9 6l2-1 10 13.5M5 26h22M7 22.5h18"/>'
+  },
+  relativity: {
+    title: "\u76F8\u5BF9\u8BBA\u6548\u5E94\u5B9E\u9A8C\u6CE8\u610F\u4E8B\u9879",
+    action: ["\u53D6\u653E\u6E90\u6216\u79FB\u52A8\u63A2\u6D4B\u5668\u524D", "\u5148\u505C\u6B62\u91C7\u96C6\u5E76\u6253\u5F00\u900F\u660E\u7F69\u3002"],
+    icon: '<path d="M4 25h24M6 21V10l19-5 2 5-19 5M11 20h14m-3-3 3 3-3 3m-8-6-3 3 3 3"/>'
+  }
 };
+function safetyList(rule) {
+  const warning = '<circle cx="16" cy="16" r="2" fill="currentColor"/><g fill="currentColor" stroke="none">' + [0, 120, 240].map((angle) => '<path transform="rotate(' + angle + ' 16 16)" d="M12 16H3.5A12.5 12.5 0 0 1 9.75 5.17L14 12.54A4 4 0 0 0 12 16Z"/>').join("") + "</g>";
+  const suit = '<path d="M12 5 7 7 3 16l4 2 2-4v13h14V14l2 4 4-2-4-9-5-2-4 6zM12 5h8m-4 6v16m-4-10h-1m10 0h-1"/>';
+  const meter = '<rect x="7" y="3.5" width="18" height="25" rx="4"/><path d="M11 8h10v9H11zM11 21h4m-4 3h4"/><circle cx="20.5" cy="22.5" r="1.7"/>';
+  return [
+    [warning, "\u5173\u673A\u540E\u653E\u5C04\u6E90\u4ECD\u6709\u8F90\u5C04", "\u4E25\u7981\u76F4\u63A5\u89E6\u78B0\u3002"],
+    [suit, "\u7A7F\u6234\u597D\u9632\u62A4\u670D\u3001\u9632\u62A4\u5E3D\u548C\u624B\u5957", "\u5F00\u542F\u5242\u91CF\u4EEA\u540E\u518D\u53D6\u6E90\u3002"],
+    [rule.icon, ...rule.action],
+    [meter, "\u53D6\u51FA\u865A\u62DF\u6E90\u5E76\u6574\u7406\u4EEA\u5668\u540E", "\u767B\u8BB0\u7D2F\u8BA1\u5242\u91CF\u3002"]
+  ].map(([icon, when, action]) => '<li><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">' + icon + "</svg><span>" + when + '\uFF0C<span class="rule-action">' + action + "</span></span></li>").join("");
+}
 function createLaboratoryEntry({ application, kind: kind2, scene: scene2, windows, onEnter, onPause, onAcknowledge, resume = false }) {
-  const content = notes[kind2];
+  const rule = rules[kind2];
   let state = "rules", readMilliseconds = 0, timer2 = null, lastTime2 = 0;
   const modal = document.createElement("div");
   modal.className = "admission-backdrop";
-  modal.innerHTML = '<section class="admission-dialog" role="dialog" aria-modal="true" aria-labelledby="admission-title"><header><div><span class="admission-eyebrow">\u5F00\u59CB\u5B9E\u9A8C\u524D \xB7 \u8BF7\u5148\u9605\u8BFB</span><h2 id="admission-title"></h2><p>\u5B9E\u9A8C\u6CE8\u610F\u4E8B\u9879</p></div><div class="admission-count"><strong id="admission-seconds">15</strong><span>\u79D2\u9605\u8BFB\u65F6\u95F4</span></div><button class="admission-close" type="button" aria-label="\u5173\u95ED\u6CE8\u610F\u4E8B\u9879">\xD7</button></header><div class="admission-reading" tabindex="0"><section class="admission-priority"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 6v7m0 3v1" stroke="currentColor" stroke-width="2"/></svg><div><h3>\u653E\u5C04\u6E90\u4E0D\u4F1A\u968F\u4EEA\u5668\u5173\u673A\u800C\u505C\u6B62\u53D1\u5C04</h3><p>\u63A2\u6D4B\u5668\u63A5\u6536\u5C04\u7EBF\u3002\u4E0D\u5F97\u76F4\u63A5\u89E6\u78B0\u3001\u62C6\u5378\u6216\u64C5\u81EA\u79FB\u52A8\u653E\u5C04\u6E90\uFF1B\u771F\u5B9E\u5B9E\u9A8C\u987B\u5728\u6559\u5E08\u6307\u5BFC\u4E0B\u8FDB\u884C\u3002</p></div></section><div class="admission-chapters"></div><section class="admission-finish"><h3>\u7ED3\u675F\u4E0E\u5F02\u5E38\u5904\u7406</h3><p></p></section><p class="admission-source">\u4F9D\u636E\u672C\u5B9E\u9A8C\u8BB2\u4E49\u6574\u7406\uFF0C\u73B0\u573A\u64CD\u4F5C\u4EE5\u6559\u5E08\u6307\u5BFC\u548C\u6240\u5728\u5B9E\u9A8C\u5BA4\u89C4\u7A0B\u4E3A\u51C6\u3002</p></div><footer><div><strong id="entry-read-state">\u8BF7\u9605\u8BFB\u6CE8\u610F\u4E8B\u9879</strong><span>\u9605\u8BFB\u671F\u95F4\u5207\u6362\u5230\u540E\u53F0\u5C06\u6682\u505C\u8BA1\u65F6</span></div><button id="enter-laboratory" type="button" disabled>\u786E\u8BA4\u5DF2\u8BFB\uFF0C\u5F00\u59CB\u5B9E\u9A8C</button></footer><div class="admission-progress" aria-hidden="true"><span></span></div></section>';
-  modal.querySelector("h2").textContent = content.name;
-  const chapters = modal.querySelector(".admission-chapters");
-  for (const [title, rows] of [["\u5F00\u59CB\u4E4B\u524D", content.before], ["\u5B9E\u9A8C\u8FC7\u7A0B\u4E2D", content.during]]) {
-    const section = document.createElement("section"), h = document.createElement("h3");
-    h.textContent = title;
-    section.append(h);
-    for (const [label, text] of rows) {
-      const item = document.createElement("div"), strong = document.createElement("h4"), p = document.createElement("p");
-      strong.textContent = label;
-      p.textContent = text;
-      item.append(strong, p);
-      section.append(item);
-    }
-    chapters.append(section);
-  }
-  modal.querySelector(".admission-finish p").textContent = content.finish + " \u53D1\u73B0\u5F02\u5E38\u7ACB\u5373\u505C\u6B62\u64CD\u4F5C\u5E76\u5411\u6559\u5E08\u62A5\u544A\uFF0C\u5B9E\u9A8C\u533A\u4E0D\u996E\u98DF\u3002";
+  modal.innerHTML = `
+  <section class="admission-dialog" role="dialog" aria-modal="true" aria-labelledby="admission-title">
+    <header>
+      <h2 id="admission-title">${rule.title}</h2>
+      <button class="admission-close" type="button" aria-label="\u5173\u95ED\u6CE8\u610F\u4E8B\u9879">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <ul class="admission-reading" tabindex="0">${safetyList(rule)}</ul>
+    <footer>
+      <button id="enter-laboratory" type="button" disabled>
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4">
+          <circle cx="12" cy="12" r="9" opacity=".18"/>
+          <circle class="admission-arc" cx="12" cy="12" r="9" transform="rotate(-90 12 12)" pathLength="100" stroke-dasharray="100" stroke-linecap="round"/>
+        </svg>
+        <span id="entry-read-state"></span>
+      </button>
+    </footer>
+  </section>`;
   application.append(modal);
   const button = modal.querySelector("#enter-laboratory"), reading = modal.querySelector(".admission-reading"), closeButton = modal.querySelector(".admission-close");
   let reviewFocus = null;
+  const readState = modal.querySelector("#entry-read-state"), arc = modal.querySelector(".admission-arc");
   function lock(value) {
     application.classList.toggle("entry-pending", value);
-    for (const el of application.querySelectorAll(".menubar,.window-taskbar,.session-clock")) el.inert = value;
+    for (const el of application.querySelectorAll(".menubar,.window-taskbar,.session-clock,.station-guide")) el.inert = value;
     for (const w of windows.windows.values()) if (w.id !== "scene") w.el.inert = value;
+  }
+  function resetReadingClock() {
+    lastTime2 = performance.now();
   }
   function stop() {
     clearInterval(timer2);
     timer2 = null;
+    document.removeEventListener("visibilitychange", resetReadingClock);
   }
   function update() {
-    const remaining = Math.max(0, Math.ceil((15e3 - readMilliseconds) / 1e3));
-    modal.querySelector("#admission-seconds").textContent = String(remaining);
-    modal.querySelector(".admission-progress span").style.width = readMilliseconds / 150 + "%";
+    const remaining = Math.max(0, Math.ceil((readingTime - readMilliseconds) / 1e3));
+    arc.style.strokeDashoffset = String(100 * readMilliseconds / readingTime);
     button.disabled = remaining > 0;
-    modal.querySelector("#entry-read-state").textContent = remaining ? "\u8BF7\u9605\u8BFB\uFF0C\u5012\u8BA1\u65F6\u7ED3\u675F\u540E\u53EF\u786E\u8BA4" : "\u5012\u8BA1\u65F6\u7ED3\u675F\uFF0C\u8BF7\u786E\u8BA4\u5DF2\u8BFB\u540E\u5F00\u59CB";
+    const status = remaining ? remaining + " \u79D2\u540E\u53EF\u5F00\u59CB" : "\u786E\u8BA4\u5DF2\u8BFB\uFF0C\u5F00\u59CB\u5B9E\u9A8C";
+    if (readState.textContent !== status) {
+      if (remaining) modal.querySelector("#admission-seconds").textContent = String(remaining);
+      else readState.textContent = status;
+    }
   }
   function showEntrance() {
+    readState.innerHTML = '<span id="admission-seconds">' + ENTRY_SECONDS + "</span> \u79D2\u540E\u53EF\u5F00\u59CB";
+    delete modal.dataset.keyboard;
     modal.dataset.mode = "admission";
     stop();
     onPause?.();
     state = "rules";
     readMilliseconds = 0;
     modal.hidden = false;
+    reading.scrollTop = 0;
     lock(true);
     windows.closeAll();
     scene2.showEntrance();
-    lastTime2 = performance.now();
+    resetReadingClock();
+    document.addEventListener("visibilitychange", resetReadingClock);
     update();
     timer2 = setInterval(() => {
       const now = performance.now();
-      if (!document.hidden) readMilliseconds = Math.min(15e3, readMilliseconds + now - lastTime2);
+      if (!document.hidden) readMilliseconds = Math.min(readingTime, readMilliseconds + now - lastTime2);
       lastTime2 = now;
       update();
-      if (readMilliseconds >= 15e3) stop();
+      if (readMilliseconds >= readingTime) stop();
     }, 200);
     reading.focus();
   }
   button.onclick = () => {
-    if (button.disabled || state !== "rules") return;
+    if (state !== "rules") return;
+    update();
+    if (button.disabled) return;
     state = "inside";
     stop();
     modal.hidden = true;
     lock(false);
-    onAcknowledge?.({ kind: kind2, revision: "admission-r3-no-door", minimumReadSeconds: 15 });
+    const revision = kind2 === "relativity" ? "admission-r5-scene" : "admission-r3-no-door";
+    onAcknowledge?.({ kind: kind2, revision, minimumReadSeconds: ENTRY_SECONDS });
     scene2.enterLaboratory();
     onEnter?.();
   };
@@ -130,6 +170,7 @@ function createLaboratoryEntry({ application, kind: kind2, scene: scene2, window
   function showReview() {
     if (state !== "inside") return;
     reviewFocus = document.activeElement;
+    delete modal.dataset.keyboard;
     stop();
     onPause?.();
     state = "review";
@@ -141,30 +182,18 @@ function createLaboratoryEntry({ application, kind: kind2, scene: scene2, window
   }
   closeButton.onclick = closeReview;
   modal.addEventListener("keydown", (e) => {
-    if (state === "review") {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        closeReview();
-      }
-      if (e.key === "Tab") {
-        e.preventDefault();
-        (document.activeElement === closeButton ? reading : closeButton).focus();
-      }
-      return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeReview();
     }
-    if (e.key === "Escape") e.preventDefault();
-    if (e.key === "Tab") {
-      if (button.disabled) {
-        e.preventDefault();
-        reading.focus();
-      } else if (e.shiftKey && document.activeElement === reading) {
-        e.preventDefault();
-        button.focus();
-      } else if (!e.shiftKey && document.activeElement === button) {
-        e.preventDefault();
-        reading.focus();
-      }
+    if (e.key !== "Tab") return;
+    modal.dataset.keyboard = "true";
+    const first = state === "review" ? closeButton : reading;
+    const last = state === "review" ? reading : button.disabled ? reading : button;
+    if (document.activeElement === (e.shiftKey ? first : last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
     }
   });
   const review = document.createElement("button");
@@ -212,6 +241,181 @@ function featureRange(key, c) {
   return range;
 }
 
+// src/preparation.js
+var equipment = { suit: "\u9632\u62A4\u670D", visor: "\u900F\u660E\u9632\u62A4\u5E3D", gloves: "\u9632\u62A4\u624B\u5957" };
+function sourcePosition(s) {
+  if (s.kind === "gamma") return { role: "source-slot", label: "\u63A2\u5934\u4E0B\u65B9\u6E90\u4F4D" };
+  return s.source === "BETA" ? { role: "beta-slot", label: "\u5DE6\u4FA7 \u03B2 \u6E90\u4F4D" } : { role: "source-slot", label: "\u53F3\u4FA7 \u03B3 \u5B9A\u6807\u5668" };
+}
+function requiredStep(message2, destination) {
+  throw Object.assign(new Error(message2), { severity: "critical", destination });
+}
+function preparationState() {
+  return { doseWorkflow: 2, sourceWorkflow: 1, ppe: { suit: false, visor: false, gloves: false }, gloves: false, cabinetOpen: false, csTaken: false, dose: null };
+}
+function isDoseOn(s) {
+  return !!s.dose && s.dose.powered !== false;
+}
+function missingEquipment(s) {
+  return Object.keys(equipment).filter((key) => s.ppe?.[key] !== true || key === "gloves" && s.gloves !== true);
+}
+function pendingPreparation(s) {
+  if (missingEquipment(s).length) return "ppe";
+  if (!isDoseOn(s)) return "dose";
+  if (s.csTaken !== true || s.cabinetOpen !== false) return "cabinet";
+  return null;
+}
+function preparationStage(s) {
+  return s.sessionEnded ? null : pendingPreparation(s);
+}
+function preparationDone(s) {
+  return hasEntryAcknowledgement(s) && !!s.dose && s.csTaken === true && s.cabinetOpen === false;
+}
+function requireCompletedPreparation(s) {
+  if (!preparationDone(s)) requireSourceHandling(s);
+}
+function requirePrepared(s) {
+  if (!hasEntryAcknowledgement(s)) throw Error("\u8BF7\u5148\u9605\u8BFB\u5E76\u786E\u8BA4\u6CE8\u610F\u4E8B\u9879\u3002");
+  const stage = preparationStage(s);
+  if (stage === "ppe") throw Error("\u8BF7\u5728\u9632\u62A4\u7528\u54C1\u67DC\u7A7F\u6234\u9632\u62A4\u670D\u3001\u900F\u660E\u9632\u62A4\u5E3D\u548C\u624B\u5957\u3002");
+  if (stage === "dose") throw Error("\u8BF7\u6309\u5242\u91CF\u4EEA\u7684\u7EA2\u8272\u7535\u6E90\u952E\u5F00\u673A\u3002");
+  if (stage === "cabinet") throw Error(s.csTaken ? "\u8BF7\u5173\u95ED\u653E\u5C04\u6E90\u67DC\u67DC\u95E8\u3002" : "\u8BF7\u6253\u5F00\u865A\u62DF\u653E\u5C04\u6E90\u67DC\uFF0C\u53D6\u51FA \xB9\xB3\u2077Cs \u6E90\u5E76\u5173\u597D\u67DC\u95E8\u3002");
+}
+function danger(code, destination, message2) {
+  throw Object.assign(new Error("\u5B89\u5168\u8B66\u544A\uFF1A\u8F90\u5C04\u5371\u9669\uFF01" + message2), { severity: "critical", code, destination });
+}
+function requireDoseOn(s) {
+  if (!isDoseOn(s)) danger("MONITORING_REQUIRED", "dose", "\u8BF7\u5148\u5F00\u542F\u5242\u91CF\u4EEA\uFF0C\u518D\u8FDB\u884C\u64CD\u4F5C\u3002");
+}
+function requireSafeDoseShutdown(s) {
+  if (s.cabinetOpen) danger("DOSE_POWER_OFF_BLOCKED", "cabinet", "\u8BF7\u5148\u5173\u597D\u653E\u5C04\u6E90\u67DC\u67DC\u95E8\uFF0C\u518D\u5173\u95ED\u5242\u91CF\u4EEA\u3002");
+  if (s.sourceOpen) danger("DOSE_POWER_OFF_BLOCKED", "source", "\u8BF7\u5148\u4ECE\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u518D\u5173\u95ED\u5242\u91CF\u4EEA\u3002");
+}
+function requireSourceProtection(s) {
+  if (!hasEntryAcknowledgement(s)) throw Error("\u8BF7\u5148\u9605\u8BFB\u5E76\u786E\u8BA4\u6CE8\u610F\u4E8B\u9879\u3002");
+  const missing = missingEquipment(s);
+  if (missing.length) danger("PPE_REQUIRED", "ppe", "\u8BF7\u5148\u7A7F\u6234" + missing.map((key) => equipment[key]).join("\u3001") + "\uFF0C\u518D\u8FDB\u884C\u64CD\u4F5C\u3002");
+  requireDoseOn(s);
+  if (s.dose.endedAt) danger("MONITORING_REQUIRED", "dose", "\u8BF7\u5148\u5728\u5242\u91CF\u4EEA\u7A97\u53E3\u6062\u590D\u76D1\u6D4B\uFF0C\u518D\u8FDB\u884C\u64CD\u4F5C\u3002");
+}
+function requireSourceHandling(s) {
+  requireSourceProtection(s);
+  if (!s.csTaken && !s.cabinetOpen) danger("SOURCE_NOT_COLLECTED", "cabinet", "\u8BF7\u5148\u6253\u5F00\u865A\u62DF\u653E\u5C04\u6E90\u67DC\uFF0C\u53D6\u51FA\u865A\u62DF\u6E90\u5E76\u5173\u597D\u67DC\u95E8\u3002");
+  if (s.cabinetOpen) danger("SOURCE_CABINET_OPEN", "cabinet", s.csTaken ? "\u8BF7\u5148\u5173\u597D\u653E\u5C04\u6E90\u67DC\u67DC\u95E8\u3002" : "\u8BF7\u5148\u4ECE\u653E\u5C04\u6E90\u67DC\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u518D\u5173\u597D\u67DC\u95E8\u3002");
+}
+function prepare(s, action) {
+  if (!hasEntryAcknowledgement(s)) throw Error("\u8BF7\u5148\u9605\u8BFB\u5E76\u786E\u8BA4\u6CE8\u610F\u4E8B\u9879\u3002");
+  if (action.startsWith("wear-")) {
+    const key = action.slice(5);
+    if (!Object.hasOwn(equipment, key)) throw Error("\u672A\u77E5\u9632\u62A4\u7528\u54C1\u3002");
+    if (s.ppe[key]) return false;
+    s.ppe[key] = true;
+    if (key === "gloves") s.gloves = true;
+    return true;
+  }
+  if (action.startsWith("remove-")) {
+    const key = action.slice(7);
+    if (!Object.hasOwn(equipment, key)) throw Error("\u672A\u77E5\u9632\u62A4\u7528\u54C1\u3002");
+    if (!s.ppe[key]) return false;
+    if (s.sourceOpen) danger("PPE_REMOVAL_BLOCKED", "source", "\u8BF7\u5148\u4ECE\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u518D\u8131\u4E0B\u9632\u62A4\u7528\u54C1\u3002");
+    if (s.cabinetOpen) danger("PPE_REMOVAL_BLOCKED", "cabinet", "\u8BF7\u5148\u5173\u597D\u653E\u5C04\u6E90\u67DC\u67DC\u95E8\uFF0C\u518D\u8131\u4E0B\u9632\u62A4\u7528\u54C1\u3002");
+    if (s.manipulating) throw Error("\u8BF7\u5148\u653E\u597D\u5939\u6301\u4E2D\u7684\u6837\u54C1\u6216\u53D6\u6D88\u5939\u53D6\u3002");
+    s.ppe[key] = false;
+    if (key === "gloves") {
+      s.gloves = false;
+      s.tweezers = false;
+    }
+    return true;
+  }
+  if (action === "cabinet-close" && s.cabinetOpen) {
+    s.cabinetOpen = false;
+    return true;
+  }
+  if (action === "cabinet-open" || action === "take-cs") requireSourceProtection(s);
+  if (action === "take-cs" && !s.cabinetOpen && !s.csTaken) danger("CABINET_CLOSED", "cabinet", "\u8BF7\u5148\u6253\u5F00\u653E\u5C04\u6E90\u67DC\u67DC\u95E8\u3002");
+  if (preparationStage(s) !== "cabinet") {
+    requirePrepared(s);
+    throw Error("\u672C\u6B21\u5DF2\u53D6\u51FA\u865A\u62DF \xB9\xB3\u2077Cs \u6E90\u3002");
+  }
+  if (action === "cabinet-open" && !s.cabinetOpen) s.cabinetOpen = true;
+  else if (action === "take-cs" && s.cabinetOpen && !s.csTaken) s.csTaken = true;
+  else throw Error("\u8BF7\u6838\u5BF9\u67DC\u95E8\u548C\u865A\u62DF\u6E90\u72B6\u6001\u3002");
+  return true;
+}
+
+// src/dosimetry.js
+function dosePowerAction(s) {
+  if (!s.dose) return "dose-start";
+  return isDoseOn(s) ? "dose-off" : "dose-on";
+}
+var RATE_USV_H = 0.25;
+function accumulatedDose(dose) {
+  return Number((dose.startUSv + dose.elapsedSeconds * RATE_USV_H / 3600).toFixed(2));
+}
+function doseRegistered(s) {
+  const d = s.dose;
+  return preparationDone(s) && !!d?.endedAt && d.recordedUSv === d.endUSv && d.endUSv === accumulatedDose(d);
+}
+function requireDoseRegistration(s) {
+  if (!doseRegistered(s)) throw Error("\u8BF7\u5148\u8BFB\u53D6\u5242\u91CF\u4EEA\u7ED3\u675F\u503C\u5E76\u767B\u8BB0\u7D2F\u8BA1\u5242\u91CF\u3002");
+}
+function doseReadRequirement(s) {
+  if (s.running) return ["stop", "\u8BF7\u5148\u505C\u6B62\u91C7\u96C6\u3002"];
+  if (s.kind === "gamma" && s.manipulating) return ["bench", "\u8BF7\u5148\u653E\u597D\u5939\u6301\u4E2D\u7684\u5438\u6536\u7247\u6216\u53D6\u6D88\u5939\u53D6\u3002"];
+  if (s.sourceOpen) {
+    if (s.kind === "relativity" && s.cover) return ["cover", "\u8BF7\u5148\u6253\u5F00\u900F\u660E\u7F69\uFF0C\u518D\u4ECE\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\u3002"];
+    return ["source", "\u8BF7\u5148\u4ECE\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\u3002"];
+  }
+  if (s.kind === "gamma" && s.plates.length) return ["bench", "\u8BF7\u5148\u5C06\u5438\u6536\u7247\u5168\u90E8\u653E\u56DE\u7247\u67B6\u3002"];
+  if (s.kind === "relativity" && s.pump) return ["pump", "\u8BF7\u5148\u5173\u95ED\u4EFF\u771F\u6CF5\u3002"];
+  if (s.hv !== 0) return ["hv", "\u8BF7\u5148\u5C06\u6559\u5B66\u9AD8\u538B\u5F52\u96F6\u3002"];
+  if (s.power) return ["power", s.kind === "gamma" ? "\u8BF7\u5148\u5173\u95ED\u8C31\u4EEA\u7535\u6E90\u3002" : "\u8BF7\u5148\u5173\u95ED\u6559\u5B66\u4E3B\u673A\u3002"];
+  return [];
+}
+function doseReadBlocker(s) {
+  return doseReadRequirement(s)[1] || "";
+}
+function doseAction(s, action, value) {
+  const d = s.dose;
+  if (!hasEntryAcknowledgement(s)) throw Error("\u8BF7\u5148\u9605\u8BFB\u5E76\u786E\u8BA4\u6CE8\u610F\u4E8B\u9879\u3002");
+  if (action === "dose-start") {
+    if (d) throw Error(isDoseOn(s) ? "\u5242\u91CF\u4EEA\u5DF2\u5F00\u542F\u3002" : "\u672C\u6B21\u5DF2\u6709\u76D1\u6D4B\u8BB0\u5F55\uFF0C\u8BF7\u91CD\u65B0\u5F00\u542F\u5242\u91CF\u4EEA\u3002");
+    const start = { startedAt: (/* @__PURE__ */ new Date()).toISOString(), startUSv: 0 };
+    s.dose = { ...start, powered: true, elapsedSeconds: 0, endedAt: null, endUSv: null, recordedUSv: null };
+    return start;
+  }
+  if (action === "dose-off" || action === "dose-on") {
+    const on = action === "dose-on";
+    if (!d) throw Error("\u5242\u91CF\u4EEA\u5C1A\u672A\u5F00\u673A\u3002");
+    if (isDoseOn(s) === on) throw Error(on ? "\u5242\u91CF\u4EEA\u5DF2\u5F00\u542F\u3002" : "\u5242\u91CF\u4EEA\u5DF2\u5173\u95ED\u3002");
+    if (!on) requireSafeDoseShutdown(s);
+    d.powered = on;
+    return {};
+  }
+  requireCompletedPreparation(s);
+  if (action === "dose-read" || action === "dose-resume") requireDoseOn(s);
+  if (action === "dose-read") {
+    if (d.endedAt) throw Error("\u5DF2\u8BFB\u53D6\u7ED3\u675F\u503C\u3002");
+    const blocker = doseReadBlocker(s);
+    if (blocker) throw Error(blocker);
+    d.endedAt = (/* @__PURE__ */ new Date()).toISOString();
+    d.endUSv = accumulatedDose(d);
+    return { endedAt: d.endedAt, endUSv: d.endUSv };
+  }
+  if (!d.endedAt) throw Error("\u8BF7\u5148\u8BFB\u53D6\u5242\u91CF\u4EEA\u7684\u7ED3\u675F\u503C\u3002");
+  if (action === "dose-resume") {
+    d.endedAt = null;
+    d.endUSv = null;
+    d.recordedUSv = null;
+    return {};
+  }
+  if (action !== "dose-record") throw Error("\u672A\u77E5\u5242\u91CF\u4EEA\u64CD\u4F5C");
+  if (d.recordedUSv !== null) throw Error("\u5DF2\u767B\u8BB0\u672C\u6B21\u7D2F\u8BA1\u5242\u91CF\u3002");
+  if (!Number.isFinite(value) || value !== d.endUSv) throw Error("\u8BF7\u6838\u5BF9\u5242\u91CF\u4EEA\u6700\u4E0B\u65B9\u7684\u7D2F\u8BA1\u503C\uFF08\u03BCSv\uFF09\uFF0C\u4E0D\u8981\u586B\u5165\u5242\u91CF\u7387\uFF08\u03BCSv/h\uFF09\u3002");
+  d.recordedUSv = value;
+  return { recordedUSv: value };
+}
+
 // src/lecture-tables.js
 var CALIBRATION_EXAMPLE = [[0.184, 49.42], [0.662, 158.35], [1.17, 274.36], [1.33, 309.82]];
 var NA_EXAMPLE = [[0.511, 130.35], [1.275, 301.27], [1.786, 412.34]];
@@ -221,7 +425,7 @@ var CU_EXAMPLE_THICKNESS = [3.14, 2.9, 3, 2.84, 2.9, 2.9, 2.96, 2.8, 2.88, 2.8];
 var CU_EXAMPLE_COUNTS = [103296, 89776, 78326, 66917, 58459, 49984, 43315, 36923, 32134, 27416, 23495];
 
 // src/instrument-config.js
-var REL_RAIL = Object.freeze({ min: 16, max: 35.5, rulerMin: 0, rulerMax: 47, reference: 35, step: 0.05, zeroWorldX: -0.695, worldPerCM: 0.01 });
+var REL_RAIL = Object.freeze({ min: 16, max: 35.5, rulerMin: 0, rulerMax: 47, reference: 35, step: 0.05, zeroWorldX: 0.085, worldPerCM: 0.01 });
 var BETA_ENDPOINT = 2.274;
 
 // src/physics.js
@@ -402,27 +606,43 @@ function gammaFlow(lab2) {
   const s = lab2.s, m = s.material, n = s.plates.length, all = GAMMA_CORE.every((m2) => materialComplete(s, m2));
   const result = (title, text, action, label) => ({ title, text, action, label });
   if (s.sessionEnded) return result("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F", "\u8BB0\u5F55\u5DF2\u4FDD\u7559\uFF0C\u53EF\u67E5\u770B\u548C\u5BFC\u51FA\uFF1B\u518D\u6B21\u64CD\u4F5C\u9700\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C\u3002", "session-end", "\u67E5\u770B\u7ED3\u675F\u7ED3\u679C");
-  if (!s.gloves) return result("\u5148\u4F69\u6234\u9632\u62A4\u624B\u5957", "\u70B9\u51FB\u684C\u9762\u624B\u5957\u6A21\u578B\u4F69\u6234\uFF1B\u672A\u4F69\u6234\u65F6\u4E0D\u80FD\u64CD\u4F5C\u4EEA\u5668\u6216\u53D6\u653E\u6837\u54C1\u3002", "gloves", "\u5B9A\u4F4D\u684C\u9762\u624B\u5957");
+  if (s.dose?.endedAt && !doseRegistered(s)) return result("\u767B\u8BB0\u7D2F\u8BA1\u5242\u91CF", "\u628A\u5242\u91CF\u4EEA\u6700\u4E0B\u65B9\u7684\u7D2F\u8BA1\u503C\u586B\u5165\u8BB0\u5F55\u8868\uFF0C\u5355\u4F4D\u4E3A \u03BCSv\u3002", "dose-log", "\u6253\u5F00\u5242\u91CF\u8BB0\u5F55\u8868");
+  if (doseRegistered(s) && !all) return result("\u5DF2\u767B\u8BB0\u7D2F\u8BA1\u5242\u91CF", "\u8FD8\u6709\u6D4B\u91CF\u672A\u5B8C\u6210\u3002\u5982\u9700\u8865\u6D4B\uFF0C\u8BF7\u5728\u5242\u91CF\u4EEA\u7A97\u53E3\u6062\u590D\u76D1\u6D4B\u3002", "dose-log", "\u67E5\u770B\u5242\u91CF\u8BB0\u5F55\u8868");
+  const acquired = s.snapshot?.source === "CS" && s.elapsed > 0;
+  const recorded = acquired && s.records.some((r) => r.config.startedAt === s.snapshot.startedAt && r.config.material === s.snapshot.material && r.config.plateCount === s.snapshot.plateCount);
+  const stage = preparationStage(s);
+  const reviewing = s.csTaken && !s.cabinetOpen && (all && !n || acquired && !recorded);
+  if (stage && !reviewing && (s.hv > 0 || s.records.length || s.dose || Object.values(s.ppe).some(Boolean))) {
+    if (stage === "ppe") {
+      const missing2 = Object.keys(equipment).filter((key) => !s.ppe[key]).map((key) => equipment[key]);
+      return result("\u7A7F\u6234\u9632\u62A4\u7528\u54C1", "\u70B9\u51FB\u9632\u62A4\u7528\u54C1\u67DC\u4E2D\u7684" + missing2.join("\u3001") + "\u3002\u53EF\u4EE5\u540C\u65F6\u9884\u70ED\u8C31\u4EEA\u3002", "ppe", "\u5B9A\u4F4D\u9632\u62A4\u7528\u54C1\u67DC");
+    }
+    if (stage === "dose") return result("\u5F00\u542F\u5242\u91CF\u4EEA", "\u6309\u5242\u91CF\u4EEA\u7684\u7EA2\u8272\u7535\u6E90\u952E\u5F00\u673A\uFF0C\u7D2F\u8BA1\u503C\u4F1A\u4FDD\u7559\u3002", "dose", "\u5B9A\u4F4D\u5242\u91CF\u4EEA");
+    const hint = !s.cabinetOpen ? "\u70B9\u51FB\u67DC\u95E8\u6216\u628A\u624B\u5F00\u67DC\u3002" : s.csTaken ? "\u70B9\u51FB\u67DC\u95E8\u5173\u597D\u653E\u5C04\u6E90\u67DC\u3002" : "\u70B9\u51FB\u67DC\u5185\u6807\u6709 \xB9\xB3\u2077Cs \u7684\u865A\u62DF\u6E90\u53D6\u51FA\u3002";
+    return result("\u9886\u53D6\u865A\u62DF\u653E\u5C04\u6E90", hint, "cabinet", "\u5B9A\u4F4D\u653E\u5C04\u6E90\u67DC");
+  }
   if (all && !s.running) {
     if (n) return result("\u4E09\u79CD\u6750\u6599\u6D4B\u91CF\u5DF2\u9F50", "\u7528\u954A\u5B50\u4ECE\u6700\u4E0A\u7247\u5F00\u59CB\u5F52\u8FD8\u6258\u76D8\u4E2D\u7684\u5168\u90E8\u5438\u6536\u7247\uFF0C\u518D\u5904\u7406\u6570\u636E\u3002", "samples", "\u5B9A\u4F4D\u6258\u76D8\u4E0E\u7247\u7EC4");
+    if (s.sourceOpen) return result("\u53D6\u51FA\u865A\u62DF\u6E90", "\u70B9\u51FB\u4EEA\u5668\u6E90\u4F4D\uFF0C\u53D6\u51FA\u865A\u62DF\u6E90\u5E76\u653E\u56DE\u53F0\u9762\u3002", "source-position", "\u5B9A\u4F4D\u6E90\u4F4D");
     if (!s.analysisViewed) return result("\u7ED8\u5236\u5438\u6536\u66F2\u7EBF", "Al\u3001Cu\u3001Pb\u7684\u65E0\u7247\u57FA\u51C6\u53CA\u9010\u7247\u8BB0\u5F55\u5DF2\u9F50\u3002\u67E5\u770Bln(I/I\u2080)\u2013x\u62DF\u5408\uFF0C\u03BC\u4E3A\u659C\u7387\u7EDD\u5BF9\u503C\u3002", "analysis", "\u67E5\u770B\u5438\u6536\u66F2\u7EBF\u4E0E\u03BC");
-    if (s.hv > 0) return result("\u5C06\u6559\u5B66\u9AD8\u538B\u964D\u5230\u96F6", "\u5728\u5B9E\u9A8C\u51C6\u5907\u4E2D\u5C06\u6559\u5B66\u9AD8\u538B\u8BBE\u4E3A0\uFF0C\u7136\u540E\u5173\u95ED\u8C31\u4EEA\u3002", "setup", "\u6253\u5F00\u5B9E\u9A8C\u51C6\u5907");
+    if (s.hv > 0) return result("\u5C06\u6559\u5B66\u9AD8\u538B\u964D\u5230\u96F6", "\u5728\u4EEA\u5668\u8BBE\u7F6E\u4E2D\u5C06\u6559\u5B66\u9AD8\u538B\u8BBE\u4E3A0\uFF0C\u7136\u540E\u5173\u95ED\u8C31\u4EEA\u3002", "setup", "\u6253\u5F00\u4EEA\u5668\u8BBE\u7F6E");
     if (s.power) return result("\u5173\u95ED\u8C31\u4EEA\u5E76\u6574\u7406", "\u9AD8\u538B\u5DF2\u5F52\u96F6\uFF0C\u5173\u95ED\u8C31\u4EEA\u7535\u6E90\uFF0C\u4FDD\u7559\u6D4B\u91CF\u8BB0\u5F55\u3002", "power-off", "\u5173\u95ED\u8C31\u4EEA");
     if (!s.discussion.trim()) return result("\u586B\u5199\u62A5\u544A\u8BA8\u8BBA", "\u586B\u5199\u7EDF\u8BA1\u8BEF\u5DEE\u3001\u539A\u5EA6/\u51E0\u4F55\u4E0E\u6563\u5C04\u5F71\u54CD\u53CA\u8BFE\u540E\u8BA8\u8BBA\uFF0C\u518D\u5BFC\u51FA\u81EA\u5DF1\u7684\u6570\u636E\u3002", "discussion", "\u586B\u5199\u8BEF\u5DEE\u5206\u6790\u4E0E\u8BA8\u8BBA");
-    return result("\u5FC5\u505A\u6D41\u7A0B\u5DF2\u5B8C\u6210", "\u4E09\u79CD\u6750\u6599\u3001\u56DB\u79CD\u8C31\u7279\u5F81\u3001\u66F2\u7EBF\u53CA\u8BA8\u8BBA\u4ECD\u4EE5\u5B8C\u6210\u6E05\u5355\u4E3A\u51C6\u3002\u5BFC\u51FA\u8BB0\u5F55\u540E\u7ED3\u675F\u672C\u6B21\u64CD\u4F5C\u3002", "record", "\u67E5\u770B\u5E76\u5BFC\u51FA\u6570\u636E");
+    if (!doseRegistered(s)) return result("\u767B\u8BB0\u7D2F\u8BA1\u5242\u91CF", "\u70B9\u51FB\u5242\u91CF\u4EEA\u5C4F\u5E55\uFF0C\u8BFB\u53D6\u7ED3\u675F\u503C\uFF0C\u628A\u6700\u4E0B\u65B9\u7684\u7D2F\u8BA1\u5242\u91CF\uFF08\u03BCSv\uFF09\u586B\u5165\u8BB0\u5F55\u8868\u3002", "dose-log", "\u6253\u5F00\u5242\u91CF\u8BB0\u5F55\u8868");
+    return result("\u5DF2\u767B\u8BB0\u7D2F\u8BA1\u5242\u91CF", "\u6838\u5BF9\u5B8C\u6210\u6E05\u5355\u548C\u5B9E\u9A8C\u8BB0\u5F55\uFF0C\u786E\u8BA4\u540E\u7ED3\u675F\u672C\u6B21\u5B9E\u9A8C\u3002", "end", "\u7ED3\u675F\u5B9E\u9A8C");
   }
-  if (!s.power) return result("\u5F00\u542F\u8C31\u4EEA\u7535\u6E90", "\u70B9\u51FB\u8C31\u4EEAPOWER\u5F00\u5173\uFF0C\u7136\u540E\u8C03\u8282\u6559\u5B66\u9AD8\u538B\u3002\u5DE5\u4F5C\u503C\u987B\u6309\u5B9E\u9A8C\u5BA4\u63A8\u8350\u503C\uFF1B\u6B64\u5904\u4EC5\u6A21\u62DF\u542F\u7528\u6761\u4EF6\u3002", "power", "\u5B9A\u4F4D\u8C31\u4EEA\u7535\u6E90");
-  if (s.hv <= 0) return result("\u542F\u7528\u6559\u5B66\u9AD8\u538B", "\u64CD\u4F5CHV\u65CB\u94AE\u6216\u5728\u5B9E\u9A8C\u51C6\u5907\u4E2D\u8BBE\u7F6E\u975E\u96F6\u6559\u5B66\u9AD8\u538B\uFF0C\u5F00\u59CB\u7D2F\u8BA1\u9884\u70ED\u65F6\u95F4\u3002", "setup", "\u8BBE\u7F6E\u6559\u5B66\u9AD8\u538B");
-  if (s.warm < 1200) return result("\u9884\u70ED\u81F320\u6559\u5B66\u5206\u949F", `\u5F53\u524D\u9884\u70ED ${(s.warm / 60).toFixed(1)} / 20 \u5206\u949F\uFF1B\u53EF\u5728\u5B9E\u9A8C\u51C6\u5907\u8C03\u6574\u6559\u5B66\u65F6\u95F4\u500D\u7387\uFF0C\u4E0D\u7B49\u4E8E\u5B9E\u673A\u7B49\u5F85\u65F6\u95F4\u3002`, "setup", "\u67E5\u770B\u9884\u70ED\u4E0E\u65F6\u95F4\u500D\u7387");
+  if (!s.power) return result("\u5F00\u542F\u8C31\u4EEA\u7535\u6E90", "\u70B9\u51FB\u8C31\u4EEA POWER\uFF0C\u8C03\u8282\u6559\u5B66\u9AD8\u538B\uFF0C\u9884\u70ED 20 \u6559\u5B66\u5206\u949F\u3002" + (stage ? "\u4E5F\u53EF\u5148\u5230\u9632\u62A4\u7528\u54C1\u67DC\u7A7F\u6234\u3002" : ""), "power", "\u5B9A\u4F4D\u8C31\u4EEA\u7535\u6E90");
+  if (s.hv <= 0) return result("\u542F\u7528\u6559\u5B66\u9AD8\u538B", "\u62D6\u52A8 HV \u65CB\u94AE\u542F\u7528\u6559\u5B66\u9AD8\u538B\u3002" + (stage ? "\u9884\u70ED\u671F\u95F4\u53EF\u5B8C\u6210\u7A7F\u6234\u3001\u5F00\u5242\u91CF\u4EEA\u4E0E\u53D6\u6E90\u3002" : ""), "setup", "\u8BBE\u7F6E\u6559\u5B66\u9AD8\u538B");
+  if (s.source === "CS" && !s.sourceOpen && !s.manipulating && !reviewing) return result("\u88C5\u5165\u865A\u62DF\u6E90", "\u70B9\u51FB\u53F0\u9762\u4E0A\u7684 \xB9\xB3\u2077Cs \u6E90\u6216\u4EEA\u5668\u6E90\u4F4D\uFF0C\u88C5\u5165\u865A\u62DF\u6E90\u3002", "source-position", "\u5B9A\u4F4D\u6E90\u4F4D");
+  if (s.warm < 1200) return result("\u9884\u70ED\u81F320\u6559\u5B66\u5206\u949F", `\u5F53\u524D\u9884\u70ED ${(s.warm / 60).toFixed(1)} / 20 \u5206\u949F\uFF1B\u53EF\u5728\u4EEA\u5668\u8BBE\u7F6E\u8C03\u6574\u6559\u5B66\u65F6\u95F4\u500D\u7387\uFF0C\u4E0D\u7B49\u4E8E\u5B9E\u673A\u7B49\u5F85\u65F6\u95F4\u3002`, "setup", "\u67E5\u770B\u9884\u70ED\u4E0E\u65F6\u95F4\u500D\u7387");
   if (!s.computerOn) return result("\u5F00\u542F\u91C7\u96C6\u7535\u8111", "\u70B9\u51FB\u7535\u8111\u4E3B\u673A\u7535\u6E90\u5F00\u673A\uFF0C\u518D\u70B9\u51FB\u663E\u793A\u5668\u6253\u5F00\u80FD\u8C31\u91C7\u96C6\u7A97\u53E3\u3002", "computer", "\u5B9A\u4F4D\u4E3B\u673A\u7535\u6E90");
-  if (s.source !== "CS") return result("\u9009\u62E9137Cs\u6E90", "\u672C\u5B9E\u9A8C\u91C7\u7528137Cs\u3002\u5728\u5B9E\u9A8C\u51C6\u5907\u4E2D\u9009\u62E9137Cs\u6E90\u914D\u7F6E\u3002", "setup", "\u6253\u5F00\u5B9E\u9A8C\u51C6\u5907");
+  if (s.source !== "CS") return result("\u9009\u62E9137Cs\u6E90", "\u672C\u5B9E\u9A8C\u91C7\u7528137Cs\u3002\u5728\u4EEA\u5668\u8BBE\u7F6E\u4E2D\u9009\u62E9137Cs\u6E90\u914D\u7F6E\u3002", "setup", "\u6253\u5F00\u4EEA\u5668\u8BBE\u7F6E");
+  if (s.snapshot && !s.spectrumSafetyValid) return result("\u91CD\u65B0\u91C7\u96C6\u80FD\u8C31", "\u5F53\u524D\u80FD\u8C31\u5DF2\u5931\u6548\uFF0C\u8BF7\u5728\u91C7\u96C6\u7A97\u53E3\u6E05\u9664\u65E7\u8C31\uFF0C\u518D\u91CD\u65B0\u91C7\u96C6\u3002", "monitor", "\u524D\u5F80\u91C7\u96C6\u7A97\u53E3");
   if (s.manipulating) return result("\u5148\u653E\u7A33\u5438\u6536\u7247", "\u628A\u5939\u6301\u4E2D\u7684\u7247\u653E\u5230\u63A2\u5934\u4E0B\u65B9\u7684\u7EFF\u8272\u5708\u5185\uFF0C\u6216\u6309Esc\u53D6\u6D88\u5939\u6301\uFF1B\u5939\u6301\u4E2D\u4E0D\u80FD\u91C7\u96C6\u3002", "samples", "\u67E5\u770B\u5B9E\u9A8C\u53F0");
   if (s.running) return result("\u6B63\u5728\u91C7\u96C6\u672C\u6B21\u80FD\u8C31", `${m} ${n}\u7247\uFF0C\u5DF2\u91C7\u96C6 ${s.elapsed.toFixed(1)} / ${s.duration} \u79D2\uFF1B\u8FBE\u5230\u8BBE\u5B9A\u65F6\u95F4\u540E\u81EA\u52A8\u505C\u6B62\u3002`, "monitor", "\u67E5\u770B\u6B63\u5728\u91C7\u96C6\u7684\u66F2\u7EBF");
   if (n && !s.records.some((r) => r.material === m && r.thickness === 0)) return result("\u5148\u6D4B\u8BE5\u6750\u6599\u7684\u65E0\u7247\u57FA\u51C6", `${m}\u8FD8\u6CA1\u6709I\u2080\u3002\u8BF7\u5F52\u8FD8\u6258\u76D8\u4E0A\u5168\u90E8\u7247\uFF0C\u9009\u62E9\u672C\u8F6E\u6750\u6599\uFF0C\u57280\u7247\u65F6\u91C7\u8C31\u5E76\u8BB0\u5F55\u4E00\u6B21\u3002`, "samples", "\u5F52\u8FD8\u5438\u6536\u7247");
   const missing = s.plates.find((p) => !s.thicknessReadings[`${p.material}_${p.index}`]);
   if (missing) return result("\u767B\u8BB0\u672C\u7247\u539A\u5EA6", `\u5DF2\u653E\u5165${m} ${n}\u7247\u3002\u5148\u6838\u5BF9\u767B\u8BB0\u7B2C${missing.index + 1}\u7247\u7684\u6559\u5B66\u6807\u793A\u539A\u5EA6\uFF0C\u518D\u5F00\u59CB\u672C\u6B21\u91C7\u8C31\u3002\u5386\u53F2\u53C2\u6570\u7EB8\u4E0E\u5F53\u524D\u6559\u5B66\u6837\u54C1\u4E0D\u53EF\u6DF7\u7528\u3002`, "thickness", "\u767B\u8BB0\u6240\u7F3A\u7247\u539A");
-  const acquired = s.snapshot && s.elapsed > 0;
-  const recorded = acquired && s.records.some((r) => r.config.startedAt === s.snapshot.startedAt && r.config.material === s.snapshot.material && r.config.plateCount === s.snapshot.plateCount);
   if (acquired && !recorded) {
     if (Object.keys(s.features).length < 4) return result("\u8BFB\u53D6\u56DB\u79CD\u8C31\u7279\u5F81", "\u4F9D\u6B21\u70B9\u51FB\u5168\u80FD\u5CF0\u3001\u5EB7\u666E\u987F\u8FB9\u7F18\u3001X\u5C04\u7EBF\u5CF0\u548C\u53CD\u6563\u5C04\u5CF0\u5B9A\u4F4D\u9009\u533A\uFF0C\u6838\u5BF9\u540E\u70B9\u51FB\u201C\u8BFB\u53D6\u5F53\u524D\u7279\u5F81\u201D\u3002\u8BFB\u5CF0\u524D\u52FE\u9009\u5E73\u6ED1\u663E\u793A\u3002", "features", "\u8BFB\u53D6\u5E76\u6807\u8BB0\u56DB\u79CD\u8C31\u7279\u5F81");
     if (!s.smooth) return result("\u8BFB\u5CF0\u524D\u5E73\u6ED1\u663E\u793A", "\u52FE\u9009\u5E73\u6ED1\u663E\u793A\uFF0C\u539F\u59CB\u8BA1\u6570\u4FDD\u6301\u4E0D\u53D8\u3002", "monitor", "\u524D\u5F80\u91C7\u96C6\u7A97\u53E3");
@@ -436,7 +656,7 @@ function gammaFlow(lab2) {
     return result("\u8BB0\u5F55\u672C\u6B21\u6D4B\u91CF", `${m} ${n}\u7247\uFF0C\u603B\u539A\u5EA6 ${sum(s.plates.map((p) => p.thickness)).toFixed(2)} mm\u3002\u8C31\u5DF2\u91C7\u96C6\uFF0C\u70B9\u51FB\u8BB0\u5F55\u5199\u5165\u7247\u6570\u3001\u539A\u5EA6\u3001\u51C0\u5168\u80FD\u5CF0\u9762\u79EF\u548C\u8BA1\u6570\u7387\u3002`, "save", "\u8BB0\u5F55\u672C\u6B21\u6D4B\u91CF");
   }
   if (materialComplete(s, m)) {
-    if (n) return result("\u8BE5\u6750\u6599\u5DF2\u6D4B\u5B8C", "\u5F52\u8FD8\u5168\u90E8\u5438\u6536\u7247\u540E\uFF0C\u5728\u5B9E\u9A8C\u51C6\u5907\u9009\u62E9\u4E0B\u4E00\u79CD\u5C1A\u672A\u5B8C\u6210\u7684\u6750\u6599\u3002", "samples", "\u5F52\u8FD8\u672C\u7EC4\u5438\u6536\u7247");
+    if (n) return result("\u8BE5\u6750\u6599\u5DF2\u6D4B\u5B8C", "\u5F52\u8FD8\u5168\u90E8\u5438\u6536\u7247\u540E\uFF0C\u5728\u4EEA\u5668\u8BBE\u7F6E\u9009\u62E9\u4E0B\u4E00\u79CD\u5C1A\u672A\u5B8C\u6210\u7684\u6750\u6599\u3002", "samples", "\u5F52\u8FD8\u672C\u7EC4\u5438\u6536\u7247");
     return result("\u9009\u62E9\u4E0B\u4E00\u79CD\u6750\u6599", "\u672C\u8F6E\u6750\u6599\u7684\u6570\u636E\u5DF2\u9F50\u3002\u5207\u6362\u5230\u672A\u5B8C\u6210\u7684Al\u3001Cu\u6216Pb\uFF0C\u5148\u6D4B\u65E0\u7247\u57FA\u51C6\uFF0C\u518D\u9010\u7247\u7D2F\u8BA1\u3002", "setup", "\u9009\u62E9\u672C\u8F6E\u6750\u6599");
   }
   const donePoint = s.records.some((r) => r.material === m && r.plateCount === n);
@@ -444,32 +664,67 @@ function gammaFlow(lab2) {
   return result(n ? "\u4E3A\u653E\u597D\u7684\u7247\u91CD\u65B0\u91C7\u8C31" : "\u6D4B\u91CF\u65E0\u7247\u57FA\u51C6", `${m} ${n}\u7247\uFF1B\u8BBE\u5B9A\u91C7\u96C6\u65F6\u95F4\u540E\u70B9\u51FB\u5F00\u59CB\u3002\u91C7\u96C6\u7ED3\u675F\u518D\u6846\u9009\u5B8C\u6574\u5168\u80FD\u5CF0\u5E76\u8BB0\u5F55\u3002`, "start", n ? "\u5F00\u59CB\u672C\u6B21\u91C7\u96C6" : "\u5F00\u59CB\u65E0\u7247\u57FA\u51C6\u91C7\u96C6");
 }
 var GAMMA_INSTRUCTIONS = [
-  "\u6309\u8BB2\u4E49\u8981\u6C42\u5148\u4F69\u6234\u624B\u5957\u3002\u666E\u901A\u624B\u5957\u7528\u4E8E\u9632\u63A5\u89E6\u6C61\u67D3\uFF0C\u4E0D\u80FD\u5C4F\u853D\u03B3\u5C04\u7EBF\uFF1B\u63A2\u5934\u63A5\u6536\u5C04\u7EBF\uFF0C137Cs\u653E\u5C04\u6E90\u53D1\u51FA\u5C04\u7EBF\u3002\u518D\u5F00\u542F\u8C31\u4EEAPOWER\u4E0E\u6559\u5B66\u9AD8\u538B\uFF0C\u9884\u70ED20\u6559\u5B66\u5206\u949F\u3002\u7535\u8111\u901A\u8FC7\u4E3B\u673A\u7535\u6E90\u5F00\u673A\uFF1B\u663E\u793A\u5668\u7528\u6765\u6253\u5F00\u91C7\u96C6\u7A97\u53E3\u3002\u5B9E\u9A8C\u51C6\u5907\u4E2D\u8BBE\u7F6E137Cs\u3001\u91C7\u96C6\u65F6\u95F4\u548C\u6559\u5B66\u65F6\u95F4\u500D\u7387\uFF0C\u51C6\u5907\u5B8C\u6210\u540E\u5F00\u59CB\u91C7\u96C6\u3002",
-  "\u70B9\u51FB\u5F00\u59CB\uFF0C\u7B49\u5F85\u91C7\u96C6\u7ED3\u675F\uFF1B\u52FE\u9009\u5E73\u6ED1\u663E\u793A\u3002\u56DB\u79CD\u7279\u5F81\u5728\u540C\u4E00\u5F20\u80FD\u8C31\u4E0A\u3002\u4F9D\u6B21\u70B9\u51FB\u540D\u79F0\u5B9A\u4F4D\u9009\u533A\uFF0C\u53EF\u62D6\u52A8\u8C03\u6574\uFF0C\u518D\u70B9\u51FB\u201C\u8BFB\u53D6\u5F53\u524D\u7279\u5F81\u201D\u4FDD\u5B58\u3002\u5207\u6362\u7279\u5F81\u4E0D\u4F1A\u751F\u6210\u65B0\u66F2\u7EBF\u3002\u5438\u6536\u6D4B\u91CF\u4F7F\u7528\u5B8C\u6574\u5168\u80FD\u5CF0\uFF0C\u800C\u4E0D\u662F\u53EA\u53D6\u5CF0\u9876\u5355\u9053\u3002",
-  "\u5728\u5B9E\u9A8C\u51C6\u5907\u9009\u62E9\u672C\u8F6E\u6750\u6599Al\u3001Cu\u6216Pb\u3002\u6258\u76D8\u4FDD\u63010\u7247\uFF0C\u5F00\u59CB\u91C7\u8C31\uFF0C\u7ED3\u675F\u540E\u91CD\u65B0\u6846\u9009\u5B8C\u6574\u5168\u80FD\u5CF0\u53CA\u4E24\u4FA7\u672C\u5E95\uFF0C\u70B9\u51FB\u8BB0\u5F55\uFF0C\u5F97\u5230\u8BE5\u6750\u6599\u7684I\u2080\u3002\u6BCF\u79CD\u6750\u6599\u90FD\u5148\u6D4B\u81EA\u5DF1\u7684\u65E0\u7247\u57FA\u51C6\u3002",
+  "\u6253\u5F00\u8C31\u4EEA POWER\uFF0C\u62D6\u52A8 HV \u65CB\u94AE\u542F\u7528\u6559\u5B66\u9AD8\u538B\uFF0C\u9884\u70ED 20 \u6559\u5B66\u5206\u949F\u3002\u53EF\u540C\u65F6\u6216\u63D0\u524D\u5B8C\u6210\u7A7F\u6234\u4E0E\u53D6\u6E90\u3002\u70B9\u51FB\u9632\u62A4\u7528\u54C1\u67DC\u4E2D\u7684\u9632\u62A4\u670D\u3001\u900F\u660E\u9632\u62A4\u5E3D\u548C\u624B\u5957\uFF0C\u6309\u5242\u91CF\u4EEA\u7EA2\u8272\u7535\u6E90\u952E\u5F00\u673A\uFF0C\u70B9\u51FB\u5C4F\u5E55\u53EF\u67E5\u770B\u8BFB\u6570\u3002\u6253\u5F00\u865A\u62DF\u653E\u5C04\u6E90\u67DC\uFF0C\u70B9\u51FB \xB9\xB3\u2077Cs \u6E90\u653E\u5230\u5B9E\u9A8C\u53F0\uFF0C\u518D\u5173\u597D\u67DC\u95E8\u3002\u6253\u5F00\u91C7\u96C6\u7535\u8111\u4E3B\u673A\uFF0C\u70B9\u51FB\u663E\u793A\u5668\u8FDB\u5165\u91C7\u96C6\u7A97\u53E3\uFF0C\u5728\u201C\u4EEA\u5668\u8BBE\u7F6E\u201D\u9009\u62E9 \xB9\xB3\u2077Cs \u548C\u91C7\u96C6\u65F6\u95F4\u3002",
+  "\u70B9\u51FB\u201C\u5B9A\u4F4D\u6E90\u4F4D\u201D\uFF0C\u518D\u70B9\u51FB\u53F0\u9762\u4E0A\u7684 \xB9\xB3\u2077Cs \u6E90\u6216\u4EEA\u5668\u6E90\u4F4D\u88C5\u5165\u865A\u62DF\u6E90\u3002\u70B9\u51FB\u5F00\u59CB\uFF0C\u7B49\u5F85\u91C7\u96C6\u7ED3\u675F\uFF0C\u52FE\u9009\u5E73\u6ED1\u663E\u793A\u3002\u5728\u540C\u4E00\u5F20 \xB9\xB3\u2077Cs \u8C31\u4E0A\u8FA8\u8BA4\u5168\u80FD\u5CF0\u3001\u5EB7\u666E\u987F\u8FB9\u7F18\u3001X \u5C04\u7EBF\u5CF0\u548C\u53CD\u6563\u5C04\u5CF0\u3002\u4F9D\u6B21\u70B9\u51FB\u540D\u79F0\u5B9A\u4F4D\u9009\u533A\uFF0C\u53EF\u62D6\u52A8\u8C03\u6574\uFF0C\u518D\u70B9\u51FB\u201C\u8BFB\u53D6\u5F53\u524D\u7279\u5F81\u201D\u4FDD\u5B58\u3002\u5207\u6362\u7279\u5F81\u4E0D\u4F1A\u751F\u6210\u65B0\u66F2\u7EBF\u3002\u5438\u6536\u6D4B\u91CF\u4F7F\u7528\u5B8C\u6574\u5168\u80FD\u5CF0\uFF0C\u800C\u4E0D\u662F\u53EA\u53D6\u5CF0\u9876\u5355\u9053\u3002",
+  "\u5728\u201C\u4EEA\u5668\u8BBE\u7F6E\u201D\u9009\u62E9\u672C\u8F6E\u6750\u6599 Al\u3001Cu \u6216 Pb\uFF0C\u6309\u7247\u53F7\u6838\u5BF9\u5E76\u767B\u8BB0\u5355\u7247\u539A\u5EA6\u3002\u6258\u76D8\u4FDD\u6301 0 \u7247\uFF0C\u5F00\u59CB\u91C7\u8C31\uFF0C\u7ED3\u675F\u540E\u91CD\u65B0\u6846\u9009\u5B8C\u6574\u5168\u80FD\u5CF0\u53CA\u4E24\u4FA7\u672C\u5E95\uFF0C\u70B9\u51FB\u8BB0\u5F55\uFF0C\u5F97\u5230\u8BE5\u6750\u6599\u7684I\u2080\u3002\u6BCF\u79CD\u6750\u6599\u90FD\u5148\u6D4B\u81EA\u5DF1\u7684\u65E0\u7247\u57FA\u51C6\u3002",
   "\u9009\u4E2D\u954A\u5B50\u4E00\u6B21\u540E\u53EF\u4EE5\u8FDE\u7EED\u53D6\u653E\u3002\u5939\u4E00\u7247\u653E\u5E73\u5230\u63A2\u5934\u4E0B\u65B9\uFF0C\u767B\u8BB0\u672C\u7247\u539A\u5EA6\uFF0C\u518D\u70B9\u51FB\u5F00\u59CB\u91C7\u96C6\u3002\u7B49\u5F85\u7ED3\u675F\uFF0C\u6846\u9009\u5168\u80FD\u5CF0\uFF0C\u70B9\u51FB\u8BB0\u5F55\u672C\u6B21\u6D4B\u91CF\u3002\u6BCF\u589E\u52A0\u4E00\u7247\u90FD\u91CD\u590D\u8FD9\u4E2A\u5FAA\u73AF\uFF1B\u6362\u6750\u6599\u524D\u4ECE\u6700\u4E0A\u7247\u5F00\u59CB\u5F52\u8FD8\u5168\u90E8\u7247\u3002\u7A7A\u954A\u5B50\u8DDF\u968F\u9F20\u6807\uFF0CEsc\u6216\u7A7A\u767D\u684C\u9762\u53EF\u5F52\u8FD8\u3002",
   "\u4E3B\u8868\u8BB0\u5F55\u6750\u6599\u3001\u7247\u6570\u3001\u51C0\u5168\u80FD\u5CF0\u9762\u79EF\u3001\u5355\u7247\u539A\u5EA6\u548C\u7D2F\u8BA1\u539A\u5EA6\uFF1B\u91C7\u96C6\u660E\u7EC6\u4FDD\u7559\u65F6\u95F4\u3001\u51C0\u8BA1\u6570\u7387\u53CA\u7EDF\u8BA1\u8BEF\u5DEE\u3002\u91C7\u96C6\u65F6\u95F4\u4E0D\u540C\u65F6\u4EE5\u51C0\u8BA1\u6570\u7387\u4F5CI\u3002\u6570\u636E\u5904\u7406\u4F5Cln(I/I\u2080)\u2013x\u76F4\u7EBF\u62DF\u5408\uFF0C\u659C\u7387\u7EDD\u5BF9\u503C\u4E3A\u03BC\uFF1B\u5BFC\u51FA\u81EA\u5DF1\u7684CSV\u7ED8\u56FE\uFF0C\u4E0D\u80FD\u628A\u8BB2\u4E49\u793A\u4F8B\u8BA1\u6570\u5F53\u4F5C\u672C\u6B21\u6D4B\u91CF\u3002",
-  "\u5FC5\u505A\u6750\u6599\u4E3AAl\u3001Cu\u3001Pb\uFF0C\u94A2\u5757\u53EA\u4F5C\u6269\u5C55\uFF0C\u4E0D\u589E\u52A0\u5FC5\u505A\u8D1F\u62C5\u3002\u5B8C\u6210\u540E\u5F52\u8FD8\u7247\u7EC4\uFF0C\u9AD8\u538B\u5F52\u96F6\u3001\u5173\u95ED\u8C31\u4EEA\uFF0C\u586B\u5199\u8BEF\u5DEE\u5206\u6790\u548C\u6559\u5E08\u5E03\u7F6E\u7684\u8BFE\u540E\u8BA8\u8BBA\u5E76\u5BFC\u51FA\u8BB0\u5F55\u3002"
+  "\u5FC5\u505A\u6750\u6599\u4E3AAl\u3001Cu\u3001Pb\uFF0C\u94A2\u5757\u53EA\u4F5C\u6269\u5C55\uFF0C\u4E0D\u589E\u52A0\u5FC5\u505A\u8D1F\u62C5\u3002\u5B8C\u6210\u540E\u5F52\u8FD8\u7247\u7EC4\uFF0C\u70B9\u51FB\u4EEA\u5668\u6E90\u4F4D\u628A\u865A\u62DF\u6E90\u53D6\u56DE\u53F0\u9762\uFF0C\u5C06\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u95ED\u8C31\u4EEA\u3002\u70B9\u51FB\u5242\u91CF\u4EEA\u5C4F\u5E55\uFF0C\u9009\u62E9\u201C\u8BFB\u53D6\u7ED3\u675F\u503C\u201D\uFF0C\u628A\u6700\u4E0B\u65B9\u7684\u7D2F\u8BA1\u5242\u91CF\uFF08\u03BCSv\uFF09\u586B\u5165\u8BB0\u5F55\u8868\u3002\u767B\u8BB0\u540E\u53EF\u786E\u8BA4\u7ED3\u675F\u5B9E\u9A8C\u3002\u5982\u9700\u8865\u6D4B\uFF0C\u5148\u6062\u590D\u76D1\u6D4B\uFF0C\u8865\u6D4B\u7ED3\u675F\u540E\u91CD\u65B0\u8BFB\u53D6\u5E76\u767B\u8BB0\u3002\u53F3\u952E\u70B9\u51FB\u9632\u62A4\u7528\u54C1\u67DC\u7684\u7A7A\u4F4D\u53EF\u9010\u4EF6\u8131\u4E0B\uFF0C\u89E6\u5C4F\u53EF\u957F\u6309\u3002\u586B\u5199\u8BEF\u5DEE\u5206\u6790\u548C\u8BFE\u540E\u8BA8\u8BBA\u5E76\u5BFC\u51FA\u8BB0\u5F55\u3002"
 ];
 
 // src/relativity-course.js
-var RELATIVITY_STEPS = [
-  ["\u95EA\u70C1\u8BA1\u6570\u5668\u80FD\u91CF\u5B9A\u6807"],
-  ["\u03B2\u7C92\u5B50\u7684\u52A8\u80FD\u4E0E\u52A8\u91CF\u6D4B\u91CF"],
-  ["\u8BA1\u7B97\u03B2\u7C92\u5B50\u7684\u52A8\u80FD"],
-  ["\u8BA1\u7B97\u03B2\u7C92\u5B50\u7684\u52A8\u91CF"],
-  ["\u4F5C\u56FE"],
-  ["\u5B9E\u9A8C\u8981\u6C42\u4E0E\u5206\u6790\u8BA8\u8BBA"]
-];
+var RELATIVITY_PREPARATION = "\u8FDB\u5165\u5B9E\u9A8C\u5BA4\u540E\u53EF\u4EE5\u76F4\u63A5\u64CD\u4F5C\u5B9E\u9A8C\u53F0\u3001\u68C0\u67E5\u63A5\u7EBF\u6216\u524D\u5F80\u9632\u62A4\u7528\u54C1\u67DC\u3002\u88C5\u5165\u865A\u62DF\u6E90\u524D\u9700\u5B8C\u6210\u7A7F\u6234\u3001\u76D1\u6D4B\u4E0E\u53D6\u6E90\u3002\u8BB2\u4E49\u7B2C 5 \u9875\u56FE 4 \u4E2D\uFF0C\u53F3\u4FA7\u662F \u03B3 \u6E90\u5B9A\u6807\u5668\uFF0C\u5DE6\u4FA7\u662F \u03B2 \u7535\u5B50\u6E90\u3002\u4EFF\u771F\u6309\u6240\u9009\u6838\u7D20\u533A\u5206\u4E24\u5904\u6E90\u4F4D\u3002\u900F\u660E\u7F69\u9ED8\u8BA4\u6253\u5F00\u3002\u53D6\u653E\u865A\u62DF\u6E90\u6216\u79FB\u52A8\u63A2\u6D4B\u5668\u524D\uFF0C\u987B\u505C\u6B62\u91C7\u96C6\u5E76\u6253\u5F00\u900F\u660E\u7F69\u3002\u5B9E\u7269\u9632\u62A4\u4E0E\u64CD\u4F5C\u4EE5\u5B66\u6821\u5B9E\u9A8C\u5BA4\u89C4\u7A0B\u548C\u6559\u5E08\u6307\u5BFC\u4E3A\u51C6\u3002";
 var RELATIVITY_REQUIREMENTS = [
-  { page: 6, reference: "\xA73.1 \u7B2C1\u6B65\uFF1Bp6\u20138\uFF1B\xA74.4 p15", record: "137Cs\u76840.184\u30010.662 MeV\u53CA60Co\u76841.170\u30011.330 MeV\u5BF9\u5E94\u5CF0\u4F4DCH\uFF1B\u62DF\u5408\u622A\u8DDDa\u548C\u659C\u7387b\u3002", result: "\u5F97\u5230\u672C\u6B21\u91C7\u96C6\u7684E=a+bCH\u5B9A\u6807\u66F2\u7EBF\uFF0C\u4E0D\u6284\u7528\u88681\u793A\u4F8B\u9053\u5740\u3002", operate: "\u5148\u68C0\u67E5\u9632\u62A4\u7F69\u4E0E\u63A5\u7EBF\uFF0C\u5728\u5B9E\u9A8C\u51C6\u5907\u4E2D\u5F00\u542F\u6559\u5B66\u4E3B\u673A\u5E76\u8BBE\u7F6E\u9AD8\u538B\u3001\u7C97\u8C03\u548C\u7EC6\u8C03\uFF1B\u5B9E\u673A\u9AD8\u538B\u6309\u5B9E\u9A8C\u5BA4\u63A8\u8350\u503C\uFF0C\u8BB2\u4E49\u672A\u7ED9\u56FA\u5B9A\u5DE5\u4F5C\u7535\u538B\u3002\u70B9\u51FB\u7535\u8111\u4E3B\u673A\u7535\u6E90\u5F00\u673A\uFF0C\u518D\u70B9\u51FB\u663E\u793A\u5668\u8FDB\u5165512\u9053\u8109\u51B2\u5E45\u5EA6\u5206\u6790\uFF08PHA\uFF09\u91C7\u96C6\u3002\u91C7\u96C6137Cs\u8C31\uFF0C\u5206\u522B\u6846\u90090.184 MeV\u53CD\u6563\u5C04\u5CF0\u548C0.662 MeV\u5149\u7535\u5CF0\uFF0C\u9010\u4E00\u6DFB\u52A0\u5B9A\u6807\u70B9\uFF1B\u505C\u6B62\u5E76\u5173\u95ED\u5F53\u524D\u865A\u62DF\u6E90\u540E\u5207\u636260Co\uFF0C\u91C7\u96C6\u5E76\u9009\u53D61.170\u30011.330 MeV\u4E24\u4E2A\u5149\u7535\u5CF0\u3002\u56DB\u70B9\u7528\u6700\u5C0F\u4E8C\u4E58\u6CD5\u62DF\u5408E=a+bCH\u3002\u88681\u53CAa=\u22120.0337\u3001b\u22480.0044\u4EC5\u4E3A\u8BB2\u4E49\u793A\u4F8B\uFF1B\u9AD8\u538B\u6216\u589E\u76CA\u53D8\u5316\u540E\u987B\u91CD\u65B0\u5B9A\u6807\u3002" },
-  { page: 8, reference: "\xA73.1 \u7B2C2\u6B65 p8\uFF1B\xA74.1 p9\u201310\uFF1B\xA74.4 p16", record: "B\uFF08T\uFF09\u3001\u6E90\u5750\u6807x\u2080\uFF08cm\uFF09\u3001\u5CF0\u4F4DCH\u3001\u63A2\u6D4B\u5668\u72ED\u7F1D\u53F3\u7F18\u5750\u6807x\uFF08cm\uFF09\u4E0E\u95F4\u8DDD\u0394x=x\u2212x\u2080=2R\uFF1B\u8BB0\u5F557\u7EC4\u6D4B\u91CF\u3002", result: "\u5728\u4E0D\u540C\u4F4D\u7F6E\u83B7\u5F97\u03B2\u8C31\u53CA\u5BF9\u5E94\u5750\u6807\uFF0C\u6A21\u578B\u6307\u9488\u3001\u8BFB\u6570\u7A97\u53E3\u548C\u8BB0\u5F55\u4E00\u81F4\u3002", operate: "\u5B9A\u6807\u5B8C\u6210\u540E\uFF0C\u505C\u6B62\u91C7\u96C6\u5E76\u5173\u95ED\u5F53\u524D\u865A\u62DF\u6E90\uFF0C\u518D\u5207\u636290Sr\u201390Y \u03B2\u6E90\u3002\u6309\u8BB2\u4E49\u5C06\u771F\u7A7A\u76D2\u7F6E\u4E8E\u78C1\u573A\u533A\u57DF\u5E76\u62BD\u771F\u7A7A\uFF1B\u672C\u7248\u771F\u7A7A\u76D2\u5DF2\u5B89\u88C5\uFF0C\u64CD\u4F5C\u6CF5\u5F00\u5173\u540E\u663E\u5F0F\u786E\u8BA4\u7406\u60F3\u771F\u7A7A\u6559\u5B66\u6761\u4EF6\uFF0C\u4E0D\u663E\u793A\u865A\u6784\u538B\u529B\u3002\u68C0\u67E5\u9632\u62A4\u7F69\u5C31\u4F4D\uFF0C\u6E90\u4E0E\u8BA1\u6570\u5668\u72ED\u7F1D\u90E8\u5E94\u5782\u76F4\u5E95\u677F\uFF0C\u72ED\u7F1D\u63A8\u83503\u20134 mm\u3002\u5404\u9009\u5B9A\u4F4D\u7F6E\u91C7\u8C31\u5E76\u8BB0\u5F55\u5CF0\u4F4D\u4E0Ex\uFF1Bx\u6309\u72ED\u7F1D\u53F3\u7F18\u5B9A\u4E49\uFF0C\u4E0D\u80FD\u628Ax\u76F4\u63A5\u5F53\u4F5C\u6E90\u2014\u63A2\u5934\u95F4\u8DDD\u3002\u8BB2\u4E49\u53EA\u5199\u4E1D\u6746\u4F20\u52A8\u548C\u79FB\u52A8\u63A2\u6D4B\u5668\uFF0C\u672A\u5199\u63A7\u5236\u5165\u53E3\uFF0C\u4F9D\u7528\u6237\u8981\u6C42\u6682\u4E0D\u5F00\u653E\u8C03\u4F4D\u4EA4\u4E92\uFF1B\u70B9\u51FB\u6A21\u578B\u6807\u5C3A\u4EC5\u770B\u8BFB\u6570\uFF0C\u591A\u4F4D\u7F6E\u6D4B\u91CF\u76EE\u524D\u5F85\u8BE5\u64CD\u4F5C\u6838\u5B9E\uFF0C\u4E0D\u80FD\u6807\u4E3A\u5B8C\u6574\u53EF\u505A\u3002" },
-  { page: 8, reference: "\xA73.1 \u7B2C3\u6B65 p8\uFF1B\xA74.2 p12\u201314\uFF1B\xA74.3 p15", record: "Ek\u3001E\u2080\u3001Em\u3001Es\u53CA\u0394Ek\u3001\u0394E\u2080\u3001\u0394Em\u3001\u0394Es\uFF0C\u5355\u4F4D\u5747\u4E3AMeV\uFF1B\u6CE8\u660E\u4FEE\u6B63\u4F9D\u636E\u3002", result: "\u628A\u63A2\u6D4B\u5668\u6D4B\u5F97\u52A8\u80FD\u4E0E\u94DD\u819C\u3001\u5851\u6599\u819C\u4FEE\u6B63\u540E\u7684\u5404\u7EA7\u80FD\u91CF\u5206\u522B\u4FDD\u5B58\u3002", operate: "\u7531\u5B9A\u6807\u8BA1\u7B97\u63A2\u6D4B\u52A8\u80FDEk=a+bCH\u3002\u6309220 \u03BCm\u94DD\u819C\u6559\u5B66\u6761\u4EF6\uFF0C\u7531\u88683\u5206\u6BB5\u63D2\u503C\u5F97E\u2080\uFF0C\u6216\u7528\u5F0F4.9\uFF1AE\u2080=0.1165+0.9519Ek+0.0180Ek\xB2\u3002\u5851\u6599\u819C\u5728\u5165\u76D2\u3001\u51FA\u76D2\u5404\u7A7F\u8D8A\u4E00\u6B21\uFF0C\u5206\u522B\u6062\u590D\u78C1\u573A\u4E2D\u52A8\u80FDEm\u548C\u6E90\u4E2D\u52A8\u80FDEs\uFF1B\u88684\u53CD\u67E5\u4E0E\u6309\u5F0F4.10\u6B63\u6587\u987A\u5E8F\u8BA1\u7B97\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u6DF7\u7528\u3002\u8BB2\u4E49\u5BF9\u7A97\u819C\u6750\u6599\u7684\u63CF\u8FF0\u4E0D\u4E00\u81F4\uFF0C\u5206\u522B\u63D0\u5230Be\u7A97\u548C\u94DD\u819C\uFF1B\u88684\u5165\u5C04/\u51FA\u5C04\u5B9A\u4E49\u4E0E\u5F0F4.10\u5E94\u7528\u65B9\u5411\u4E5F\u6709\u77DB\u76FE\uFF0C\u89C1\u8BB2\u4E49\u6570\u636E\u8868\uFF0C\u9700\u6559\u5E08\u786E\u8BA4\u3002\u8868\u683C\u6A21\u5F0F\u4E0D\u5916\u63A8\u3002\u0394Ek=|b|\u0394CH\uFF1B\u5728\u6BCF\u70B9\u8BA1\u6570\u7EA62000\u4EE5\u4E0A\u7684\u6761\u4EF6\u4E0B\u53D6\u0394CH=0.5\u9053\uFF0C\u4F4E\u7EDF\u8BA1\u91CF\u8BB0\u5F55\u5E94\u6CE8\u660E\u6761\u4EF6\u672A\u6EE1\u8DB3\uFF0C\u4E0D\u80FD\u5F53\u4F5C\u5DF2\u8FBE\u8BE5\u7CBE\u5EA6\u3002" },
-  { page: 8, reference: "\xA73.1 \u7B2C4\u6B65 p8\uFF1B\xA74.1 p9\u201312\uFF1B\xA74.3 p14\u201315", record: "\u5E73\u5747\u573A\u3001\u7B49\u6548\u573A\u5206\u522B\u8BA1\u7B97pc\uFF08MeV\uFF09\u53CA\u5DF2\u6709\u7684\u0394pc\uFF1B\u4FDD\u7559B\u6216\u6CBF\u8F68\u8FF9\u78C1\u573A\u6570\u636E\u6765\u6E90\u3002", result: "\u540C\u4E00\u7EC4\u4F4D\u7F6E\u4E0E\u539F\u59CB\u8C31\u5206\u522B\u5F97\u5230\u4E24\u79CD\u52A8\u91CF\u5904\u7406\u7ED3\u679C\uFF1B\u7F3A\u5C11\u5B9E\u6D4B\u78C1\u573A\u8D44\u6599\u65F6\u660E\u786E\u6807\u6CE8\u3002", operate: "\u5148\u7528R=|x\u2212x\u2080|/2\u3001p=eBR\u8BA1\u7B97\u5E73\u5747\u573A\u8FD1\u4F3C\uFF1BB\u4EE5T\u3001R\u4EE5m\u4EE3\u5165\uFF0Cpc\u7528MeV\u8868\u793A\u3002\u7B49\u6548\u573A\u63091/B_eff=(1/2)\u222B\u2080^\u03C0 sin\u03B8/B(\u03B8)d\u03B8\uFF0C\u518D\u7528p=eB_eff\u0394x/2\uFF1B\u8BB2\u4E49\u5EFA\u8BAE\u6CBF\u534A\u5706\u7EA6\u6BCF10 mm\u53D6\u6837\u3002\u9010\u4F4D\u7F6E\u5BFC\u5165\u6559\u5E08\u7684\u6CBF\u8F68\u8FF9\u78C1\u573A\u6570\u636E\u540E\u91CD\u65B0\u91C7\u96C6\uFF0C\u6216\u663E\u5F0F\u91C7\u7528\u6807\u660E\u975E\u5B9E\u6D4B\u7684\u5747\u5300\u573A\u6559\u5B66\u7B97\u4F8B\uFF0C\u4E0D\u80FD\u628A\u88683\u3001\u88684\u5F53\u6210\u78C1\u573A\u8868\u3002\u4E24\u79CD\u65B9\u6CD5\u5206\u522B\u4FDD\u5B587\u7EC4\u4F4D\u7F6E\u3002\u5E73\u5747\u573A\u6309\u5F0F4.11\u4F30\u8BA1\u0394pc/pc=\u0394B/B+\u0394R/R\uFF0C\u8BB2\u4E49\u53D6\u0394B/B=0.5%\u3001\u0394R=0.5 mm\uFF1B\u5BFC\u5165\u6CD5\u6CA1\u6709\u539F\u59CB\u8BEF\u5DEE\u65F6\u4E0D\u8865\u9020\u0394pc\u3002\u5F84\u8FF9\u6CD5\u53EF\u4F5C\u4E3A\u65B9\u6CD5\u6BD4\u8F83\uFF0C\u53EF\u5BFC\u5165x\u2013pc\u8868\u7EBF\u6027\u63D2\u503C\uFF0C\u5C1A\u672A\u590D\u73B0\u5B9E\u9645\u78C1\u573A\u5F84\u8FF9\u6C42\u89E3\uFF1B\u975E\u771F\u7A7A\u52A8\u91CF\u5904\u7406\u4E0D\u80FD\u76F4\u63A5\u5957\u7528\u771F\u7A7A\u7684\u5E73\u5747\u573A/\u7B49\u6548\u573A\u6CD5\u3002" },
-  { page: 8, reference: "\xA73.1 \u7B2C5\u6B65 p8\uFF1B\xA74.5 \u7B2C2\u9879 p16\uFF1B\u5F0F1.6\u30011.7", record: "\u540C\u56FE\u7684\u5B9E\u9A8C\u70B9\u3001\u7ECF\u5178\u7406\u8BBA\u66F2\u7EBF\u3001\u76F8\u5BF9\u8BBA\u7406\u8BBA\u66F2\u7EBF\u3001\u4E09\u6B21\u591A\u9879\u5F0F\u7ECF\u9A8C\u66F2\u7EBF\u3001\u5750\u6807\u5355\u4F4D\u53CA\u8BEF\u5DEE\u68D2\u3002", result: "\u5B66\u751F\u4F7F\u7528\u76F8\u5173\u8F6F\u4EF6\u72EC\u7ACB\u5B8C\u6210\u7ED8\u56FE\u4E0E\u62DF\u5408\uFF1B\u7F51\u9875\u9884\u89C8\u53EA\u7528\u4E8E\u6838\u5BF9\u3002", operate: "\u5BFC\u51FA\u81EA\u5DF1\u7684\u6D4B\u91CFCSV\uFF0C\u5728\u76F8\u5173\u8BA1\u7B97\u673A\u8F6F\u4EF6\u4E2D\u4EE5pc\uFF08MeV\uFF09\u4E3A\u6A2A\u8F74\u3001\u52A8\u80FD\uFF08MeV\uFF09\u4E3A\u7EB5\u8F74\uFF0C\u5C06\u5B9E\u9A8C\u70B9\u4E0E\u7ECF\u5178Ek=(pc)\xB2/(2\xD70.511)\u3001\u76F8\u5BF9\u8BBAEk=\u221A[(pc)\xB2+0.511\xB2]\u22120.511\u753B\u5728\u540C\u56FE\uFF0C\u5E76\u7528\u4E09\u6B21\u591A\u9879\u5F0F\u62DF\u5408\u5B9E\u9A8C\u70B9\u8FDB\u884C\u6BD4\u8F83\u3002\u7F51\u9875\u6BD4\u8F83\u7684\u662F\u78C1\u573A\u4E2D\u4FEE\u6B63\u52A8\u80FDEm\uFF0C\u8BB0\u5F55\u4E2D\u7684Ek\u662F\u63A2\u6D4B\u5668\u8BFB\u51FA\u7684\u672A\u4FEE\u6B63\u503C\uFF0C\u4F5C\u62A5\u544A\u65F6\u5E94\u6CE8\u660E\u4E24\u8005\u533A\u522B\u53CA\u4FEE\u6B63\u65B9\u5F0F\u3002\u56DB\u4E2A\u4E0D\u540C\u52A8\u91CF\u70B9\u53EF\u8BA1\u7B97\u4E09\u6B21\u62DF\u5408\uFF0C\u4E0D\u80FD\u56E0\u6B64\u4EE3\u66FF\u8BB2\u4E497\u7EC4\u6570\u636E\u8981\u6C42\u3002\u5B8C\u6210\u72EC\u7ACB\u7ED8\u56FE\u540E\u5728\u6570\u636E\u5904\u7406\u7A97\u53E3\u81EA\u884C\u786E\u8BA4\uFF1B\u8BE5\u786E\u8BA4\u4EC5\u4E3A\u5B66\u751F\u58F0\u660E\uFF0C\u4E0D\u4EE3\u8868\u6559\u5E08\u5BA1\u6838\u3002" },
-  { page: 16, reference: "\xA74.3\u20134.5 p14\u201316\uFF1B\xA7\u4E94 p17\u4E3A\u9009\u505A", record: "\u5B8C\u6574\u5B9A\u6807\u8868\u30017\u7EC4\u6D4B\u91CF\u53CA\u8BEF\u5DEE\u3001\u72EC\u7ACB\u7ED8\u56FE\u7ED3\u679C\u3001\u504F\u5DEE\u539F\u56E0\u3001\u6539\u8FDB\u8BBE\u60F3\u3001p\u4E0E\u0394x\u8FD1\u4F3C\u8BA8\u8BBA\u3002", result: "\u6309\u56DB\u9879\u5B9E\u9A8C\u8981\u6C42\u6574\u7406\u62A5\u544A\uFF1B\u4E09\u9879\u7814\u7A76\u8BFE\u9898\u5355\u72EC\u5217\u4E3A\u9009\u505A\u3002", operate: "\u6838\u5BF9\u5B9A\u6807\u8868\u4E0E\u6D4B\u91CF\u8868\uFF0C\u8BF4\u660E\u5CF0\u4F4D\u7EDF\u8BA1\u8BEF\u5DEE\u3001\u5B9A\u6807\u7EBF\u6027\u5916\u63A8\u3001\u4F4D\u7F6E/\u72ED\u7F1D\u5B9A\u4F4D\u3001\u819C\u4FEE\u6B63\u548C\u78C1\u573A\u4E0D\u5747\u5300\u7B49\u56E0\u7D20\uFF1B\u5206\u6790\u6570\u636E\u76F8\u5BF9\u7406\u8BBA\u7684\u504F\u5DEE\u5E76\u63D0\u51FA\u6539\u8FDB\u65B9\u6CD5\uFF0C\u8BA8\u8BBA\u80FD\u5426\u66F4\u51C6\u786E\u786E\u5B9Ap\u4E0E\u0394x\u7684\u5173\u7CFB\u3002\u586B\u5199\u8BB0\u5F55\u7A97\u53E3\u7684\u62A5\u544A\u8BA8\u8BBA\u5E76\u5BFC\u51FA\u6570\u636E\uFF0C\u72EC\u7ACB\u7ED8\u56FE\u9700\u81EA\u884C\u786E\u8BA4\uFF0C\u4E0D\u4EE5\u6253\u5F00\u7F51\u9875\u56FE\u4EE3\u66FF\u5B8C\u6210\u3002\u9009\u505A\uFF1A\u8BBA\u8BC1\u72ED\u7F1D\u5B9A\u4F4D\u4E0E\u534A\u5706\u805A\u7126\u6210\u50CF\uFF1B\u8BA8\u8BBA\u79FB\u8D70\u771F\u7A7A\u76D2\u53CA\u975E\u771F\u7A7A\u6D4B\u91CF\uFF1B\u8BBE\u8BA1\u5355\u80FD\u03B2\u4E0E\u7269\u8D28\u76F8\u4E92\u4F5C\u7528\u7814\u7A76\uFF08\u5982\u94DD\u819C\u5438\u6536\uFF09\u3002\u8FD9\u4E9B\u9009\u505A\u4E0D\u8BA1\u5165\u5FC5\u505A\u5B8C\u6210\u72B6\u6001\u3002\u6D4B\u91CF\u7ED3\u675F\u5173\u95ED\u865A\u62DF\u6E90\u3001\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u673A\u662F\u5E73\u53F0\u6536\u5C3E\u64CD\u4F5C\uFF0C\u5B9E\u9A8C\u5185\u5BB9\u4E2D\u672A\u628A\u5B83\u53E6\u5217\u4E3A\u5B9E\u9A8C\u6B65\u9AA4\u3002" }
+  {
+    title: "\u7A7F\u6234\u3001\u76D1\u6D4B\u4E0E\u53D6\u6E90",
+    reference: "\u4EFF\u771F\u5B9E\u9A8C\u51C6\u5907",
+    tip: "\u53EF\u5148\u68C0\u67E5\u63A5\u7EBF\u3002\u7A7F\u6234\u4E09\u4EF6\u9632\u62A4\u7528\u54C1\uFF0C\u5F00\u542F\u5242\u91CF\u4EEA\uFF0C\u518D\u5F00\u67DC\u53D6\u51FA\u865A\u62DF \xB9\xB3\u2077Cs \u6E90\u5E76\u5173\u95E8\u3002",
+    record: "\u9632\u62A4\u670D\u3001\u900F\u660E\u9632\u62A4\u5E3D\u3001\u624B\u5957\u3001\u521D\u59CB\u7D2F\u8BA1\u5242\u91CF\uFF08\u03BCSv\uFF09\u3001\u53D6\u6E90\u4E0E\u5173\u95E8\u8BB0\u5F55\u3002",
+    result: "\u5242\u91CF\u4EEA\u663E\u793A\u76D1\u6D4B\u4E2D\uFF0C\u63A5\u7EBF\u68C0\u67E5\u5B8C\u6210\u3002",
+    operate: "\u5728\u201C\u4EEA\u5668\u8BBE\u7F6E\u201D\u4E2D\u786E\u8BA4\u63A5\u7EBF\uFF0C\u4E5F\u53EF\u5148\u7A7F\u6234\u3002\u5206\u522B\u70B9\u51FB\u9632\u62A4\u7528\u54C1\u67DC\u4E2D\u7684\u9632\u62A4\u670D\u3001\u900F\u660E\u9632\u62A4\u5E3D\u548C\u624B\u5957\uFF0C\u6309\u5242\u91CF\u4EEA\u7684\u7EA2\u8272\u7535\u6E90\u952E\u5F00\u673A\uFF0C\u70B9\u51FB\u5C4F\u5E55\u53EF\u67E5\u770B\u8BFB\u6570\u3002\u8BB0\u5F55\u8868\u81EA\u52A8\u4FDD\u5B58\u8D77\u59CB\u65F6\u95F4\u548C\u6A21\u62DF\u7D2F\u8BA1\u503C\u3002\u6253\u5F00\u865A\u62DF\u653E\u5C04\u6E90\u67DC\uFF0C\u70B9\u51FB\u67DC\u5185\u6807\u6709 \xB9\xB3\u2077Cs \u7684\u6A21\u578B\uFF0C\u53D6\u81F3\u53F0\u9762\u540E\u5173\u597D\u67DC\u95E8\u3002"
+  },
+  {
+    title: "\u56DB\u70B9\u80FD\u91CF\u5B9A\u6807",
+    reference: "\u8BB2\u4E49\u7B2C 6\u20138 \u9875 \xB7 \u8868 1",
+    tip: "\u6253\u5F00\u900F\u660E\u7F69\uFF0C\u5728\u53F3\u4FA7 \u03B3 \u5B9A\u6807\u5668\u88C5\u5165 Cs \u6E90\u91C7\u8C31\uFF0C\u53D6\u51FA\u540E\u6362 Co \u6E90\u518D\u91C7\u8C31\u3002\u6846\u9009\u56DB\u4E2A\u5DF2\u77E5\u5CF0\uFF0C\u62DF\u5408 E = a + b\xB7CH\u3002",
+    record: "0.184\u30010.662\u30011.170\u30011.330 MeV \u5BF9\u5E94\u7684\u9053\u5740 CH\uFF0C\u622A\u8DDD a \u4E0E\u659C\u7387 b\u3002",
+    result: "\u5F97\u5230\u672C\u6B21\u4EFF\u771F\u7684\u5B9A\u6807\u66F2\u7EBF\u3002",
+    operate: "\u5728\u201C\u4EEA\u5668\u8BBE\u7F6E\u201D\u5F00\u542F\u6559\u5B66\u4E3B\u673A\uFF0C\u6309\u8BFE\u7A0B\u8BBE\u7F6E\u6559\u5B66\u9AD8\u538B\u548C\u589E\u76CA\u3002\u9009 \xB9\xB3\u2077Cs\uFF0C\u6253\u5F00\u900F\u660E\u7F69\uFF0C\u70B9\u51FB\u201C\u5B9A\u4F4D\u6E90\u4F4D\u201D\uFF0C\u518D\u70B9\u51FB\u53F0\u9762\u4E0A\u7684\u865A\u62DF\u6E90\u6216\u53F3\u4FA7 \u03B3 \u5B9A\u6807\u5668\u88C5\u5165\u3002\u6253\u5F00\u91C7\u96C6\u7535\u8111\uFF0C\u5728\u80FD\u8C31\u91C7\u96C6\u7A97\u53E3\u5F00\u59CB\u91C7\u8C31\u3002\u505C\u6B62\u540E\u62D6\u52A8\u6846\u9009\u5355\u4E2A\u5CF0\uFF0C\u5305\u542B\u4E24\u4FA7\u534A\u9AD8\u4F4D\u7F6E\u3002\u9009\u62E9\u5BF9\u5E94\u80FD\u91CF\uFF0C\u70B9\u51FB\u201C\u6DFB\u52A0\u5B9A\u6807\u70B9\u201D\u3002\u4F9D\u6B21\u8BFB\u53D6 0.184 MeV \u53CD\u6563\u5C04\u5CF0\u4E0E 0.662 MeV \u5149\u7535\u5CF0\u3002\u70B9\u51FB\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u5728\u201C\u4EEA\u5668\u8BBE\u7F6E\u201D\u4E2D\u5207\u6362\u4E3A \u2076\u2070Co\uFF0C\u518D\u6B21\u88C5\u5165\uFF0C\u91CD\u65B0\u91C7\u96C6\u5E76\u6DFB\u52A0 1.170\u30011.330 MeV \u4E24\u4E2A\u5149\u7535\u5CF0\u3002\u70B9\u51FB\u201C\u62DF\u5408\u5B9A\u6807\u201D\u3002\u8868 1 \u9053\u5740\u4EC5\u4F9B\u53C2\u8003\uFF0C\u6539\u53D8\u589E\u76CA\u6216\u5DE5\u4F5C\u9AD8\u538B\u9700\u91CD\u65B0\u5B9A\u6807\u3002"
+  },
+  {
+    title: "\u9010\u70B9\u91C7\u96C6 \u03B2 \u80FD\u8C31",
+    reference: "\u8BFE\u5802\u89C6\u9891 \xB7 \u6807\u5C3A\u3001\u8BFB\u5CF0\u4E0E\u6362\u70B9\uFF0C\u8BB2\u4E49\u7B2C 8\u300116 \u9875",
+    tip: "\u53D6\u51FA\u5B9A\u6807\u6E90\uFF0C\u8BBE\u7F6E\u771F\u7A7A\u6761\u4EF6\u5E76\u5728\u5DE6\u4FA7\u88C5\u5165 \u03B2 \u6E90\u3002\u6BCF\u6B21\u6362\u70B9\u91CD\u65B0\u91C7\u8C31\uFF0C\u6846\u9009 \u03B2 \u5CF0\uFF0C\u4FDD\u5B58\u4E24\u79CD\u65B9\u6CD5\u7684\u8BB0\u5F55\u3002",
+    record: "7 \u4E2A\u4F4D\u7F6E\u7684 x\u3001x\u2080\u3001\u5CF0\u4F4D CH \u548C\u5CF0\u9876\u8BA1\u6570\u3002",
+    result: "\u6BCF\u4E2A\u4F4D\u7F6E\u6709\u72EC\u7ACB\u91C7\u96C6\u7684\u80FD\u8C31\uFF0C\u5CF0\u4F4D\u4E0E\u5BF9\u5E94\u6807\u5C3A\u8BFB\u6570\u4E00\u81F4\u3002",
+    operate: "\u505C\u6B62\u5B9A\u6807\u91C7\u96C6\uFF0C\u6253\u5F00\u900F\u660E\u7F69\uFF0C\u70B9\u51FB\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u5F53\u524D\u865A\u62DF\u6E90\uFF0C\u518D\u5207\u6362\u4E3A \u2079\u2070Sr\u2013\u2079\u2070Y \u03B2\u3002\u771F\u7A7A\u76D2\u5728\u6A21\u578B\u4E2D\u5DF2\u5B89\u88C5\uFF0C\u5F00\u542F\u4EFF\u771F\u6CF5\u5E76\u786E\u8BA4\u771F\u7A7A\u6559\u5B66\u6761\u4EF6\u3002\u6838\u5BF9\u72ED\u7F1D\u8BBE\u7F6E\uFF08\u8BB2\u4E49\u5EFA\u8BAE 3\u20134 mm\uFF0C\u72ED\u7F1D\u90E8\u4E0E\u5E95\u677F\u5782\u76F4\uFF09\u3002\u9009\u7528\u6807\u660E\u975E\u5B9E\u6D4B\u7684\u5747\u5300\u573A\u7B97\u4F8B\u6216\u5BFC\u5165\u8BE5\u4F4D\u7F6E\u7684\u6559\u5E08\u6570\u636E\u3002\u70B9\u51FB\u53F0\u9762\u4E0A\u7684\u865A\u62DF\u6E90\u6216\u5DE6\u4FA7 \u03B2 \u6E90\u4F4D\u88C5\u5165 \u03B2 \u6E90\u3002\u505C\u91C7\u5E76\u4FDD\u6301\u900F\u660E\u7F69\u6253\u5F00\uFF0C\u5DE6\u53F3\u62D6\u52A8\u63A2\u6D4B\u5668\u6216\u5728\u4E0B\u62C9\u6846\u9009\u62E9\u6D4B\u91CF\u70B9\u3002\u70B9\u51FB\u6A21\u578B\u6807\u5C3A\uFF0C\u5BF9\u7167\u7EA2\u7EBF\u6838\u5BF9\u72ED\u7F1D\u53F3\u7F18\u5750\u6807 x\u3002\u91C7\u8C31\u540E\u6846\u9009\u5CF0\uFF0C\u6838\u5BF9\u9053\u5740\u4E0E\u8BA1\u6570\uFF0C\u5728\u201C\u5B9E\u9A8C\u8BB0\u5F55\u201D\u4E2D\u5206\u522B\u9009\u62E9\u5E73\u5747\u573A\u4E0E\u7B49\u6548\u573A\uFF0C\u9488\u5BF9\u540C\u4E00\u539F\u59CB\u8C31\u5404\u8BB0\u5F55\u4E00\u6B21\u3002\u518D\u6362\u70B9\u3001\u91CD\u65B0\u91C7\u96C6\uFF0C\u5B8C\u6210 7 \u4E2A\u4F4D\u7F6E\u3002"
+  },
+  {
+    title: "\u4FEE\u6B63\u52A8\u80FD\u4E0E\u8BA1\u7B97\u52A8\u91CF",
+    reference: "\u8BB2\u4E49\u7B2C 8\u201316 \u9875 \xB7 \u8868 3\u3001\u8868 4",
+    tip: "\u6838\u5BF9\u819C\u4FEE\u6B63\u7ED3\u679C\uFF0C\u7528\u540C\u4E00\u7EC4\u4F4D\u7F6E\u5206\u522B\u6838\u7B97\u5E73\u5747\u573A\u548C\u7B49\u6548\u573A\u52A8\u91CF\u3002",
+    record: "Ek\u3001E\u2080\u3001Em\u3001Es\u3001pc\uFF08MeV\uFF09\u3001\u5404\u7EA7\u8BEF\u5DEE\u548C\u78C1\u573A\u6570\u636E\u6765\u6E90\u3002",
+    result: "\u5E73\u5747\u573A\u3001\u7B49\u6548\u573A\u5404\u4FDD\u5B58 7 \u4E2A\u4F4D\u7F6E\u7684\u5904\u7406\u7ED3\u679C\u3002",
+    operate: "\u7528 Ek = a + b\xB7CH \u6C42\u63A2\u6D4B\u52A8\u80FD\u3002\u6309\u8868 3 \u6821\u6B63\u94DD\u819C\u635F\u5931\u5F97\u5230 E\u2080\uFF0C\u518D\u6309\u8868 4 \u53CD\u67E5\u4E24\u6B21\u5851\u6599\u819C\u635F\u5931\uFF0C\u5206\u522B\u6062\u590D\u78C1\u573A\u4E2D\u52A8\u80FD Em \u4E0E\u6E90\u4E2D\u52A8\u80FD Es\u3002\u8868\u683C\u6A21\u5F0F\u4E0D\u5916\u63A8\uFF0C\u7ECF\u9A8C\u5F0F\u4E0E\u67E5\u8868\u7ED3\u679C\u5206\u5F00\u4FDD\u5B58\u3002\u4EE5 \u0394x = x \u2212 x\u2080\u3001R = |\u0394x|/2 \u5206\u522B\u7528\u5E73\u5747\u78C1\u573A\u548C\u7B49\u6548\u78C1\u573A\u8BA1\u7B97 p = eBR\u3002\u67E5\u770B\u6D4B\u91CF\u8868\u4E2D\u7684\u8BEF\u5DEE\u4F30\u8BA1\u3002\u5CF0\u9876\u5355\u9053\u8BA1\u6570\u4E0D\u8DB3 2000 \u65F6\uFF0C\xB10.5 \u9053\u7684\u5BFB\u5CF0\u8BEF\u5DEE\u4EC5\u4E3A\u5047\u8BBE\u3002"
+  },
+  {
+    title: "\u7ED8\u5236\u5E76\u6BD4\u8F83\u66F2\u7EBF",
+    reference: "\u8BB2\u4E49\u7B2C 8\u300116 \u9875 \xB7 \u52A8\u91CF\u4E0E\u52A8\u80FD\u5173\u7CFB\u56FE",
+    tip: "\u5BFC\u51FA CSV \u72EC\u7ACB\u7ED8\u56FE\uFF0C\u6BD4\u8F83\u7ECF\u5178\u3001\u76F8\u5BF9\u8BBA\u4E0E\u4E09\u6B21\u62DF\u5408\u66F2\u7EBF\uFF0C\u5728\u5B9E\u9A8C\u8BB0\u5F55\u4E2D\u8BA8\u8BBA\u504F\u5DEE\u3002",
+    record: "\u5B9E\u9A8C\u70B9\u3001\u7406\u8BBA\u66F2\u7EBF\u3001\u62DF\u5408\u66F2\u7EBF\u4E0E\u8BEF\u5DEE\u68D2\uFF0C\u504F\u5DEE\u5206\u6790\u548C\u6539\u8FDB\u8BBE\u60F3\u3002",
+    result: "\u6838\u5BF9\u7F51\u9875\u9884\u89C8\uFF0C\u5E76\u5728\u72EC\u7ACB\u7ED8\u56FE\u540E\u81EA\u884C\u786E\u8BA4\u3002",
+    operate: "\u5728\u201C\u5B9E\u9A8C\u8BB0\u5F55\u201D\u5BFC\u51FA CSV\uFF0C\u4F7F\u7528\u81EA\u5DF1\u7684 7 \u7EC4\u6570\u636E\u72EC\u7ACB\u7ED8\u56FE\u3002\u6A2A\u8F74\u4E3A pc\uFF0C\u7EB5\u8F74\u4E3A\u78C1\u573A\u4E2D\u7684\u4FEE\u6B63\u52A8\u80FD Em\uFF0C\u5355\u4F4D\u5747\u4E3A MeV\u3002\u540C\u56FE\u7ED8\u5236\u7ECF\u5178\u66F2\u7EBF (pc)\xB2/(2\xD70.511) \u4E0E\u76F8\u5BF9\u8BBA\u66F2\u7EBF \u221A[(pc)\xB2+0.511\xB2]\u22120.511\uFF0C\u5E76\u4F5C\u4E09\u6B21\u591A\u9879\u5F0F\u62DF\u5408\u3002\u5728\u201C\u7ED8\u56FE\u4E0E\u62DF\u5408\u201D\u6838\u5BF9\u540E\u52FE\u9009\u72EC\u7ACB\u7ED8\u56FE\u786E\u8BA4\u3002\u5728\u201C\u5B9E\u9A8C\u8BB0\u5F55\u201D\u4E2D\u5206\u6790\u4EFF\u771F\u6D4B\u91CF\u70B9\u4E0E\u4E24\u79CD\u7406\u8BBA\u66F2\u7EBF\u7684\u504F\u5DEE\uFF0C\u63D0\u51FA\u6539\u8FDB\u8BBE\u60F3\uFF0C\u5E76\u8BA8\u8BBA\u5982\u4F55\u66F4\u51C6\u786E\u5730\u786E\u5B9A p \u4E0E \u0394x \u7684\u5173\u7CFB\u3002"
+  },
+  {
+    title: "\u53D6\u51FA\u6E90\u3001\u5173\u673A\u4E0E\u5242\u91CF\u767B\u8BB0",
+    reference: "\u8BFE\u5802\u89C6\u9891 \xB7 \u8F90\u5C04\u5242\u91CF\u8BB0\u5F55\u8868",
+    tip: "\u70B9\u51FB\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u5173\u95ED\u4EFF\u771F\u6CF5\uFF0C\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u95ED\u6559\u5B66\u4E3B\u673A\u3002\u8BFB\u53D6\u5242\u91CF\u4EEA\u6700\u4E0B\u65B9\u7684\u7D2F\u8BA1\u503C\uFF0C\u586B\u8868\u540E\u7ED3\u675F\u5B9E\u9A8C\u3002",
+    record: "\u7ED3\u675F\u65F6\u95F4\u3001\u7ED3\u675F\u7D2F\u8BA1\u5242\u91CF\uFF08\u03BCSv\uFF09\u3002",
+    result: "\u767B\u8BB0\u503C\u4E0E\u5242\u91CF\u4EEA\u7684\u7D2F\u8BA1\u503C\u4E00\u81F4\uFF0C\u8BB0\u5F55\u53EF\u968F\u672C\u6B21\u5B9E\u9A8C\u63D0\u4EA4\u3002",
+    operate: "\u786E\u8BA4\u6D4B\u91CF\u8BB0\u5F55\u5DF2\u4FDD\u5B58\uFF0C\u505C\u6B62\u91C7\u96C6\u5E76\u6253\u5F00\u900F\u660E\u7F69\uFF0C\u70B9\u51FB\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u5173\u95ED\u4EFF\u771F\u6CF5\uFF0C\u5C06\u6559\u5B66\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u95ED\u6559\u5B66\u4E3B\u673A\u3002\u70B9\u51FB\u5242\u91CF\u4EEA\u5C4F\u5E55\uFF0C\u5728\u7A97\u53E3\u4E2D\u9009\u62E9\u201C\u8BFB\u53D6\u7ED3\u675F\u503C\u201D\u3002\u5C06\u6700\u4E0B\u65B9\u7D2F\u8BA1\u503C\u586B\u5165\u8F90\u5C04\u5242\u91CF\u8BB0\u5F55\u8868\uFF0C\u6838\u5BF9\u5355\u4F4D\u4E3A \u03BCSv\u3002\u4E0A\u4E24\u884C\u662F\u77AC\u65F6\u548C\u5E73\u5747\u5242\u91CF\u7387\uFF0C\u5355\u4F4D\u4E3A \u03BCSv/h\u3002\u53F3\u952E\u70B9\u51FB\u9632\u62A4\u7528\u54C1\u67DC\u7684\u7A7A\u4F4D\u53EF\u9010\u4EF6\u8131\u4E0B\uFF0C\u89E6\u5C4F\u53EF\u957F\u6309\u3002\u767B\u8BB0\u540E\u70B9\u51FB\u201C\u7ED3\u675F\u5B9E\u9A8C\u201D\u3002\u8865\u6D4B\u65F6\u5148\u6062\u590D\u76D1\u6D4B\uFF0C\u91CD\u65B0\u7A7F\u6234\u548C\u88C5\u6E90\u3002\u8865\u6D4B\u7ED3\u675F\u540E\u91CD\u65B0\u8BFB\u53D6\u5E76\u767B\u8BB0\u3002"
+  }
 ];
-var RELATIVITY_PREPARATION = "\u5B9E\u9A8C\u524D\u6838\u5BF9\u78C1\u8C31\u4EEA\u3001NaI(Tl)\u95EA\u70C1\u63A2\u6D4B\u5668\u3001512\u9053\u80FD\u8C31\u4EEA\u3001\u771F\u7A7A\u76D2/\u673A\u68B0\u6CF5\u53CA\u7535\u8111\u7684\u8FDE\u63A5\uFF0C\u9632\u62A4\u7F69\u4FDD\u6301\u5C31\u4F4D\u3002\u8BB2\u4E49\u6CA1\u6709\u89C4\u5B9A\u672C\u5B9E\u9A8C\u9884\u70ED20\u5206\u949F\uFF0C\u4E5F\u672A\u7ED9\u56FA\u5B9A\u5DE5\u4F5C\u9AD8\u538B\uFF1B\u4E0D\u5957\u7528\u03B3\u5438\u6536\u5B9E\u9A8C\u7684\u8981\u6C42\u3002\u5B9E\u673A\u4E3B\u673A\u9762\u677F\u3001\u6CF5\u9600\u53CA\u6ED1\u53F0\u63A7\u5236\u65B9\u5F0F\u5F85\u5B9E\u9A8C\u5BA4\u89C4\u7A0B\u786E\u8BA4\u3002";
+var RELATIVITY_STEPS = RELATIVITY_REQUIREMENTS.map(({ title }) => [title]);
 var RELATIVITY_OPTIONAL = [
   "\u89C2\u5BDF\u72ED\u7F1D\u5B9A\u4F4D\u65B9\u5F0F\uFF0C\u7ED3\u5408\u534A\u5706\u805A\u7126\u03B2\u78C1\u8C31\u4EEA\u7684\u6210\u50CF\u539F\u7406\u89E3\u91CA\uFF0C\u5E76\u8BBE\u8BA1\u9A8C\u8BC1\u5B9E\u9A8C\u3002",
   "\u8BA8\u8BBA\u79FB\u8D70\u771F\u7A7A\u76D2\u540E\u03B2\u80FD\u8C31\u7684\u53D8\u5316\uFF0C\u5224\u65AD\u975E\u771F\u7A7A\u5B9E\u9A8C\u7684\u53EF\u884C\u6027\u53CA\u6240\u9700\u5904\u7406\u65B9\u6CD5\u3002",
@@ -482,9 +737,410 @@ var RELATIVITY_DISCUSSION = [
   "\u8BA8\u8BBAp\u4E0E\u0394x\u5173\u7CFB\u4E2D\u7684\u8FD1\u4F3C\uFF0C\u4EE5\u53CA\u66F4\u51C6\u786E\u786E\u5B9A\u4E24\u8005\u5173\u7CFB\u7684\u65B9\u6CD5\u3002"
 ];
 
+// src/ppe-pointer.js
+var gloveSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="36" viewBox="0 0 32 36">
+  <defs>
+    <linearGradient id="latex" x1="0" y1="0" x2=".85" y2="1">
+      <stop stop-color="#fff"/><stop offset=".52" stop-color="#e0f4ff"/><stop offset="1" stop-color="#76b4dd"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#194462" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#latex)" d="M10.8 30c-.3-2-1.4-3.5-3.1-5.3L2.3 18c-1.9-2.9 1.1-5.4 3.5-3.3L9 18 8.6 4.5c-.1-4.3 5-4.3 5.1-.1l.5 9.4v-2.6c.1-3.6 4.8-3.6 5 .1l.2 3.4v-2.1c.3-3.2 4.7-3 4.8.4v3.2l.1-1.5c.3-2.9 4.6-2.7 4.6.8v5.2c0 4.1-2.5 6.3-2.8 9.4Z"/>
+    <path d="M10 29.4q7.4 1.4 16.7 0l.2 4.4q-8.7 1.6-17.1 0Z" fill="#6da7d1"/>
+    <path d="M12 31.7q7 1 12.8-.1M11 4.6l.3 9" stroke="#fff" stroke-width="1.2"/>
+    <path d="M9 18.2q4.1 1.8 4.5 5.6m2.1-4.5q4.3-1.7 8.2 0" fill="none" stroke="#689cbb" stroke-width="1"/>
+  </g>
+</svg>`;
+var gloveIcon = "data:image/svg+xml," + encodeURIComponent(gloveSvg);
+var gloveCursor = 'url("' + gloveIcon + '") 11 2, ';
+var labels = { suit: "\u8131\u4E0B\u9632\u62A4\u670D", visor: "\u6458\u4E0B\u9632\u62A4\u5E3D", gloves: "\u6458\u4E0B\u624B\u5957" };
+function bindPpePointer(canvas, { pick, get, onPart: onPart2, locked, cancel }) {
+  const controller = new AbortController();
+  const capture = { capture: true, signal: controller.signal };
+  const menu = document.createElement("div");
+  menu.className = "glove-context-menu";
+  menu.hidden = true;
+  const button = document.createElement("button");
+  button.type = "button";
+  menu.append(button);
+  document.body.append(menu);
+  let worn = false, fallback = "grab", gesture = null, timer2;
+  function paint2() {
+    canvas.dataset.gloves = worn ? "worn" : "off";
+    canvas.style.cursor = (worn ? gloveCursor : "") + fallback;
+  }
+  function close() {
+    clearTimeout(timer2);
+    gesture = null;
+    menu.hidden = true;
+  }
+  function keyAt(event) {
+    const s = get();
+    if (locked() || s.sessionEnded) return;
+    const role = pick(event)?.role;
+    if (!role?.startsWith("wear-")) return;
+    const key = role.slice(5);
+    if (Object.hasOwn(labels, key) && s.ppe?.[key]) return key;
+  }
+  function show(event, key) {
+    cancel();
+    button.textContent = labels[key];
+    button.dataset.remove = key;
+    (document.fullscreenElement || document.body).append(menu);
+    menu.hidden = false;
+    const offset = (at, size, limit) => Math.max(4, at + size + 10 <= limit ? at + 6 : at - size - 6) + "px";
+    menu.style.left = offset(event.clientX, menu.offsetWidth, innerWidth);
+    menu.style.top = offset(event.clientY, menu.offsetHeight, innerHeight);
+    button.focus({ preventScroll: true });
+  }
+  button.onclick = () => {
+    const key = button.dataset.remove;
+    if (menu.hidden) return;
+    close();
+    if (!locked() && !get().sessionEnded && get().ppe?.[key]) onPart2("remove-" + key);
+  };
+  document.addEventListener("pointerdown", (event) => {
+    if (menu.contains(event.target)) return;
+    close();
+    const touch = event.pointerType === "touch";
+    if (event.target !== canvas || (touch ? !event.isPrimary : event.button !== 2)) return;
+    const key = keyAt(event);
+    if (!key) return;
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, key, touch };
+    if (touch) timer2 = setTimeout(() => {
+      if (keyAt(event) === key) show(event, key);
+    }, 550);
+  }, capture);
+  document.addEventListener("pointermove", (event) => {
+    if (gesture?.id === event.pointerId && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 6) close();
+  }, capture);
+  document.addEventListener("pointerup", (event) => {
+    if (gesture?.id !== event.pointerId) return;
+    clearTimeout(timer2);
+    const { touch, key, x, y } = gesture;
+    gesture = null;
+    if (!touch && Math.hypot(event.clientX - x, event.clientY - y) <= 6 && keyAt(event) === key) show(event, key);
+  }, capture);
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault(), capture);
+  canvas.addEventListener("pointercancel", close, capture);
+  canvas.addEventListener("wheel", close, capture);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !menu.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+  }, capture);
+  window.addEventListener("resize", close, capture);
+  window.addEventListener("blur", close, { signal: controller.signal });
+  document.addEventListener("fullscreenchange", close, capture);
+  paint2();
+  return {
+    update(s) {
+      if (worn !== !!s.gloves) {
+        worn = !!s.gloves;
+        paint2();
+      }
+      if (!menu.hidden && (locked() || s.sessionEnded || !s.ppe?.[button.dataset.remove])) close();
+    },
+    move(hit, held) {
+      const next = held ? "grabbing" : hit ? "pointer" : "grab";
+      if (next !== fallback) {
+        fallback = next;
+        paint2();
+      }
+    },
+    dispose() {
+      close();
+      controller.abort();
+      menu.remove();
+      delete canvas.dataset.gloves;
+      canvas.style.removeProperty("cursor");
+    }
+  };
+}
+
+// src/scene-preparation.js
+var stations = { bench: "\u5B9E\u9A8C\u53F0", ppe: "\u7A7F\u6234\u533A", dose: "\u5242\u91CF\u4EEA", cabinet: "\u653E\u5C04\u6E90\u67DC", source: "\u6E90\u4F4D" };
+var sources = { CS: "\xB9\xB3\u2077Cs", CO: "\u2076\u2070Co", BETA: "\u03B2", NA: "\xB2\xB2Na" };
+function sourceStatus(s) {
+  const position = sourcePosition(s).label;
+  if (s.source === "BG") return "\u672C\u5E95\u6D4B\u91CF \xB7 \u4E0D\u88C5\u6E90";
+  if (!s.csTaken) return "\u5C1A\u672A\u4ECE\u67DC\u5185\u53D6\u6E90";
+  if (s.cabinetOpen) return "\u5DF2\u53D6\u51FA \xB7 \u5F85\u5173\u67DC";
+  if (s.kind === "relativity" && s.cover && !s.running && !s.dose?.endedAt && !s.sessionEnded) return s.sourceOpen ? "\u5DF2\u88C5\u6E90 \xB7 \u6253\u5F00\u900F\u660E\u7F69\u540E\u53EF\u53D6\u6E90\u6216\u79FB\u52A8\u63A2\u6D4B\u5668" : "\u8BF7\u5148\u6253\u5F00\u900F\u660E\u7F69\u518D\u88C5\u6E90";
+  if (s.sourceOpen) return sources[s.source] + " \u5DF2\u88C5\u5165" + position + (s.running ? " \xB7 \u6B63\u5728\u91C7\u96C6" : " \xB7 \u70B9\u51FB\u53D6\u51FA");
+  if (s.dose?.endedAt || s.sessionEnded) return "\u5DF2\u53D6\u51FA \xB7 \u76D1\u6D4B\u5DF2\u7ED3\u675F";
+  if (!isDoseOn(s)) return "\u5242\u91CF\u4EEA\u5DF2\u5173\u673A \xB7 \u518D\u6B21\u88C5\u6E90\u524D\u8BF7\u5F00\u673A";
+  if (preparationStage(s) === "ppe") return "\u5DF2\u53D6\u51FA \xB7 \u518D\u6B21\u88C5\u5165\u524D\u8BF7\u7A7F\u6234\u9F50\u5168";
+  if (s.kind === "relativity" && !s.safetyChecked) return "\u5DF2\u53D6\u51FA \xB7 \u8BF7\u5728\u4EEA\u5668\u8BBE\u7F6E\u4E2D\u68C0\u67E5\u63A5\u7EBF";
+  if (s.source === "BETA" && !s.calibration) return "\u5DF2\u53D6\u51FA \xB7 \u88C5\u5165 \u03B2 \u6E90\u524D\u8BF7\u5B8C\u6210\u56DB\u70B9\u5B9A\u6807";
+  if (s.source === "BETA" && (!s.pump || !s.vacuumAssumption)) return "\u5DF2\u53D6\u51FA \xB7 \u88C5\u5165 \u03B2 \u6E90\u524D\u8BF7\u786E\u8BA4\u771F\u7A7A\u6761\u4EF6";
+  return sources[s.source] + " \u5DF2\u53D6\u51FA \xB7 \u70B9\u51FB" + position + "\u88C5\u5165";
+}
+function createScenePreparation({ application, lab: lab2, scene: scene2, wm: wm2, act: act2, open: open2, message: message2 }) {
+  const guide = document.createElement("div");
+  guide.className = "station-guide";
+  guide.innerHTML = '<div class="station-links" role="group" aria-label="\u5B9A\u4F4D\u5B9E\u9A8C\u533A\u57DF"></div>';
+  application.querySelector(".window-taskbar").append(guide);
+  const nav = guide.querySelector(".station-links");
+  const readout = application.querySelector("#source-status");
+  const buttons = {};
+  for (const [key, name] of Object.entries(stations)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.station = key;
+    button.dataset.short = { bench: "\u53F0\u9762", ppe: "\u7A7F\u6234", dose: "\u5242\u91CF", cabinet: "\u6E90\u67DC", source: "\u6E90\u4F4D" }[key];
+    button.setAttribute("aria-label", "\u5B9A\u4F4D" + name);
+    const label = document.createElement("span");
+    label.textContent = name;
+    button.append(label);
+    button.onclick = () => visit2(key);
+    nav.append(button);
+    buttons[key] = button;
+  }
+  function visit2(key) {
+    if (!wm2.isOpen("scene")) wm2.open("scene");
+    scene2.visitStation(key === "bench" ? null : key);
+  }
+  const glove = document.createElement("img");
+  glove.src = gloveIcon;
+  glove.alt = "\u624B\u5957\u5DF2\u6234";
+  glove.className = "worn-glove";
+  let previous;
+  function update() {
+    const s = lab2.s;
+    const count = Object.keys(equipment).filter((key) => s.ppe?.[key]).length;
+    const done = { ppe: count === 3, dose: isDoseOn(s), cabinet: s.csTaken && !s.cabinetOpen };
+    const status = sourceStatus(s);
+    const signature = [count, s.gloves, done.dose, done.cabinet, status, s.sessionEnded].join("/");
+    if (signature === previous) return;
+    previous = signature;
+    for (const [key, complete] of Object.entries(done)) {
+      const detail = key === "dose" ? complete ? "\u5DF2\u5F00\u673A" : "\u672A\u5F00\u673A" : complete ? "\u5DF2\u5B8C\u6210" : key === "ppe" ? `\u5DF2\u7A7F\u6234 ${count}/3` : "\u672A\u5B8C\u6210";
+      const button = buttons[key];
+      button.title = `\u5B9A\u4F4D${stations[key]} \xB7 ${detail}` + (key === "ppe" ? " \xB7 \u53F3\u952E\u6216\u957F\u6309\u53EF\u8131\u4E0B" : "");
+      button.setAttribute("aria-label", button.title);
+      button.dataset.done = String(complete);
+    }
+    buttons.ppe.querySelector("span").textContent = done.ppe ? stations.ppe : `\u7A7F\u6234\u533A ${count}/3`;
+    if (s.gloves) buttons.ppe.prepend(glove);
+    else glove.remove();
+    buttons.source.title = "\u5B9A\u4F4D\u6E90\u4F4D \xB7 " + status;
+    buttons.source.dataset.mounted = String(!!s.sourceOpen);
+    if (readout.textContent !== status) readout.textContent = status;
+    guide.hidden = !!s.sessionEnded;
+  }
+  function interact(role) {
+    const s = lab2.s;
+    if (role?.startsWith("wear-")) {
+      const key = role.slice(5);
+      act2(role);
+      if (s.ppe?.[key]) message2("\u5DF2\u7A7F\u6234" + equipment[key]);
+    } else if (["remove-suit", "remove-visor", "remove-gloves"].includes(role)) {
+      const key = role.slice(7);
+      act2(role);
+      if (!s.ppe?.[key]) message2(equipment[key] + "\u5DF2\u653E\u56DE");
+    } else if (role === "dose-button") {
+      act2(dosePowerAction(s));
+    } else if (role === "dose" || role === "dose-sheet") open2("dose");
+    else if (role === "cabinet-door") {
+      if (s.cabinetOpen) {
+        act2("cabinet-close");
+        if (!s.cabinetOpen && s.csTaken) message2("\u865A\u62DF\u6E90\u5DF2\u53D6\u51FA\uFF0C\u67DC\u95E8\u5DF2\u5173");
+      } else act2("cabinet-open");
+    } else if (role === "take-cs") act2("take-cs");
+    else if (role === "mounted-source" || ["source-slot", "beta-slot"].includes(role) && s.sourceOpen) {
+      act2("remove-source", role);
+      if (!s.sourceOpen) message2("\u5DF2\u4ECE\u6E90\u4F4D\u53D6\u51FA\uFF0C\u865A\u62DF\u6E90\u5DF2\u653E\u56DE\u53F0\u9762\u3002");
+    } else if (["cs-tray", "source-slot", "beta-slot"].includes(role)) {
+      if (s.sourceOpen) message2("\u6E90\u4F4D\u5DF2\u6709\u865A\u62DF\u6E90\u3002\u70B9\u51FB\u6E90\u4F4D\u53EF\u53D6\u51FA\u3002");
+      else {
+        act2("place-source", role);
+        if (s.sourceOpen) message2(sources[s.source] + " \u5DF2\u88C5\u5165" + sourcePosition(s).label);
+      }
+    } else return false;
+    return true;
+  }
+  return { update, visit: visit2, interact };
+}
+
+// src/dose-panel.js
+var timeLabel = (iso) => iso ? new Date(iso).toLocaleString("zh-CN", { hour12: false }) : "\u2014";
+var targets = {
+  ppe: "\u5B9A\u4F4D\u7A7F\u6234\u533A",
+  cabinet: "\u5B9A\u4F4D\u653E\u5C04\u6E90\u67DC",
+  source: "\u5B9A\u4F4D\u6E90\u4F4D",
+  bench: "\u5B9A\u4F4D\u5B9E\u9A8C\u53F0",
+  stop: "\u505C\u6B62\u91C7\u96C6",
+  cover: "\u6253\u5F00\u900F\u660E\u7F69",
+  pump: "\u5173\u95ED\u4EFF\u771F\u6CF5",
+  hv: "\u6559\u5B66\u9AD8\u538B\u5F52\u96F6"
+};
+function readingGuide(s) {
+  if (!isDoseOn(s)) return ["meter", "\u8BF7\u5148\u5F00\u542F\u5242\u91CF\u4EEA\u3002"];
+  if (!preparationDone(s)) {
+    if (preparationStage(s) === "ppe") return ["ppe", "\u8BF7\u5148\u7A7F\u6234\u9632\u62A4\u670D\u3001\u9632\u62A4\u5E3D\u548C\u624B\u5957\u3002"];
+    return ["cabinet", s.csTaken ? "\u8BF7\u5148\u5173\u597D\u653E\u5C04\u6E90\u67DC\u3002" : "\u8BF7\u5148\u53D6\u51FA\u865A\u62DF\u6E90\u5E76\u5173\u597D\u67DC\u95E8\u3002"];
+  }
+  const [target, reason] = doseReadRequirement(s);
+  if (target === "hv" && (s.snapshot || s.calPoints.length)) {
+    const cleared = s.calPoints.length ? "\u5F53\u524D\u8C31\u548C\u5B9A\u6807" : "\u5F53\u524D\u8C31";
+    return [target, reason + "\u5F52\u96F6\u5C06\u6E05\u7A7A" + cleared + "\uFF0C\u8BF7\u5148\u4FDD\u5B58\u6D4B\u91CF\u3002"];
+  }
+  return [target, reason];
+}
+function createDosePanel(wm2, lab2, { open: open2, act: act2, endSession: endSession2, visit: visit2, resetHV }) {
+  const { body } = wm2.create("dose", "\u4EFF\u771F\u5242\u91CF\u4EEA", `
+    <div class="dose-layout">
+      <div class="dose-meter" aria-label="\u6A21\u62DF\u5242\u91CF\u4EEA\u663E\u793A\u5C4F">
+        <div><span>\u77AC\u65F6\u503C\u3000\u03BCSv/h</span><strong id="dose-rate"></strong></div>
+        <div><span>\u5E73\u5747\u503C\u3000\u03BCSv/h</span><strong id="dose-average"></strong></div>
+        <div><span>\u7D2F\u8BA1\u503C\u3000\u03BCSv</span><strong id="dose-total"></strong></div>
+      </div>
+      <div class="dose-controls">
+        <div class="dose-heading">
+          <strong id="dose-status" role="status"></strong>
+          <button id="dose-power" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10M6.5 5a9 9 0 1 0 11 0"/></svg>
+            <span></span>
+          </button>
+        </div>
+        <p id="dose-instruction" role="status"></p>
+        <button id="dose-locate" type="button">\u5B9A\u4F4D\u5242\u91CF\u4EEA</button>
+        <button id="dose-setup">\u524D\u5F80\u4EEA\u5668\u8BBE\u7F6E</button>
+        <button id="dose-read" class="primary" aria-describedby="dose-instruction">\u8BFB\u53D6\u7ED3\u675F\u503C</button>
+        <button id="dose-resume">\u6062\u590D\u76D1\u6D4B\u5E76\u7EE7\u7EED\u5B9E\u9A8C</button>
+      </div>
+    </div>
+    <form id="dose-form" novalidate>
+      <table><caption>\u8F90\u5C04\u5242\u91CF\u8BB0\u5F55\u8868</caption>
+        <tbody>
+          <tr><th>\u5F00\u59CB\u65F6\u95F4</th><td id="dose-begin"></td></tr>
+          <tr><th>\u7ED3\u675F\u65F6\u95F4</th><td id="dose-end"></td></tr>
+          <tr><th>\u5F00\u59CB\u7D2F\u8BA1\u5242\u91CF</th><td id="dose-initial"></td></tr>
+          <tr><th><label for="dose-input">\u7ED3\u675F\u7D2F\u8BA1\u5242\u91CF</label></th>
+            <td><input type="number" id="dose-input" min="0" step="0.01" inputmode="decimal" required autocomplete="off" aria-describedby="dose-feedback" placeholder="\u8BFB\u8868\u586B\u5199"> \u03BCSv</td></tr>
+        </tbody>
+      </table>
+      <div class="dose-actions">
+        <span id="dose-feedback" role="status"></span>
+        <button class="primary" id="dose-save" type="submit">\u767B\u8BB0\u7D2F\u8BA1\u5242\u91CF</button>
+        <button class="primary" id="dose-finish" type="button">\u7ED3\u675F\u5B9E\u9A8C</button>
+      </div>
+    </form>
+  `, { width: 460, height: 526, left: 24, top: 12, minWidth: 300 });
+  const get = (id) => body.querySelector("#dose-" + id);
+  const power = get("power");
+  power.onclick = () => act2(dosePowerAction(lab2.s));
+  const input = get("input"), feedback = get("feedback");
+  const switchWindow = (id) => {
+    wm2.close("dose");
+    open2(id);
+  };
+  get("locate").onclick = () => visit2("dose");
+  const instruction = get("instruction"), next = get("setup");
+  next.onclick = (event) => {
+    const [target] = readingGuide(lab2.s);
+    if (event.detail > 1 || !target || target !== next.dataset.action) return;
+    if (target === "hv") resetHV();
+    else if (["stop", "pump", "power", "cover"].includes(target)) act2(target);
+    else visit2(target);
+  };
+  get("read").onclick = () => {
+    const [target, reason] = readingGuide(lab2.s);
+    if (reason) {
+      instruction.textContent = "\u6682\u65F6\u65E0\u6CD5\u8BFB\u6570\u3002" + reason;
+      instruction.classList.add("dose-warning");
+      (target === "meter" ? power : next).focus();
+      return;
+    }
+    act2("dose-read");
+    if (lab2.s.dose?.endedAt) input.focus();
+  };
+  get("resume").onclick = () => {
+    act2("dose-resume");
+    if (lab2.s.dose?.endedAt) return;
+    input.value = "";
+    input.removeAttribute("aria-invalid");
+    feedback.textContent = "";
+    switchWindow("setup");
+  };
+  get("form").onsubmit = (event) => {
+    event.preventDefault();
+    if (lab2.s.sessionEnded || !lab2.s.dose?.endedAt || doseRegistered(lab2.s)) return;
+    if (input.valueAsNumber !== lab2.s.dose.endUSv) {
+      feedback.textContent = "\u8BF7\u6838\u5BF9\u4EEA\u8868\u4E0B\u65B9\u7684\u7D2F\u8BA1\u503C\uFF08\u03BCSv\uFF09\u3002";
+      input.setAttribute("aria-invalid", "true");
+      input.focus();
+      input.select();
+      return;
+    }
+    act2("dose-record", input.valueAsNumber);
+    if (doseRegistered(lab2.s)) get("finish").focus();
+  };
+  input.oninput = () => {
+    input.removeAttribute("aria-invalid");
+    feedback.textContent = "";
+  };
+  get("finish").onclick = endSession2;
+  let lastDisplay;
+  return function renderDose2() {
+    const s = lab2.s, d = s.dose, on = isDoseOn(s), read = !!d?.endedAt, done = doseRegistered(s);
+    const status = s.sessionEnded ? "\u5DF2\u7ED3\u675F" : !d ? "\u672A\u5F00\u673A" : !on ? "\u5DF2\u5173\u673A" : done ? "\u5DF2\u767B\u8BB0" : read ? "\u5F85\u767B\u8BB0" : "\u76D1\u6D4B\u4E2D";
+    const total = d ? accumulatedDose(d).toFixed(2) : "\u2014";
+    const [target, blocker] = d && !read && !s.sessionEnded ? readingGuide(s) : [];
+    const key = [status, total, on, d?.startedAt, d?.endedAt, done, target, blocker].join("/");
+    if (lastDisplay === key) return;
+    lastDisplay = key;
+    power.hidden = power.disabled = !!s.sessionEnded;
+    power.lastElementChild.textContent = on ? "\u5173\u673A" : "\u5F00\u673A";
+    power.title = on ? "\u5173\u95ED\u5242\u91CF\u4EEA\uFF0C\u4FDD\u7559\u7D2F\u8BA1\u503C" : "\u5F00\u542F\u5242\u91CF\u4EEA";
+    body.dataset.dosePower = on ? "on" : "off";
+    get("status").textContent = status;
+    get("rate").textContent = get("average").textContent = on ? RATE_USV_H.toFixed(2) : "\u2014";
+    get("total").textContent = total;
+    if (instruction.dataset.reason !== (blocker || "")) {
+      instruction.dataset.reason = blocker || "";
+      instruction.classList.remove("dose-warning");
+      instruction.textContent = blocker || "";
+    }
+    get("locate").hidden = on || read || s.sessionEnded;
+    next.hidden = !target || target === "meter";
+    next.dataset.action = target || "";
+    next.textContent = target === "power" ? s.kind === "gamma" ? "\u5173\u95ED\u8C31\u4EEA\u7535\u6E90" : "\u5173\u95ED\u6559\u5B66\u4E3B\u673A" : targets[target] || "";
+    get("read").hidden = !d || read || s.sessionEnded;
+    get("resume").hidden = !read || s.sessionEnded;
+    get("resume").disabled = !on;
+    get("form").hidden = !d;
+    body.parentElement.classList.toggle("dose-off", !d);
+    get("begin").textContent = timeLabel(d?.startedAt);
+    get("end").textContent = timeLabel(d?.endedAt);
+    get("initial").textContent = d ? d.startUSv.toFixed(2) + " \u03BCSv" : "\u2014";
+    input.disabled = !read || done || s.sessionEnded;
+    input.placeholder = s.sessionEnded && !done ? "\u672A\u767B\u8BB0" : "\u8BFB\u8868\u586B\u5199";
+    get("save").hidden = !read || done || s.sessionEnded;
+    get("finish").hidden = !done || s.sessionEnded;
+    if (done) {
+      input.value = d.recordedUSv.toFixed(2);
+      feedback.textContent = on ? "" : "\u5DF2\u767B\u8BB0";
+      input.removeAttribute("aria-invalid");
+    } else if (!read || s.sessionEnded) {
+      input.value = "";
+      feedback.textContent = "";
+      input.removeAttribute("aria-invalid");
+    }
+    const log = document.querySelector("#dose-log");
+    if (log) log.textContent = done ? "\u7D2F\u8BA1\u5242\u91CF " + total + " \u03BCSv" : "\u8F90\u5C04\u5242\u91CF\u8BB0\u5F55\u8868";
+  };
+}
+
 // src/lab-state.js
 var VERSION = 1;
 var copy = (v) => JSON.parse(JSON.stringify(v));
+function requireOpenCover(s, operation) {
+  if (s.kind === "relativity" && s.cover !== false) requiredStep("\u8BF7\u5148\u6253\u5F00\u900F\u660E\u7F69\uFF0C\u518D" + operation + "\u3002", "cover");
+}
 var Lab = class {
   constructor(kind2 = "relativity", saved2 = null) {
     if (!["relativity", "gamma"].includes(kind2)) throw Error("\u672A\u77E5\u5B9E\u9A8C");
@@ -499,7 +1155,7 @@ var Lab = class {
       fine: 1,
       source: "CS",
       sourceOpen: false,
-      cover: true,
+      cover: kind2 !== "relativity",
       safetyChecked: false,
       spectrumSafetyValid: true,
       pump: false,
@@ -549,9 +1205,23 @@ var Lab = class {
       sessionEnded: false,
       sessionEndedAt: null
     };
+    if (!saved2?.sessionEnded) Object.assign(this.s, preparationState());
     if (saved2) {
       if (saved2.version !== VERSION || saved2.kind !== kind2 || !Array.isArray(saved2.counts) || saved2.counts.length !== N || saved2.counts.some((v) => !Number.isFinite(v) || v < 0) || !Array.isArray(saved2.records)) throw Error("\u672C\u673A\u8BB0\u5F55\u7248\u672C\u6216\u5185\u5BB9\u4E0D\u517C\u5BB9\uFF0C\u8BF7\u5BFC\u51FA\u5907\u4EFD\u540E\u91CD\u7F6E");
       this.s = { ...this.s, ...copy(saved2), running: false, manipulating: false };
+      if (!saved2.sessionEnded && saved2.doseWorkflow !== 2) {
+        Object.assign(this.s, preparationState(), { sourceOpen: false, tweezers: false, safetyChecked: false });
+        if (kind2 === "gamma" && !saved2.entryAcknowledgement) {
+          const ack = this.s.events.find((e) => e.action === "entry-rules-acknowledged" && e.minimumReadSeconds >= ENTRY_SECONDS);
+          if (ack) this.s.entryAcknowledgement = { kind: kind2, revision: ack.revision, minimumReadSeconds: ack.minimumReadSeconds, attemptId: this.s.attemptId };
+        }
+        this.log("preparation-upgraded");
+      }
+      if (!saved2.sessionEnded && saved2.sourceWorkflow !== 1) {
+        this.s.sourceWorkflow = 1;
+        this.s.sourceOpen = false;
+        this.log("source-workflow-upgraded");
+      }
     }
     if (kind2 === "relativity" && (this.s.x < REL_RAIL.min || this.s.x > REL_RAIL.max)) {
       const previousX = this.s.x;
@@ -559,15 +1229,8 @@ var Lab = class {
       this.s.spectrumSafetyValid = false;
       this.s.events.push({ time: (/* @__PURE__ */ new Date()).toISOString(), action: "rail-position-restored", previousX, x: this.s.x, message: "\u6ED1\u53F0\u5DF2\u5F52\u4F4D\u81F3\u5F53\u524D\u6A21\u578B\u5141\u8BB8\u884C\u7A0B\uFF0C\u4FDD\u7559\u5DF2\u6709\u8BB0\u5F55\uFF1B\u91CD\u65B0\u91C7\u96C6\u540E\u53EF\u8BB0\u5F55\u65B0\u6570\u636E" });
     }
-    if (kind2 === "relativity" && !this.s.cover) {
-      this.s.cover = true;
-      this.s.sourceOpen = false;
-      this.s.safetyChecked = false;
-      this.s.spectrumSafetyValid = false;
-      this.s.events.push({ time: (/* @__PURE__ */ new Date()).toISOString(), action: "safety-violation", code: "RESTORED_OPEN_COVER", severity: "critical", message: "\u6062\u590D\u7684\u573A\u666F\u66FE\u7F3A\u5C11\u9632\u62A4\u7F69\uFF1B\u5DF2\u5F52\u4F4D\u5E76\u505C\u7528\u6E90\uFF0C\u987B\u91CD\u65B0\u68C0\u67E5\u5E76\u91C7\u8C31" });
-    }
-    if (kind2 === "gamma" && (this.s.glovesRemovedLock || !this.s.gloves && this.s.sourceOpen)) {
-      this.s.glovesRemovedLock = false;
+    if (kind2 === "gamma" && !this.s.sessionEnded && (this.s.glovesRemovedLock || !this.s.gloves && this.s.sourceOpen)) {
+      this.s.ppe.gloves = false;
       this.s.gloves = false;
       this.s.sourceOpen = false;
       this.s.running = false;
@@ -609,7 +1272,7 @@ var Lab = class {
   }
   cfg() {
     const s = this.s;
-    return { kind: s.kind, source: s.source, sourceOpen: s.kind === "gamma" ? s.source !== "BG" : s.sourceOpen, cover: s.cover, safetyChecked: s.safetyChecked, vacuumAssumption: s.vacuumAssumption, gain: s.coarse * s.fine / 16, hv: s.hv, material: s.material, thickness: sum(s.plates.map((p) => p.thickness)), x: s.x, x0: s.x0, B: s.B, slit: s.slit, correction: s.correction, fieldModel: s.fieldModel, plateCount: s.plates.length, thicknesses: s.plates.map((p) => p.thickness), lower: s.lower, upper: s.upper, method: s.method, calibration: copy(s.calibration) };
+    return { kind: s.kind, source: s.source, sourceOpen: s.sourceOpen, cover: s.cover, safetyChecked: s.safetyChecked, vacuumAssumption: s.vacuumAssumption, gain: s.coarse * s.fine / 16, hv: s.hv, material: s.material, thickness: sum(s.plates.map((p) => p.thickness)), x: s.x, x0: s.x0, B: s.B, slit: s.slit, correction: s.correction, fieldModel: s.fieldModel, plateCount: s.plates.length, thicknesses: s.plates.map((p) => p.thickness), lower: s.lower, upper: s.upper, method: s.method, calibration: copy(s.calibration) };
   }
   idle() {
     if (this.s.running) throw Error("\u8BF7\u5148\u505C\u6B62\u91C7\u96C6\uFF0C\u518D\u6539\u53D8\u4EEA\u5668\u6216\u6837\u54C1");
@@ -624,6 +1287,9 @@ var Lab = class {
   endSession() {
     const s = this.s;
     if (s.sessionEnded) return;
+    requireCompletedPreparation(s);
+    if (s.sourceOpen) requiredStep("\u5B89\u5168\u8B66\u544A\uFF1A\u8BF7\u5148\u4ECE\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u518D\u7ED3\u675F\u5B9E\u9A8C\u3002", "source");
+    requireDoseRegistration(s);
     s.running = false;
     s.manipulating = false;
     s.sessionEnded = true;
@@ -637,35 +1303,45 @@ var Lab = class {
     if (this.s.sessionEnded) throw Error("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C");
   }
   requireGloves() {
-    if (this.s.kind === "gamma" && !this.s.gloves) this.safetyViolation("GLOVES_REQUIRED", "\u672A\u4F69\u6234\u9632\u62A4\u624B\u5957\uFF0C\u5B9E\u9A8C\u64CD\u4F5C\u5DF2\u7981\u6B62\u3002\u8BF7\u5148\u70B9\u51FB\u684C\u9762\u7684\u624B\u5957\u6A21\u578B\u4F69\u6234\uFF0C\u518D\u64CD\u4F5C\u4EEA\u5668\u6216\u53D6\u653E\u6837\u54C1\u3002\u5173\u95ED\u63D0\u9192\u4E0D\u4F1A\u89E3\u9664\u9650\u5236\u3002");
+    if (this.s.kind === "gamma" && !this.s.gloves) this.safetyViolation("GLOVES_REQUIRED", "\u8BF7\u5728\u9632\u62A4\u7528\u54C1\u67DC\u6234\u4E0A\u624B\u5957\uFF0C\u518D\u4F7F\u7528\u954A\u5B50\u53D6\u653E\u91D1\u5C5E\u7247\u3002");
   }
-  requireClosedCover() {
-    if (this.s.kind === "relativity" && !this.s.cover) throw Error("\u9632\u62A4\u7F69\u5DF2\u6253\u5F00\uFF1A\u8BF7\u5148\u5408\u4E0A\u9632\u62A4\u7F69\uFF0C\u5176\u4ED6\u5B9E\u9A8C\u64CD\u4F5C\u5DF2\u9501\u5B9A\u3002");
+  acknowledgeEntry(data) {
+    if (this.s.sessionEnded) throw Error("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F");
+    if (hasEntryAcknowledgement(this.s)) return;
+    const ack = { ...data, attemptId: this.s.attemptId };
+    if (!hasEntryAcknowledgement({ ...this.s, entryAcknowledgement: ack })) throw Error("\u8BF7\u5148\u9605\u8BFB\u5E76\u786E\u8BA4\u6CE8\u610F\u4E8B\u9879\u3002");
+    this.s.entryAcknowledgement = ack;
+    this.log("entry-rules-acknowledged", data);
+    this.emit();
   }
-  change(key, value) {
-    if (this.s.sessionEnded && key !== "discussion") throw Error("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C");
-    this.requireClosedCover();
-    if (this.s.kind === "gamma" && key === "gloves") {
-      const s2 = this.s;
-      if (typeof value !== "boolean") throw Error("\u624B\u5957\u72B6\u6001\u65E0\u6548");
-      if (s2.gloves === value) return;
-      s2.gloves = value;
-      if (value) {
-        s2.glovesRemovedLock = false;
-        this.log("gloves-worn");
-        this.emit();
-        return;
-      }
-      s2.glovesRemovedLock = false;
-      s2.running = false;
-      s2.sourceOpen = false;
-      s2.tweezers = false;
-      s2.manipulating = false;
-      s2.spectrumSafetyValid = false;
-      this.safetyViolation("GLOVES_REMOVED", "\u624B\u5957\u5DF2\u6458\u4E0B\uFF0C\u5B9E\u9A8C\u64CD\u4F5C\u548C\u91C7\u96C6\u5DF2\u505C\u6B62\u3002\u8BF7\u56DE\u5230\u684C\u9762\u624B\u5957\u5904\u91CD\u65B0\u4F69\u6234\u3002\u505C\u6B62\u91C7\u96C6\u6216\u5173\u95ED\u4EEA\u5668\u4E0D\u4F1A\u4F7F\u653E\u5C04\u6E90\u505C\u6B62\u53D1\u5C04\u5C04\u7EBF\uFF1B\u666E\u901A\u624B\u5957\u4E0D\u80FD\u5C4F\u853D\u03B3\u5C04\u7EBF\u3002");
+  requireMonitoring() {
+    const s = this.s;
+    if (s.sessionEnded) throw Error("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F");
+    if (s.dose?.endedAt) {
+      requireDoseOn(s);
+      throw Error("\u5DF2\u8BFB\u53D6\u7ED3\u675F\u503C\u3002\u5982\u9700\u7EE7\u7EED\u6D4B\u91CF\uFF0C\u8BF7\u5728\u5242\u91CF\u4EEA\u7A97\u53E3\u6062\u590D\u76D1\u6D4B\u3002");
     }
-    if (key !== "discussion") this.requireGloves();
-    if (this.s.sessionEnded && !["discussion", "method", "independentPlotConfirmed"].includes(key)) throw Error("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C");
+    requirePrepared(s);
+  }
+  requireProbeMotion() {
+    const s = this.s;
+    if (s.sessionEnded) requiredStep("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C\u3002", "session-end");
+    if (s.kind !== "relativity") throw Error("\u03B3 \u5C04\u7EBF\u5438\u6536\u5B9E\u9A8C\u7684\u63A2\u5934\u4F4D\u7F6E\u56FA\u5B9A\u3002");
+    if (s.running) requiredStep("\u8BF7\u5148\u505C\u6B62\u91C7\u96C6\uFF0C\u518D\u79FB\u52A8\u63A2\u6D4B\u5668\u3002", "monitor");
+    requireOpenCover(s, "\u79FB\u52A8\u63A2\u6D4B\u5668");
+    requireSourceHandling(s);
+    if (!s.sourceOpen) requiredStep("\u79FB\u52A8\u63A2\u6D4B\u5668\u524D\uFF0C\u8BF7\u5148\u5C06\u865A\u62DF\u6E90\u88C5\u5165" + sourcePosition(s).label + "\u3002", "source");
+  }
+  change(key, value, drag) {
+    if (key === "x" && this.s.kind === "relativity") this.requireProbeMotion();
+    if (this.s.sessionEnded && key !== "discussion") throw Error("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C");
+    if (this.s.kind === "relativity" && ["gloves", "tweezers"].includes(key)) throw Error("\u8BF7\u5728\u573A\u666F\u4E2D\u7A7F\u6234\u9632\u62A4\u7528\u54C1\u3002");
+    if (this.s.kind === "gamma" && key === "gloves") {
+      if (typeof value !== "boolean") throw Error("\u624B\u5957\u72B6\u6001\u65E0\u6548");
+      return this.act(value ? "wear-gloves" : "remove-gloves");
+    }
+    if (key === "tweezers" && value) this.requireGloves();
+    if (this.s.dose?.endedAt && !["discussion", "method", "independentPlotConfirmed"].includes(key)) this.requireMonitoring();
     if (this.s.kind === "relativity" && key === "hv" && Number(value) > 1e3) this.safetyViolation("HV_OUT_OF_RANGE", "\u9AD8\u538B\u8D85\u51FA\u8BBE\u59070\u20131000V\u8C03\u8282\u8303\u56F4\u3002\u5DF2\u963B\u6B62\u8BBE\u7F6E\uFF0C\u8BF7\u6309\u5B9E\u9A8C\u5BA4\u63A8\u8350\u503C\u64CD\u4F5C\u3002");
     this.idle();
     const s = this.s;
@@ -674,21 +1350,20 @@ var Lab = class {
       value = Number(value);
       if (!Number.isFinite(value) || value < ranges[key][0] || value > ranges[key][1]) throw Error(`${key}\u8D85\u51FA\u5141\u8BB8\u8303\u56F4`);
     }
+    if (key === "x" && s.kind === "relativity") {
+      const steps = Math.round((value + Number.EPSILON * value) / REL_RAIL.step);
+      value = Number((steps * REL_RAIL.step).toFixed(2));
+    }
     const enums = { source: ["BG", "CS", "CO", "NA", "BETA"], coarse: [4, 8, 16, 32], material: ["Fe", "Al", "Cu", "Pb"], method: ["average", "equivalent", "trajectory"], correction: ["table", "formula"] };
     if (enums[key] && !enums[key].includes(value)) throw Error("\u4E0D\u652F\u6301\u7684\u8BBE\u7F6E");
     if (!ranges[key] && !enums[key] && !["gloves", "tweezers", "discussion", "smooth", "independentPlotConfirmed"].includes(key)) throw Error("\u4E0D\u652F\u6301\u7684\u53C2\u6570");
     if (key === "independentPlotConfirmed" && (s.kind !== "relativity" || typeof value !== "boolean")) throw Error("\u72EC\u7ACB\u7ED8\u56FE\u786E\u8BA4\u65E0\u6548");
     if (s[key] === value) return;
-    if (key === "tweezers" && value && s.kind === "gamma" && !s.gloves) throw Error("\u8BF7\u5148\u4F69\u6234\u624B\u5957\uFF0C\u518D\u62FF\u53D6\u954A\u5B50\u548C\u91D1\u5C5E\u7247");
     if (key === "hv" && value > 0 && !s.power) throw Error("\u5148\u5F00\u542F\u4E3B\u673A\uFF0C\u518D\u8BBE\u7F6E\u9AD8\u538B");
     if (key === "lower" && value >= s.upper || key === "upper" && value <= s.lower) throw Error("\u4E0B\u9608\u503C\u5FC5\u987B\u5C0F\u4E8E\u4E0A\u9608\u503C");
-    if (key === "source" && s.kind === "relativity" && s.sourceOpen) {
-      if (s.kind === "relativity") this.safetyViolation("SOURCE_CHANGE_WHILE_EXPOSED", "\u5FC5\u987B\u5148\u5173\u95ED\u5F53\u524D\u6E90\uFF0C\u518D\u66F4\u6362\u6E90\u914D\u7F6E\u3002\u5DF2\u963B\u6B62\u6362\u6E90\u5E76\u505C\u6B62\u91C7\u96C6\u3002");
-      throw Error("\u5148\u5173\u95ED\u865A\u62DF\u6E90\uFF0C\u518D\u66F4\u6362\u6E90\u914D\u7F6E");
-    }
+    if (key === "source" && s.sourceOpen) throw Error("\u8BF7\u4ECE\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u5F53\u524D\u865A\u62DF\u6E90\uFF0C\u518D\u5207\u6362\u6838\u7D20\u6216\u9009\u62E9\u672C\u5E95\u3002");
     if (key === "source" && s.kind === "gamma" && !["CS", "BG"].includes(value)) throw Error("\u03B3\u5438\u6536\u5B9E\u9A8C\u4F7F\u7528137Cs\u6E90");
     if (key === "material" && s.plates.length) throw Error("\u5148\u53D6\u56DE\u6258\u76D8\u4E0A\u7684\u5438\u6536\u7247\uFF0C\u518D\u66F4\u6362\u6750\u6599");
-    if (key === "gloves" && !value && s.kind === "gamma" && (s.sourceOpen || s.manipulating || s.plates.length)) throw Error("\u865A\u62DF\u6E90\u4F7F\u7528\u4E2D\u6216\u6B63\u5728\u5939\u6301\u6837\u54C1\uFF0C\u8BF7\u4FDD\u6301\u624B\u5957\u9632\u62A4\uFF1B\u5148\u653E\u597D\u6837\u54C1\u5E76\u5173\u95ED\u865A\u62DF\u6E90");
     if (["hv", "coarse", "fine"].includes(key)) {
       s.calibration = null;
       s.calPoints = [];
@@ -701,67 +1376,96 @@ var Lab = class {
       s.dataSource = "";
     }
     if (!["gloves", "tweezers", "discussion", "smooth", "speed", "duration", "method", "independentPlotConfirmed"].includes(key)) this.clear();
-    this.log("set", { key, value });
+    if (key === "x" && drag?.event && drag.event === s.events.at(-1)) {
+      drag.event.value = value;
+      drag.event.time = (/* @__PURE__ */ new Date()).toISOString();
+    } else {
+      this.log("set", { key, value });
+      if (key === "x" && drag) drag.event = s.events.at(-1);
+    }
     this.emit();
   }
   act(action, arg) {
     const s = this.s;
     if (s.sessionEnded && action !== "stop") throw Error("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C");
-    if (action !== "stop") this.requireGloves();
-    if (action !== "cover") this.requireClosedCover();
-    if (action === "cover" && s.kind === "relativity") {
-      s.cover = !s.cover;
-      s.running = false;
-      s.safetyChecked = false;
-      if (!s.cover) {
-        s.sourceOpen = false;
-        s.spectrumSafetyValid = false;
-        this.log("cover", { closed: false });
-        this.safetyViolation("COVER_OPENED", "\u9632\u62A4\u7F69\u5DF2\u6253\u5F00\uFF1A\u5B58\u5728\u653E\u5C04\u6E90\u66B4\u9732\u98CE\u9669\u3002\u4EFF\u771F\u5DF2\u505C\u6B62\u91C7\u96C6\u5E76\u5173\u95ED\u865A\u62DF\u6E90\uFF0C\u5F53\u524D\u8C31\u4E0D\u53EF\u8BB0\u5F55\u3002\u8BF7\u5408\u4E0A\u9632\u62A4\u7F69\uFF0C\u91CD\u65B0\u68C0\u67E5\u9632\u62A4\u4E0E\u63A5\u7EBF\u540E\u518D\u542F\u7528\u6E90\u3001\u91CD\u65B0\u91C7\u96C6\u3002\u5B9E\u7269\u5F00\u7F69\u987B\u7531\u6559\u5E08\u6309\u5B9E\u9A8C\u5BA4\u89C4\u7A0B\u5904\u7406\u3002");
+    if (action.startsWith("wear-") || ["remove-suit", "remove-visor", "remove-gloves", "cabinet-open", "cabinet-close", "take-cs"].includes(action)) {
+      if (prepare(s, action)) {
+        const finished = s.finished;
+        this.log(action);
+        if (action.startsWith("wear-") || action.startsWith("remove-")) s.finished = finished;
+        this.emit();
       }
-      this.log("cover", { closed: true });
+      return;
+    }
+    if (action.startsWith("dose-")) {
+      const finished = s.finished;
+      this.log(action, doseAction(s, action, arg));
+      if (action === "dose-off" || action === "dose-on") s.finished = finished;
       this.emit();
       return;
     }
-    if (action === "link" && s.kind === "relativity" && (s.power || s.hv > 0)) this.safetyViolation("LIVE_CABLE_OPERATION", "\u7981\u6B62\u5E26\u7535\u63D2\u62D4\u63A2\u6D4B\u5668\u63A5\u7EBF\u3002\u8BF7\u5173\u95ED\u6E90\u3001\u9AD8\u538B\u5F52\u96F6\u5E76\u65AD\u7535\u540E\u68C0\u67E5\u3002");
+    if (action === "cover" && s.kind === "relativity") {
+      s.cover = !s.cover;
+      this.log("cover", { closed: s.cover });
+      this.emit();
+      return;
+    }
+    if (action === "place-source" || action === "remove-source" || action === "start" && s.source !== "BG") {
+      requireSourceHandling(s);
+      if (action !== "start") requireOpenCover(s, action === "place-source" ? "\u88C5\u5165\u865A\u62DF\u6E90" : "\u53D6\u51FA\u865A\u62DF\u6E90");
+      if (s.source !== "BG" && (arg === "source-slot" || arg === "beta-slot") && arg !== sourcePosition(s).role) {
+        requiredStep("\u6E90\u4F4D\u4E0D\u7B26\u3002" + (s.sourceOpen ? "\u8BF7\u4ECE" : "\u5F53\u524D\u6838\u7D20\u8BF7\u88C5\u5165") + sourcePosition(s).label + (s.sourceOpen ? "\u53D6\u51FA\u865A\u62DF\u6E90\u3002" : "\u3002"), "source");
+      }
+    }
+    if (s.dose?.endedAt && !["stop", "finish"].includes(action)) this.requireMonitoring();
+    if (["feature", "calpoint", "resolution"].includes(action) && s.snapshot && s.snapshot.source !== "BG") {
+      requireCompletedPreparation(s);
+      if (!s.spectrumSafetyValid) throw Error("\u5F53\u524D\u80FD\u8C31\u5DF2\u5931\u6548\uFF0C\u8BF7\u6E05\u9664\u65E7\u8C31\u540E\u91CD\u65B0\u91C7\u96C6\u3002");
+    }
+    if (action === "add" || action === "remove") this.requireGloves();
+    if (action === "link" && s.kind === "relativity" && (s.power || s.hv > 0)) this.safetyViolation("LIVE_CABLE_OPERATION", "\u7981\u6B62\u5E26\u7535\u63D2\u62D4\u63A2\u6D4B\u5668\u63A5\u7EBF\u3002\u8BF7\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u5C06\u9AD8\u538B\u5F52\u96F6\u5E76\u65AD\u7535\u540E\u68C0\u67E5\u3002");
     if (!["stop", "roi", "clear"].includes(action)) this.idle();
-    if (s.kind === "gamma" && !s.gloves && ["start", "add", "remove", "thickness", "calpoint", "calfit", "background", "record", "feature", "resolution"].includes(action)) throw Error("\u8BF7\u5148\u70B9\u51FB\u684C\u9762\u624B\u5957\u6A21\u578B\u4F69\u6234\uFF0C\u518D\u8FDB\u884C\u6B64\u5B9E\u9A8C\u64CD\u4F5C");
     if (action === "computer") {
       s.computerOn = !s.computerOn;
     } else if (action === "check-safety") {
       if (s.kind !== "relativity") throw Error("\u672C\u68C0\u67E5\u9002\u7528\u4E8E\u76F8\u5BF9\u8BBA\u5B9E\u9A8C");
-      if (!s.cover) throw Error("\u9632\u62A4\u7F69\u672A\u5C31\u4F4D\uFF0C\u4E0D\u80FD\u786E\u8BA4\u68C0\u67E5");
       if (Object.values(s.links).some((v) => !v)) throw Error("\u8BF7\u5148\u6062\u590D\u9AD8\u538B\u3001\u4FE1\u53F7\u53CA\u4F4E\u538B\u8FDE\u63A5");
       s.safetyChecked = true;
     } else if (action === "power") {
       if (s.power && s.hv > 0) throw Error("\u5148\u5C06\u9AD8\u538B\u964D\u81F30\uFF0C\u518D\u5173\u95ED\u4E3B\u673A");
+      if (s.power && s.sourceOpen) requiredStep("\u5B89\u5168\u8B66\u544A\uFF1A\u8BF7\u4ECE\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u518D\u5173\u95ED\u4E3B\u673A\u3002", "source");
       s.power = !s.power;
-      if (!s.power) {
-        s.warm = 0;
-        s.sourceOpen = false;
-      }
+      if (!s.power) s.warm = 0;
       this.clear();
     } else if (action === "cover") {
-      if (s.sourceOpen) throw Error("\u5148\u5173\u95ED\u865A\u62DF\u6E90\uFF0C\u518D\u64CD\u4F5C\u9632\u62A4\u7F69");
+      if (s.sourceOpen) throw Error("\u5148\u4ECE\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u518D\u64CD\u4F5C\u9632\u62A4\u7F69");
       s.cover = !s.cover;
     } else if (action === "pump") {
-      if (s.sourceOpen) throw Error("\u5148\u5173\u95ED\u865A\u62DF\u6E90\uFF0C\u518D\u64CD\u4F5C\u771F\u7A7A\u6559\u5B66\u6761\u4EF6");
+      if (s.sourceOpen) throw Error("\u5148\u4ECE\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u518D\u64CD\u4F5C\u771F\u7A7A\u6559\u5B66\u6761\u4EF6");
       s.pump = !s.pump;
       s.vacuumAssumption = false;
     } else if (action === "vacuum") {
       if (!s.pump) throw Error("\u8BF7\u5148\u64CD\u4F5C\u6CF5\u5F00\u5173");
       s.vacuumAssumption = true;
-    } else if (action === "source") {
-      if (!s.sourceOpen && s.kind === "relativity" && (!s.cover || !s.safetyChecked)) this.safetyViolation("SOURCE_WITHOUT_PROTECTION", "\u5F00\u542F\u653E\u5C04\u6E90\u524D\u987B\u5B8C\u6210\u9632\u62A4\u7F69\u4E0E\u63A5\u7EBF\u68C0\u67E5\u3002\u5DF2\u963B\u6B62\u5F00\u542F\u3002");
-      if (!s.sourceOpen && s.kind === "relativity" && s.source === "BETA" && !s.calibration) throw Error("\u8BF7\u5148\u5B8C\u6210Cs\u3001Co\u56DB\u70B9\u80FD\u91CF\u5B9A\u6807\uFF0C\u518D\u542F\u7528\u03B2\u6E90");
-      if (!s.sourceOpen && s.kind === "relativity" && s.source === "BETA" && (!s.cover || !s.vacuumAssumption)) throw Error("\u03B2\u6D4B\u91CF\u9700\u8981\u9632\u62A4\u7F69\u5C31\u4F4D\uFF0C\u5E76\u9009\u62E9\u5DF2\u8BF4\u660E\u7684\u771F\u7A7A\u6559\u5B66\u6761\u4EF6");
-      if (!s.sourceOpen && s.kind === "gamma" && !s.gloves) throw Error("\u5148\u5B8C\u6210\u8BB2\u4E49\u8981\u6C42\u7684\u624B\u5957\u9632\u62A4\u51C6\u5907");
-      s.sourceOpen = !s.sourceOpen;
+    } else if (action === "place-source") {
+      this.requireMonitoring();
+      if (s.sourceOpen) throw Error("\u865A\u62DF\u6E90\u5DF2\u88C5\u5165\u4EEA\u5668\u6E90\u4F4D\u3002");
+      if (s.source === "BG") throw Error("\u672C\u5E95\u6D4B\u91CF\u4E0D\u88C5\u6E90\uFF0C\u8BF7\u5728\u201C\u4EEA\u5668\u8BBE\u7F6E\u201D\u4E2D\u9009\u62E9\u6838\u7D20\u3002");
+      if (s.manipulating) throw Error("\u8BF7\u5148\u653E\u597D\u5939\u6301\u4E2D\u7684\u6837\u54C1\u6216\u53D6\u6D88\u5939\u53D6\u3002");
+      if (s.kind === "relativity" && !s.safetyChecked) this.safetyViolation("SOURCE_WITHOUT_PROTECTION", "\u8BF7\u5148\u5728\u201C\u4EEA\u5668\u8BBE\u7F6E\u201D\u4E2D\u68C0\u67E5\u63A5\u7EBF\uFF0C\u518D\u88C5\u5165\u865A\u62DF\u6E90\u3002");
+      if (s.source === "BETA" && !s.calibration) requiredStep("\u8BF7\u5148\u5B8C\u6210 Cs\u3001Co \u56DB\u70B9\u80FD\u91CF\u5B9A\u6807\uFF0C\u518D\u88C5\u5165 \u03B2 \u6E90\u3002", "setup");
+      if (s.source === "BETA" && (!s.pump || !s.vacuumAssumption)) requiredStep("\u88C5\u5165 \u03B2 \u6E90\u524D\u8BF7\u5148\u786E\u8BA4\u771F\u7A7A\u6559\u5B66\u6761\u4EF6\u3002", "setup");
+      s.sourceOpen = true;
       this.clear();
+    } else if (action === "remove-source") {
+      if (!s.sourceOpen) throw Error("\u4EEA\u5668\u6E90\u4F4D\u4E2D\u6CA1\u6709\u865A\u62DF\u6E90\u3002");
+      if (s.manipulating) throw Error("\u8BF7\u5148\u653E\u597D\u5939\u6301\u4E2D\u7684\u6837\u54C1\u6216\u53D6\u6D88\u5939\u53D6\u3002");
+      s.sourceOpen = false;
     } else if (action === "link") {
       if (s.power || s.hv > 0) throw Error("\u63A5\u7EBF\u7EC3\u4E60\u9700\u65AD\u7535\u4E14\u9AD8\u538B\u4E3A0");
       if (!["HV", "SIG", "PRE"].includes(arg)) throw Error("\u672A\u77E5\u8FDE\u63A5");
       s.links[arg] = !s.links[arg];
+      s.safetyChecked = false;
     } else if (action === "add") {
       if (s.kind !== "gamma") throw Error("\u672C\u5B9E\u9A8C\u65E0\u5438\u6536\u7247\u64CD\u4F5C");
       if (!s.gloves || !s.tweezers) throw Error("\u5148\u6234\u624B\u5957\u5E76\u9009\u62E9\u954A\u5B50\uFF0C\u518D\u53D6\u653E\u91D1\u5C5E\u7247");
@@ -785,8 +1489,9 @@ var Lab = class {
       if (Math.abs(Number(value) - expected) > 51e-4) throw Error("\u767B\u8BB0\u503C\u4E0E\u672C\u6559\u5B66\u6837\u54C1\u6807\u793A\u7684\u7247\u539A\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u6838\u5BF9\u8BFB\u6570\uFF08\u5355\u4F4Dmm\uFF09");
       s.thicknessReadings[`${material}_${index}`] = { value: Number(value), source: material === "Cu" ? "\u8BB2\u4E49p30\u6559\u5B66\u6837\u54C1\u6807\u793A\u503C" : "\u7167\u7247\u4EE3\u8868\u503C\u6559\u5B66\u6837\u54C1\u6807\u793A\u503C", registeredAt: (/* @__PURE__ */ new Date()).toISOString() };
     } else if (action === "start") {
+      if (s.source !== "BG" && !s.sourceOpen) requiredStep("\u6709\u6E90\u91C7\u96C6\u524D\uFF0C\u8BF7\u5148\u5C06\u865A\u62DF\u6E90\u88C5\u5165" + sourcePosition(s).label + "\u3002", "source");
       const errors = this.ready();
-      if (errors.length) throw Error(errors.join("\uFF1B"));
+      if (errors.length) requiredStep(errors.join("\uFF1B"), "setup");
       if (s.elapsed >= s.duration) throw Error("\u672C\u6B21\u91C7\u96C6\u5DF2\u5B8C\u6210\uFF0C\u8BF7\u6E05\u9664\u6216\u8BB0\u5F55\u540E\u5F00\u59CB\u65B0\u4E00\u6B21\u91C7\u96C6");
       if (!s.snapshot) s.snapshot = { ...this.cfg(), fieldSamples: copy(s.fieldSamples), fieldX: s.fieldX, trajectory: copy(s.trajectory), dataSource: s.dataSource, startedAt: (/* @__PURE__ */ new Date()).toISOString() };
       response(s.snapshot);
@@ -861,11 +1566,13 @@ var Lab = class {
       if (!a.fwhm || energy < 0.6 || energy > 0.72) throw Error("\u8BF7\u5B8C\u6574\u9009\u62E9137Cs\u5168\u80FD\u5CF0");
       s.resolutionRecords.push({ ch: a.centroid, fwhmCH: a.fwhm, energy, deltaEnergy: Math.abs(s.calibration.b) * a.fwhm, resolution: Math.abs(s.calibration.b) * a.fwhm / energy, time: s.elapsed, calibration: copy(s.calibration) });
     } else if (action === "finish") {
+      requireDoseRegistration(s);
       const checks = this.checklist();
       if (checks.some((c) => !c.done && !c.optional)) throw Error("\u8FD8\u6709\u5FC5\u505A\u73AF\u8282\u672A\u5B8C\u6210\uFF0C\u8BF7\u67E5\u770B\u8BB2\u4E49\u8FDB\u5EA6");
       s.finished = true;
     } else throw Error("\u672A\u77E5\u64CD\u4F5C");
-    this.log(action, { arg });
+    const detail = ["start", "place-source", "remove-source"].includes(action) ? { source: s.source, sourceOpen: s.sourceOpen } : { arg };
+    this.log(action, detail);
     if (action === "finish") s.finished = true;
     this.emit();
   }
@@ -875,25 +1582,28 @@ var Lab = class {
     if (!s.power) e.push("\u8BF7\u5F00\u542F\u4E3B\u673A");
     if (s.hv <= 0) e.push("\u8BF7\u8BBE\u7F6E\u6559\u5B66\u9AD8\u538B\uFF08\u5B9E\u673A\u9075\u5FAA\u5B9E\u9A8C\u5BA4\u63A8\u8350\u503C\uFF09");
     if (Object.values(s.links).some((v) => !v)) e.push("\u68C0\u67E5\u9AD8\u538B\u3001\u4FE1\u53F7\u548C\u4F4E\u538B\u8FDE\u63A5");
-    if (s.kind === "gamma" && !s.gloves) e.push("\u4F7F\u7528\u653E\u5C04\u6E90\u524D\u8BF7\u5148\u4F69\u6234\u624B\u5957\uFF08\u5B9E\u9A8C\u51C6\u5907\u2192\u624B\u5957\u9632\u62A4\uFF09");
+    if (s.snapshot && !s.spectrumSafetyValid) e.push("\u5F53\u524D\u80FD\u8C31\u5DF2\u5931\u6548\uFF0C\u8BF7\u6E05\u9664\u65E7\u8C31\u540E\u91CD\u65B0\u91C7\u96C6");
+    if (s.source !== "BG") {
+      try {
+        this.requireMonitoring();
+      } catch (error) {
+        e.push(error.message);
+      }
+    }
     if (s.kind === "gamma" && s.warm < 1200) e.push("\u9884\u70ED\u5C1A\u672A\u8FBE\u523020\u6559\u5B66\u5206\u949F");
-    if (s.kind === "relativity" && s.source !== "BG" && !s.sourceOpen) e.push("\u8BF7\u6253\u5F00\u865A\u62DF\u6E90");
-    if (s.kind === "relativity" && (!s.safetyChecked || !s.cover)) e.push("\u8BF7\u5148\u5B8C\u6210\u9632\u62A4\u7F69\u4E0E\u63A5\u7EBF\u5B89\u5168\u68C0\u67E5");
+    if (s.source !== "BG" && !s.sourceOpen) e.push("\u8BF7\u70B9\u51FB\u53F0\u9762\u4E0A\u7684\u865A\u62DF\u6E90\u6216\u4EEA\u5668\u6E90\u4F4D\u88C5\u5165\u865A\u62DF\u6E90");
+    if (s.source === "BG" && s.sourceOpen) e.push("\u8BF7\u5148\u4ECE\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u518D\u91C7\u96C6\u672C\u5E95");
+    if (s.kind === "relativity" && !s.safetyChecked) e.push("\u8BF7\u5148\u5B8C\u6210\u63A5\u7EBF\u68C0\u67E5");
     if (s.source === "BETA") {
       if (!s.calibration) e.push("\u5148\u5B8C\u6210\u80FD\u91CF\u5B9A\u6807");
-      if (!s.cover) e.push("\u9632\u62A4\u7F69\u672A\u5C31\u4F4D");
       if (!s.pump || !s.vacuumAssumption) e.push("\u672A\u91C7\u7528\u771F\u7A7A\u6559\u5B66\u6761\u4EF6");
     }
     return e;
   }
   tick(dt) {
     if (this.s.sessionEnded) return;
-    if (this.s.kind === "relativity" && this.s.running && !this.s.cover) {
-      this.s.sourceOpen = false;
-      this.s.spectrumSafetyValid = false;
-      this.safetyViolation("COVER_LOST_DURING_ACQUISITION", "\u91C7\u96C6\u65F6\u9632\u62A4\u7F69\u5931\u4F4D\uFF0C\u5DF2\u505C\u6B62\u91C7\u96C6\u5E76\u5173\u95ED\u865A\u62DF\u6E90\uFF1B\u8BF7\u5408\u7F69\u3001\u68C0\u67E5\u540E\u91CD\u65B0\u91C7\u96C6\u3002");
-    }
     const s = this.s, seconds = Math.min(1, Math.max(0, dt)) * s.speed;
+    if (isDoseOn(s) && !s.dose.endedAt) s.dose.elapsedSeconds += seconds;
     if (s.power && s.hv > 0) s.warm += seconds;
     if (s.running) {
       const t = Math.min(seconds, s.duration - s.elapsed), rates = response(s.snapshot);
@@ -910,12 +1620,12 @@ var Lab = class {
     return analyseROI(this.s.counts, ...this.s.roi, this.s.elapsed, true);
   }
   record() {
-    this.requireClosedCover();
+    requireCompletedPreparation(this.s);
     const s = this.s, c = s.snapshot;
     if (s.kind === "relativity" && (!s.safetyChecked || !s.spectrumSafetyValid)) throw Error("\u8BF7\u5B8C\u6210\u5B89\u5168\u68C0\u67E5\uFF1B\u9632\u62A4\u5931\u6548\u65F6\u91C7\u96C6\u7684\u80FD\u8C31\u4E0D\u80FD\u8BB0\u5F55\uFF0C\u987B\u91CD\u65B0\u91C7\u96C6");
     if (!c || s.elapsed <= 0) throw Error("\u8BF7\u5148\u5B8C\u6210\u91C7\u96C6");
     if (s.kind === "gamma") {
-      if (!s.gloves || !s.spectrumSafetyValid) throw Error("\u624B\u5957\u9632\u62A4\u5931\u6548\uFF0C\u5F53\u524D\u8C31\u4E0D\u80FD\u8BB0\u5F55\uFF1B\u8BF7\u91CD\u65B0\u4F69\u6234\u624B\u5957\u5E76\u91CD\u65B0\u91C7\u96C6");
+      if (!s.spectrumSafetyValid) throw Error("\u5F53\u524D\u8C31\u5DF2\u5931\u6548\uFF0C\u8BF7\u6E05\u9664\u65E7\u8C31\u540E\u91CD\u65B0\u91C7\u96C6\u3002");
       if (!s.smooth) throw Error("\u8BB2\u4E49p29\u8981\u6C42\u8BFB\u5CF0\u524D\u5E73\u6ED1\u5904\u7406\uFF0C\u8BF7\u5148\u52FE\u9009\u201C\u5E73\u6ED1\u663E\u793A\u201D\u518D\u8BB0\u5F55");
       const missing = (c.thicknesses || []).map((_, i) => i).filter((i) => !s.thicknessReadings[`${c.material}_${i}`]);
       if (missing.length) throw Error(`\u5C1A\u672A\u767B\u8BB0${c.material}\u7B2C${missing.map((i) => i + 1).join("\u3001")}\u7247\u539A\u5EA6\u3002\u8BF7\u6253\u5F00\u201C\u7247\u539A\u767B\u8BB0\u201D\uFF0C\u6838\u5BF9\u5E76\u586B\u5199\u540E\u518D\u8BB0\u5F55\u672C\u6B21\u6D4B\u91CF`);
@@ -976,7 +1686,13 @@ var Lab = class {
     if (s.kind === "relativity") {
       const rows = s.records.filter((r) => r.method === s.method && (r.correction || "formula") === s.correction);
       if (new Set(rows.map((r) => r.pc)).size < 4) return null;
-      return cubicFit(rows.map((r) => r.pc), rows.map((r) => r.em));
+      try {
+        const coefficients = cubicFit(rows.map((r) => r.pc), rows.map((r) => r.em));
+        return coefficients.every(Number.isFinite) ? coefficients : null;
+      } catch (error) {
+        if (error.message === "\u62DF\u5408\u77E9\u9635\u5947\u5F02") return null;
+        throw error;
+      }
     }
     const fits = {};
     for (const m of Object.keys(THICKNESS)) {
@@ -987,14 +1703,18 @@ var Lab = class {
   }
   checklist() {
     const s = this.s;
+    const legacyGamma = s.kind === "gamma" && s.sessionEnded && !s.dose?.endedAt;
     if (s.kind === "gamma") return [
-      { label: "\u9884\u70ED20\u6559\u5B66\u5206\u949F", done: s.warm >= 1200 || s.events.some((e) => e.action === "record") },
+      { label: s.doseWorkflow === 2 ? "\u9632\u62A4\u3001\u53D6\u6E90\u4E0E\u9884\u70ED" : "\u9884\u70ED20\u6559\u5B66\u5206\u949F", done: (s.doseWorkflow !== 2 || preparationDone(s)) && (s.warm >= 1200 || s.records.length > 0) },
       { label: "\u6807\u6CE8\u5168\u80FD\u5CF0\u3001\u5EB7\u666E\u987F\u8FB9\u7F18\u3001X\u5C04\u7EBF\u5CF0\u3001\u53CD\u6563\u5C04\u5CF0\uFF08\u03B3\u8BB2\u4E49p27\uFF09", done: Object.keys(s.features).length === 4 },
       { label: "\u8BFE\u524D\u62D3\u5C55\uFF1A\u80FD\u91CF\u5206\u8FA8\u7387\uFF08p2\uFF0C\u975E\u7B2C\u4E94\u90E8\u5206\u5FC5\u505A\uFF09", done: s.resolutionRecords?.length > 0, optional: true },
       ...["Al", "Cu", "Pb"].map((m) => ({ label: `${m}\uFF1A\u57FA\u51C6\u53CA\u9010\u7247\u7D2F\u8BA1\u539A\u5EA6\u6D4B\u91CF`, done: Array.from({ length: THICKNESS[m].length + 1 }, (_, n) => sum(THICKNESS[m].slice(0, n))).every((x) => s.records.some((r) => r.material === m && Math.abs(r.thickness - x) < 1e-5)) })),
       { label: "\u4E09\u79CD\u6750\u6599\u5438\u6536\u66F2\u7EBF\u4E0E\u7EBF\u6027\u5438\u6536\u7CFB\u6570\uFF08\u03B3\u8BB2\u4E49p22\u300128\u300130\uFF09", done: s.analysisViewed && ["Al", "Cu", "Pb"].every((m) => !!this.fits()[m]) },
       { label: "\u586B\u5199\u8BEF\u5DEE\u5206\u6790\u4E0E\u8BFE\u540E\u601D\u8003\uFF08\u5185\u5BB9\u7531\u6559\u5E08\u5BA1\u6838\uFF0C\u03B3\u8BB2\u4E49p31\u300133\uFF09", done: s.discussion.trim().length > 0 },
-      { label: "\u53D6\u56DE\u5438\u6536\u7247\uFF0C\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u95ED\u4EEA\u5668", done: s.records.length > 0 && !s.plates.length && s.hv === 0 && !s.power }
+      {
+        label: legacyGamma ? "\u53D6\u56DE\u5438\u6536\u7247\u5E76\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u95ED\u4EEA\u5668" : "\u53D6\u56DE\u5438\u6536\u7247\u5E76\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u9AD8\u538B\u5F52\u96F6\u3001\u5173\u95ED\u8C31\u4EEA\u5E76\u767B\u8BB0\u7D2F\u8BA1\u5242\u91CF",
+        done: s.records.length > 0 && !doseReadBlocker(s) && (legacyGamma || doseRegistered(s))
+      }
     ];
     return [
       { label: "Cs\u4E0ECo\u56DB\u70B9\u80FD\u91CF\u5B9A\u6807", done: s.calibration?.points?.filter((p) => [0.184, 0.662, 1.17, 1.33].includes(p.energy)).length === 4 || s.records.some((r) => r.config.calibration?.points?.length >= 4) },
@@ -1002,13 +1722,12 @@ var Lab = class {
       { label: "\u81F3\u5C117\u4F4D\u7F6E\u7B49\u6548\u573A\u8BA1\u7B97\uFF08\u5B9E\u6D4B\u8D44\u6599\u672A\u63D0\u4F9B\u65F6\u53EF\u7528\u6CE8\u660E\u7684\u5747\u5300\u573A\u7B97\u4F8B\uFF09", done: new Set(s.records.filter((r) => r.method === "equivalent").map((r) => r.x)).size >= 7 },
       { label: "\u5F84\u8FF9\u63D2\u503C\uFF08\u9700\u6559\u5E08\u4F4D\u7F6E\u2014\u52A8\u91CF\u8868\uFF09", done: s.records.some((r) => r.method === "trajectory"), optional: true },
       { label: "\u6BD4\u8F83\u7ECF\u5178\u3001\u76F8\u5BF9\u8BBA\u4E0E\u4E09\u6B21\u62DF\u5408\u66F2\u7EBF\uFF0C\u5E76\u81EA\u884C\u786E\u8BA4\u5DF2\u72EC\u7ACB\u7ED8\u56FE\uFF08\u975E\u6559\u5E08\u5BA1\u6838\uFF09", done: s.analysisViewed && !!this.fits() && s.independentPlotConfirmed && new Set(s.records.filter((r) => r.method === s.method && (r.correction || "formula") === s.correction).map((r) => r.x)).size >= 7 },
-      { label: "\u8BEF\u5DEE\u5206\u6790\u3001\u7406\u8BBA\u504F\u5DEE\u3001\u6539\u8FDB\u5EFA\u8BAE\u53CAp\u4E0E\u0394x\u8FD1\u4F3C\u8BA8\u8BBA\uFF08\u8BB2\u4E49p16\uFF09", done: s.discussion.trim().length > 0 },
-      { label: "\u7ED3\u675F\u6D4B\u91CF\uFF1A\u5173\u95ED\u6E90\u3001\u9AD8\u538B\u4E0E\u4E3B\u673A", done: s.records.length > 0 && !s.sourceOpen && s.hv === 0 && !s.power }
+      s.doseWorkflow === 2 ? { label: "\u9632\u62A4\u3001\u53D6\u6E90\u4E0E\u5242\u91CF\u767B\u8BB0", done: doseRegistered(s) } : { label: "\u65E7\u7248\u8BA8\u8BBA\u8BB0\u5F55", done: s.discussion.trim().length > 0 },
+      { label: "\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u5173\u95ED\u4EFF\u771F\u6CF5\u3001\u9AD8\u538B\u4E0E\u4E3B\u673A", done: s.records.length > 0 && !s.sourceOpen && s.hv === 0 && !s.power && (!s.doseWorkflow || !s.pump) }
     ];
   }
   importData(data) {
-    this.requireClosedCover();
-    this.requireGloves();
+    if (this.s.dose?.endedAt) this.requireMonitoring();
     if (this.s.sessionEnded) throw Error("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C");
     this.idle();
     if (!data.source?.trim()) throw Error("\u5FC5\u987B\u586B\u5199\u5B9E\u6D4B/\u6559\u5E08\u6570\u636E\u7684\u6765\u6E90\uFF0C\u4E0D\u80FD\u533F\u540D\u8865\u9020");
@@ -1035,47 +1754,116 @@ var Lab = class {
       checklist: this.checklist(),
       analysis: this.fits(),
       fullLectureCovered: false,
-      limitations: ["\u672A\u63D0\u4F9B\u5B9E\u6D4B\u78C1\u573A\u5206\u5E03\u53CA\u6CF5\u9600\u89C4\u7A0B", "\u63A2\u6D4B\u7A97\u6750\u6599\u4E0E\u8584\u819C\u4FEE\u6B63\u8868\u8FF0\u9700\u6559\u5E08\u786E\u8BA4", "\u54CD\u5E94\u5F3A\u5EA6\u3001\u6548\u7387\u4E0E\u5206\u8FA8\u7387\u4E3A\u6559\u5B66\u6A21\u578B\u53C2\u6570\uFF0C\u4E0D\u662F\u8BBE\u5907\u5B9E\u6D4B"]
+      limitations: ["\u5242\u91CF\u8BA1\u6309\u6559\u5B66\u65F6\u95F4\u548C\u56FA\u5B9A\u793A\u4F8B\u5242\u91CF\u7387\u8BA1\u7B97\uFF0C\u4E0D\u80FD\u7528\u4E8E\u5B9E\u9645\u8F90\u5C04\u9632\u62A4\u5224\u65AD", "\u672A\u63D0\u4F9B\u5B9E\u6D4B\u78C1\u573A\u5206\u5E03\u53CA\u6CF5\u9600\u89C4\u7A0B", "\u63A2\u6D4B\u7A97\u6750\u6599\u4E0E\u8584\u819C\u4FEE\u6B63\u8868\u8FF0\u9700\u6559\u5E08\u786E\u8BA4", "\u54CD\u5E94\u5F3A\u5EA6\u3001\u6548\u7387\u4E0E\u5206\u8FA8\u7387\u4E3A\u6559\u5B66\u6A21\u578B\u53C2\u6570\uFF0C\u4E0D\u662F\u8BBE\u5907\u5B9E\u6D4B"]
     };
   }
 };
 
 // src/operation-notice.js
+var labels2 = {
+  dose: "\u67E5\u770B\u5242\u91CF\u4EEA",
+  ppe: "\u5B9A\u4F4D\u7A7F\u6234\u533A",
+  cabinet: "\u5B9A\u4F4D\u653E\u5C04\u6E90\u67DC",
+  source: "\u5B9A\u4F4D\u6E90\u4F4D",
+  cover: "\u5B9A\u4F4D\u900F\u660E\u7F69\u5F00\u5173",
+  setup: "\u6253\u5F00\u4EEA\u5668\u8BBE\u7F6E",
+  monitor: "\u6253\u5F00\u91C7\u96C6\u8F6F\u4EF6",
+  thickness: "\u53BB\u767B\u8BB0\u7247\u539A",
+  "session-end": "\u67E5\u770B\u7ED3\u675F\u7A97\u53E3"
+};
+function resolveTarget(text, critical) {
+  if (/源柜|柜门|开柜/.test(text)) return "cabinet";
+  if (/源位|取出.*源|先移出/.test(text) && !/接线|定标|真空/.test(text)) return "source";
+  if (/手套|防护服|防护帽|穿戴/.test(text)) return "ppe";
+  if (text.includes("\u5242\u91CF\u4EEA")) return "dose";
+  if (critical) return "setup";
+  if (/片厚|登记.*厚度/.test(text)) return "thickness";
+  if (/平滑|ROI|峰|采集/.test(text) && !/预热|高压|镊子|虚拟源/.test(text)) return "monitor";
+  return /继续实验/.test(text) ? "session-end" : "setup";
+}
+function recoveryHint(destination, text) {
+  if (destination === "cover") return "\u70B9\u51FB\u6A21\u578B\u4E0A\u7684\u900F\u660E\u7F69\u628A\u624B\uFF0C\u6216\u5728\u4EEA\u5668\u8BBE\u7F6E\u4E2D\u70B9\u51FB\u201C\u6253\u5F00\u900F\u660E\u7F69\u201D\u3002";
+  if (destination === "ppe") return "\u5728\u7A7F\u6234\u533A\u70B9\u51FB\u67DC\u4E2D\u7F3A\u5C11\u7684\u9632\u62A4\u7528\u54C1\uFF0C\u7A7F\u6234\u9F50\u5168\u540E\u518D\u8BD5\u3002";
+  if (destination === "dose") return text.includes("\u6062\u590D\u76D1\u6D4B") ? "\u6253\u5F00\u5242\u91CF\u4EEA\u7A97\u53E3\uFF0C\u70B9\u51FB\u201C\u6062\u590D\u76D1\u6D4B\u5E76\u7EE7\u7EED\u5B9E\u9A8C\u201D\u3002" : "\u5B9A\u4F4D\u5230\u5242\u91CF\u4EEA\uFF0C\u6309\u7EA2\u8272\u7535\u6E90\u952E\u5F00\u673A\uFF0C\u786E\u8BA4\u4EEA\u8868\u5F00\u59CB\u663E\u793A\u8BFB\u6570\u3002";
+  if (destination === "cabinet" && /打开.*柜/.test(text)) return "\u5B9A\u4F4D\u5230\u653E\u5C04\u6E90\u67DC\uFF0C\u70B9\u51FB\u67DC\u95E8\u3002\u53D6\u51FA\u865A\u62DF\u6E90\u540E\u518D\u70B9\u51FB\u67DC\u95E8\u5173\u95ED\u3002";
+  if (destination === "cabinet" && text.includes("\u53D6\u51FA")) return "\u70B9\u51FB\u67DC\u5185\u6807\u6709 \xB9\xB3\u2077Cs \u7684\u865A\u62DF\u6E90\uFF0C\u518D\u70B9\u51FB\u67DC\u95E8\u5173\u95ED\u3002";
+  if (destination === "cabinet" && /关好|关闭|未关/.test(text)) return "\u70B9\u51FB\u573A\u666F\u4E2D\u655E\u5F00\u7684\u67DC\u95E8\uFF0C\u786E\u8BA4\u67DC\u95E8\u5DF2\u5173\u3002";
+  if (destination === "source" && text.includes("\u53D6\u51FA")) return "\u505C\u6B62\u91C7\u96C6\u540E\uFF0C\u70B9\u51FB\u4EEA\u5668\u4E2D\u5DF2\u88C5\u5165\u7684\u865A\u62DF\u6E90\u3002";
+  return "";
+}
 function createOperationNotice(host, onResolve) {
   const layer = document.createElement("div");
   layer.className = "operation-notice";
   layer.hidden = true;
-  layer.innerHTML = '<section role="alert" aria-labelledby="operation-notice-title"><header><strong id="operation-notice-title"></strong><button type="button" aria-label="\u5173\u95ED\u64CD\u4F5C\u63D0\u793A">\xD7</button></header><p></p><footer><button type="button" class="notice-resolve"></button><button type="button" class="notice-dismiss">\u77E5\u9053\u4E86</button></footer></section>';
+  layer.innerHTML = `
+    <section role="alert" aria-atomic="true" aria-labelledby="operation-notice-title">
+      <header>
+        <svg class="notice-danger-icon" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <path d="M13.6 5.3a2.8 2.8 0 0 1 4.8 0L30 25.2a2.7 2.7 0 0 1-2.4 4H4.4a2.7 2.7 0 0 1-2.4-4Z" fill="none" stroke="currentColor" stroke-width="2.4"/>
+          <path d="M16 12v7m0 4.5v.2" stroke="currentColor" stroke-linecap="round" stroke-width="3.2"/>
+        </svg>
+        <strong id="operation-notice-title"></strong>
+        <button type="button" aria-label="\u5173\u95ED\u64CD\u4F5C\u63D0\u793A">\xD7</button>
+      </header>
+      <p></p>
+      <div class="notice-recovery"></div>
+      <footer>
+        <button type="button" class="notice-resolve"></button>
+        <button type="button" class="notice-dismiss">\u77E5\u9053\u4E86</button>
+      </footer>
+    </section>`;
   host.append(layer);
-  let destination = "setup";
-  const close = () => {
+  const title = layer.querySelector("strong"), content = layer.querySelector("p");
+  const recovery = layer.querySelector(".notice-recovery");
+  const resolve = layer.querySelector(".notice-resolve"), dismiss = layer.querySelector(".notice-dismiss");
+  const warningVisible = () => !layer.hidden && layer.dataset.severity === "critical";
+  const hide = () => {
     layer.hidden = true;
   };
-  layer.querySelector("header button").onclick = close;
-  layer.querySelector(".notice-dismiss").onclick = close;
-  layer.querySelector(".notice-resolve").onclick = () => {
-    close();
-    onResolve(destination);
+  layer.querySelector("header button").onclick = hide;
+  dismiss.onclick = hide;
+  resolve.onclick = () => {
+    hide();
+    onResolve(layer.dataset.destination);
   };
-  return { show(text, severity = "") {
-    const glove = text.includes("\u624B\u5957"), critical = glove || severity === "critical" || text.startsWith("\u5B89\u5168\u8B66\u544A\uFF1A");
+  function show(text, severity = "", target) {
+    const critical = severity === "critical" || text.startsWith("\u5B89\u5168\u8B66\u544A\uFF1A");
+    if (warningVisible() && !critical) return false;
+    const destination = Object.hasOwn(labels2, target) ? target : resolveTarget(text, critical);
     layer.dataset.severity = critical ? "critical" : "notice";
-    layer.querySelector("strong").textContent = glove ? text.includes("\u6458\u4E0B") ? "\u5B89\u5168\u8B66\u544A \xB7 \u624B\u5957\u5DF2\u6458\u4E0B" : "\u5B89\u5168\u8B66\u544A \xB7 \u672A\u4F69\u6234\u9632\u62A4\u624B\u5957" : critical ? text.includes("\u9632\u62A4\u7F69\u5DF2\u6253\u5F00") ? "\u5B89\u5168\u8B66\u544A \xB7 \u9632\u62A4\u7F69\u5DF2\u6253\u5F00" : "\u5B89\u5168\u8B66\u544A \xB7 \u5DF2\u963B\u6B62\u64CD\u4F5C" : "\u8BF7\u5148\u5B8C\u6210\u8FD9\u4E00\u6B65";
-    layer.querySelector("p").textContent = text;
-    destination = glove ? "gloves" : critical ? "setup" : /片厚|登记.*厚度/.test(text) ? "thickness" : /平滑|ROI|峰|采集/.test(text) && !/预热|高压|镊子|虚拟源/.test(text) ? "monitor" : /继续实验/.test(text) ? "session-end" : "setup";
-    layer.querySelector(".notice-dismiss").textContent = critical ? "\u6211\u5DF2\u77E5\u6653" : "\u77E5\u9053\u4E86";
-    layer.querySelector(".notice-resolve").textContent = { gloves: "\u5B9A\u4F4D\u684C\u9762\u624B\u5957", setup: "\u6253\u5F00\u5B9E\u9A8C\u51C6\u5907", monitor: "\u6253\u5F00\u91C7\u96C6\u8F6F\u4EF6", thickness: "\u53BB\u767B\u8BB0\u7247\u539A", "session-end": "\u67E5\u770B\u7ED3\u675F\u7A97\u53E3" }[destination];
+    layer.dataset.destination = destination;
+    title.textContent = text.startsWith("\u5B89\u5168\u8B66\u544A\uFF1A") ? "\u5B89\u5168\u8B66\u544A \xB7 \u5DF2\u963B\u6B62\u64CD\u4F5C" : critical ? "\u5FC5\u8981\u6B65\u9AA4\u672A\u5B8C\u6210 \xB7 \u5DF2\u963B\u6B62\u64CD\u4F5C" : "\u8BF7\u5148\u5B8C\u6210\u8FD9\u4E00\u6B65";
+    const detail = text.replace(/^安全警告：/, "");
+    const danger2 = critical && detail.match(/^.{1,12}危险[！!]/)?.[0];
+    if (danger2) {
+      const hazard = document.createElement("b");
+      hazard.textContent = danger2;
+      content.replaceChildren(hazard, detail.slice(danger2.length));
+    } else content.textContent = detail;
+    recovery.textContent = critical ? recoveryHint(destination, text) : "";
+    dismiss.textContent = critical ? "\u6211\u5DF2\u77E5\u6653" : "\u77E5\u9053\u4E86";
+    resolve.textContent = destination === "dose" && text.includes("\u5F00\u542F") ? "\u5B9A\u4F4D\u5242\u91CF\u4EEA" : labels2[destination];
     layer.hidden = false;
-  }, close, unlock: close };
+    return true;
+  }
+  return {
+    show,
+    get critical() {
+      return warningVisible();
+    },
+    close() {
+      if (!warningVisible()) hide();
+    }
+  };
 }
 
 // src/gamma-records.js
 function gammaRecords(rows, value) {
   const box = document.createElement("div"), table = document.createElement("table");
   table.className = "record-table gamma-measurements";
-  const labels = [["\u6750\u6599\u7C7B\u522B", "material"], ["\u91D1\u5C5E\u7247\u6570", "plateCount"], ["\u5CF0\u503C I", "net"], ["\u5355\u7247\u539A\u5EA6 / mm", "singleThickness"], ["\u603B\u539A\u5EA6 x / mm", "thickness"]];
+  const labels3 = [["\u6750\u6599\u7C7B\u522B", "material"], ["\u91D1\u5C5E\u7247\u6570", "plateCount"], ["\u5CF0\u503C I", "net"], ["\u5355\u7247\u539A\u5EA6 / mm", "singleThickness"], ["\u603B\u539A\u5EA6 x / mm", "thickness"]];
   const head = document.createElement("thead"), hr = document.createElement("tr");
-  for (const [label] of labels) {
+  for (const [label] of labels3) {
     const th = document.createElement("th");
     th.textContent = label;
     th.scope = "col";
@@ -1090,7 +1878,7 @@ function gammaRecords(rows, value) {
     tr.dataset.material = r.material;
     tr.dataset.recordId = r.id;
     tr.classList.toggle("latest-record", r === rows.at(-1));
-    for (const [, key] of labels) {
+    for (const [, key] of labels3) {
       const td = document.createElement("td"), v = value(r, key);
       td.textContent = typeof v === "string" ? v : Number.isFinite(v) ? v.toFixed(["plateCount", "net"].includes(key) ? 0 : 2) : "\u2014";
       tr.append(td);
@@ -1191,17 +1979,17 @@ async function populateMaterialSheet(host) {
     panel.append(viewport);
     documentBody.append(panel);
   }
-  const notes2 = document.createElement("details");
-  notes2.className = "sheet-reference-notes";
+  const notes = document.createElement("details");
+  notes.className = "sheet-reference-notes";
   const summary = document.createElement("summary");
   summary.textContent = "\u6570\u636E\u8BF4\u660E\u4E0E\u5BC6\u5EA6\u53C2\u8003";
-  notes2.append(summary);
+  notes.append(summary);
   for (const text of ["\u5BC6\u5EA6\u53C2\u8003\uFF1A\u94A2\u57577.83\uFF0C\u9EC4\u94DC\u57578.31\uFF0C\u5B9E\u9645Fe 7.89\uFF0CCu 8.9\u3002", "\u6A21\u7CCA\u539F\u59CB\u503C\u6807\u4E3A\u5F85\u6838\u5BF9\u3002Al\u3001Pb\u539F\u8868\u54047\u7247\uFF0C\u684C\u9762\u5E93\u5B58\u4E0E\u8868\u683C\u4E00\u81F4\uFF1A\u94A210\u3001\u94DD7\u3001\u94C57\u3001\u94DC10\u3002", data.footerNote]) {
     const p = document.createElement("p");
     p.textContent = text;
-    notes2.append(p);
+    notes.append(p);
   }
-  host.append(notes2);
+  host.append(notes);
   return data;
 }
 
@@ -30920,6 +31708,233 @@ var WebGLRenderer = class {
   }
 };
 
+// src/preparation-model.js
+function bindPreparation(root, parts, kind2) {
+  const stations2 = {}, displays = {}, isotopes = [];
+  root.traverse((o) => {
+    if (o.userData.station) stations2[o.userData.station] = o;
+    if (o.userData.isotope) isotopes.push(o);
+    if (o.userData.display) displays[o.userData.display] = o;
+    if (o.isMesh && o.material.transparent && o.userData.interaction === "wear-visor") {
+      o.material.depthWrite = false;
+      o.castShadow = false;
+      o.renderOrder = 3;
+    }
+  });
+  const bays = ["suit", "visor", "gloves"].map((key) => parts.get("bay-" + key));
+  for (const fixture of stations2.ppe.children) {
+    if (!fixture.isMesh || fixture.userData.interaction !== "environment") continue;
+    const { x, y } = fixture.position;
+    for (const bay of bays) {
+      const lining = bay.children[0].geometry;
+      if (!lining.boundingBox) lining.computeBoundingBox();
+      const bounds = lining.boundingBox;
+      if (x - bay.position.x >= bounds.min.x && x - bay.position.x <= bounds.max.x && y - bay.position.y >= bounds.min.y && y - bay.position.y <= bounds.max.y) {
+        fixture.userData.interaction = bay.userData.interaction;
+        break;
+      }
+    }
+  }
+  const door = parts.get("cabinet-door"), source = parts.get("take-cs"), tray = parts.get("cs-tray");
+  const start = source.position.clone(), button = parts.get("dose-button"), buttonHeight = button.position.y;
+  const angle = MathUtils.degToRad(door.userData.openDegrees);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const paint2 = displayPainter(displays);
+  const slot = source.parent;
+  const end = slot.worldToLocal(tray.localToWorld(new Vector3(0, 0.0135, 0)));
+  const orientation = slot.getWorldQuaternion(new Quaternion()).invert();
+  const mid = start.clone().add(new Vector3(0, 0.025, 0.48));
+  const insert = parts.get("mounted-source"), mount = parts.get("source-slot");
+  const dock = insert.position.clone();
+  const bench = slot.localToWorld(end.clone());
+  const mounted = new Vector3(), approach = new Vector3();
+  const beta = parts.get("beta-slot");
+  function selectMount(s) {
+    const position = parts.get(sourcePosition(s).role);
+    position.getWorldPosition(mounted).sub(bench);
+    approach.copy(mounted).add(new Vector3(0, 0.041, 0.123));
+  }
+  const motion = { position: 0, from: 0, to: 0, start: null };
+  let open2, wasTaken, pickup = null, loaded;
+  function transfer(t) {
+    motion.position = t;
+    if (t < 0.62) {
+      const progress = t / 0.62;
+      insert.position.lerpVectors(dock, approach, progress);
+      if (beta) insert.position.y += 0.054 * Math.sin(Math.PI * progress);
+    } else insert.position.lerpVectors(approach, mounted, (t - 0.62) / 0.38);
+  }
+  function place(t) {
+    if (t < 0.4) source.position.lerpVectors(start, mid, t / 0.4);
+    else {
+      const a = (t - 0.4) / 0.6;
+      source.position.lerpVectors(mid, end, a);
+      source.position.y += 0.46 * Math.sin(a * Math.PI);
+    }
+    source.quaternion.identity().slerp(orientation, t);
+  }
+  function update(s) {
+    for (const key of ["suit", "visor", "gloves"]) {
+      const worn = !!s.ppe?.[key];
+      parts.get("wear-" + key).visible = !worn;
+      parts.get("worn-" + key).visible = worn;
+    }
+    const isotope = s.csTaken && s.source !== "BG" ? s.source : "CS";
+    for (const tag of isotopes) tag.visible = tag.userData.isotope === isotope;
+    if (open2 === void 0 || reduced.matches) door.rotation.y = s.cabinetOpen ? angle : 0;
+    open2 = !!s.cabinetOpen;
+    if (wasTaken !== !!s.csTaken) {
+      pickup = wasTaken === false && s.csTaken && !reduced.matches ? performance.now() : null;
+      wasTaken = !!s.csTaken;
+      place(wasTaken && pickup === null ? 1 : 0);
+    }
+    const installed = !!s.csTaken && !!s.sourceOpen;
+    if (loaded !== installed) {
+      if (installed) {
+        selectMount(s);
+        if (motion.start !== null) transfer(0);
+      }
+      motion.from = motion.position;
+      motion.to = Number(installed);
+      motion.start = loaded === void 0 || reduced.matches || !s.csTaken ? null : performance.now();
+      if (motion.start === null) transfer(motion.to);
+      loaded = installed;
+    }
+    const powered = isDoseOn(s);
+    button.position.y = buttonHeight - (powered ? 1e-3 : 0);
+    paint2(s.dose, powered);
+  }
+  function animate(now) {
+    const clearingShelf = pickup !== null && now - pickup < 290;
+    const target = open2 || clearingShelf ? angle : 0;
+    if (Math.abs(door.rotation.y - target) > 1e-3) door.rotation.y += (target - door.rotation.y) * 0.23;
+    else door.rotation.y = target;
+    if (pickup !== null) {
+      const t = Math.min(1, (now - pickup) / 720);
+      place(t);
+      if (t === 1) pickup = null;
+    }
+    if (motion.start !== null) {
+      if (pickup !== null) motion.start = now;
+      const t = Math.min(1, Math.max(0, (now - motion.start) / 660));
+      transfer(MathUtils.lerp(motion.from, motion.to, t * t * (3 - 2 * t)));
+      if (t === 1) motion.start = null;
+    }
+  }
+  function frame(name, ratio, fov2, host, fly) {
+    const station = stations2[name], h = host.clientHeight, aspect2 = Math.max(0.33, ratio);
+    const top = Math.min(80, h * 0.19), bottom = Math.min(202, h * 0.32);
+    const height = Math.max(0.44, 1 - (top + bottom) / h);
+    const v = Math.tan(fov2 * Math.PI / 360) * 2;
+    const target = new Vector3(), offset = new Vector3();
+    if (name === "source") {
+      const gamma = kind2 === "gamma";
+      const usable = Math.max(0.39, 1 - (top + Math.min(245, h * 0.37)) / h);
+      const d = Math.max((gamma ? 0.343 : 0.47) / usable, (gamma ? 0.62 : 0.705) / aspect2) / v;
+      target.lerpVectors(mount.position, tray.position, 0.46);
+      if (!gamma) target.x -= 0.056 * MathUtils.clamp((1 - aspect2) / 0.3, 0, 1);
+      target.y += gamma ? 0.01 : -8e-3;
+      offset.set(gamma ? 0.18 : 0.045, gamma ? 0.55 : 0.39, 1).normalize().multiplyScalar(d);
+      const up = offset.clone().normalize().cross(new Vector3(0, 1, 0)).cross(offset).normalize();
+      target.addScaledVector(up, -d * v * (bottom - top) / (2 * h));
+      fly(target.clone().add(offset), target);
+      return;
+    }
+    if (name === "ppe") {
+      const span = Math.max(1.96 / height, 1.79 / aspect2), d = 2.94;
+      target.set(0, 0.91 - span * (bottom - top) / (2 * h), 0.15);
+      offset.set(0.03, 0.07, d);
+      const lens = MathUtils.radToDeg(2 * Math.atan(span / (2 * d)));
+      fly(station.localToWorld(target.clone().add(offset)), station.localToWorld(target), lens);
+      return;
+    } else if (name === "cabinet") {
+      const d = Math.max(1.17 / height, 1.55 / aspect2) / v + 0.43;
+      target.set(-0.089, 1.045, 0.26);
+      offset.set(0.18 * d, 0.088 * d, d);
+    } else {
+      const d = Math.max(0.26 / height, 0.34 / aspect2) / v;
+      target.set(0, 0.024, 0);
+      offset.set(0, d, d * 0.19);
+    }
+    const shift = offset.length() * v * (bottom - top) / (2 * h);
+    if (name === "dose") target.z += shift;
+    else target.y -= shift;
+    fly(station.localToWorld(target.clone().add(offset)), station.localToWorld(target));
+  }
+  function interaction(role) {
+    if (role?.startsWith("bay-") || role?.startsWith("worn-")) return "wear-" + role.split("-")[1];
+    if (role === "mounted-source" && loaded) return role;
+    if (role === "take-cs" || role === "mounted-source") return wasTaken ? "cs-tray" : "take-cs";
+    return role;
+  }
+  return { update, animate, frame, interaction };
+}
+function displayPainter(displays) {
+  function display(name, w, h) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 768;
+    canvas.height = Math.round(768 * h / w);
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    map.flipY = false;
+    displays[name].material = new MeshBasicMaterial({ map, toneMapped: false });
+    displays[name].castShadow = false;
+    return { ctx: canvas.getContext("2d"), map };
+  }
+  const sheet = display("paper", 0.286, 0.2), screen = display("lcd", 0.049, 0.07);
+  let last = "";
+  function update(dose, powered) {
+    const value = dose ? accumulatedDose(dose).toFixed(2) : "\u2014";
+    const key = [powered, value, dose?.startedAt, dose?.recordedUSv].join("/");
+    if (key === last) return;
+    last = key;
+    const paper = sheet.ctx;
+    paper.fillStyle = "#f8faf8";
+    paper.fillRect(0, 0, 768, 540);
+    paper.fillStyle = "#143043";
+    paper.font = "bold 30px sans-serif";
+    paper.fillText("\u5B9E\u9A8C\u64CD\u4F5C\u8F90\u5C04\u5242\u91CF\u8BB0\u5F55\u8868", 71, 78);
+    paper.font = "19px sans-serif";
+    paper.fillText("\u6559\u5B66\u4EFF\u771F    /    \u7D2F\u8BA1\u5242\u91CF  \u03BCSv", 43, 121);
+    paper.strokeStyle = "#8296a4";
+    paper.lineWidth = 2;
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) paper.strokeRect(40 + 140 * j, 150 + 42 * i, 140, 42);
+    for (const [i, label] of ["\u65E5\u671F", "\u5F00\u59CB\u503C", "\u7ED3\u675F\u503C"].entries()) paper.fillText(label, 65 + i * 140, 178);
+    if (dose) {
+      paper.fillStyle = "#15589c";
+      paper.fillText(new Date(dose.startedAt).toLocaleDateString("zh-CN"), 51, 220);
+      paper.fillText(dose.startUSv.toFixed(2), 221, 220);
+      if (dose.recordedUSv != null) paper.fillText(dose.recordedUSv.toFixed(2), 361, 220);
+    }
+    sheet.map.needsUpdate = true;
+    const ctx = screen.ctx, dy = ctx.canvas.height / 3;
+    ctx.fillStyle = powered ? "#def6ff" : "#28343c";
+    ctx.fillRect(0, 0, 768, ctx.canvas.height);
+    if (!powered) {
+      ctx.fillStyle = "#d4e1e7";
+      ctx.textAlign = "center";
+      ctx.font = "bold 116px sans-serif";
+      ctx.fillText(dose ? "\u5DF2\u5173\u673A" : "\u5242\u91CF\u4EEA", 384, 494);
+      ctx.font = "76px sans-serif";
+      ctx.fillText("\u6309\u7EA2\u952E\u5F00\u673A", 384, 628);
+    } else {
+      ctx.textAlign = "center";
+      ["\u77AC\u65F6  \u03BCSv/h", "\u5E73\u5747  \u03BCSv/h", "\u7D2F\u8BA1  \u03BCSv"].forEach((label, i) => {
+        ctx.fillStyle = "#2259ab";
+        ctx.fillRect(0, i * dy, 768, 100);
+        ctx.fillStyle = "white";
+        ctx.font = "66px sans-serif";
+        ctx.fillText(label, 384, i * dy + 77);
+        ctx.fillStyle = "#072449";
+        ctx.font = "bold 226px monospace";
+        ctx.fillText(i === 2 ? value : RATE_USV_H.toFixed(2), 384, i * dy + 310);
+      });
+    }
+    screen.map.needsUpdate = true;
+  }
+  return update;
+}
+
 // vendor/OrbitControls.js
 var _changeEvent = { type: "change" };
 var _startEvent = { type: "start" };
@@ -33013,12 +34028,12 @@ function assignExtrasToUserData(object, gltfDef) {
     }
   }
 }
-function addMorphTargets(geometry, targets, parser) {
+function addMorphTargets(geometry, targets2, parser) {
   let hasMorphPosition = false;
   let hasMorphNormal = false;
   let hasMorphColor = false;
-  for (let i = 0, il = targets.length; i < il; i++) {
-    const target = targets[i];
+  for (let i = 0, il = targets2.length; i < il; i++) {
+    const target = targets2[i];
     if (target.POSITION !== void 0) hasMorphPosition = true;
     if (target.NORMAL !== void 0) hasMorphNormal = true;
     if (target.COLOR_0 !== void 0) hasMorphColor = true;
@@ -33028,8 +34043,8 @@ function addMorphTargets(geometry, targets, parser) {
   const pendingPositionAccessors = [];
   const pendingNormalAccessors = [];
   const pendingColorAccessors = [];
-  for (let i = 0, il = targets.length; i < il; i++) {
-    const target = targets[i];
+  for (let i = 0, il = targets2.length; i < il; i++) {
+    const target = targets2[i];
     if (hasMorphPosition) {
       const pendingAccessor = target.POSITION !== void 0 ? parser.getDependency("accessor", target.POSITION) : geometry.attributes.position;
       pendingPositionAccessors.push(pendingAccessor);
@@ -34025,14 +35040,14 @@ var GLTFParser = class {
       const inputAccessors = dependencies[1];
       const outputAccessors = dependencies[2];
       const samplers = dependencies[3];
-      const targets = dependencies[4];
+      const targets2 = dependencies[4];
       const tracks = [];
       for (let i = 0, il = nodes.length; i < il; i++) {
         const node = nodes[i];
         const inputAccessor = inputAccessors[i];
         const outputAccessor = outputAccessors[i];
         const sampler = samplers[i];
-        const target = targets[i];
+        const target = targets2[i];
         if (node === void 0) continue;
         if (node.updateMatrix) {
           node.updateMatrix();
@@ -34322,12 +35337,12 @@ function computeBounds(geometry, primitiveDef, parser) {
   } else {
     return;
   }
-  const targets = primitiveDef.targets;
-  if (targets !== void 0) {
+  const targets2 = primitiveDef.targets;
+  if (targets2 !== void 0) {
     const maxDisplacement = new Vector3();
     const vector = new Vector3();
-    for (let i = 0, il = targets.length; i < il; i++) {
-      const target = targets[i];
+    for (let i = 0, il = targets2.length; i < il; i++) {
+      const target = targets2[i];
       if (target.POSITION !== void 0) {
         const accessor = parser.json.accessors[target.POSITION];
         const min = accessor.min;
@@ -34769,7 +35784,7 @@ async function createScene(host, kind2, onPart2, onMove, api) {
   const scene2 = new Scene();
   scene2.background = new Color("#e5ebef");
   scene2.fog = new Fog("#e5ebef", 3.6, 13.5);
-  const camera = new PerspectiveCamera(42, 1, 8e-4, 30), renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const camera = new PerspectiveCamera(42, 1, 4e-3, 30), renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -34781,7 +35796,7 @@ async function createScene(host, kind2, onPart2, onMove, api) {
   controls.enableDamping = true;
   controls.minDistance = 8e-3;
   controls.zoomToCursor = true;
-  controls.maxDistance = 4.5;
+  controls.maxDistance = 7;
   controls.maxPolarAngle = Math.PI * 0.53;
   scene2.add(new HemisphereLight(16776437, 7832980, 1.8));
   for (const [x, y, z, p] of [[-3, 5, 3, 2], [3, 3, 1, 1]]) {
@@ -34845,6 +35860,7 @@ async function createScene(host, kind2, onPart2, onMove, api) {
       }
     }
   });
+  const preparation2 = bindPreparation(root, parts, kind2);
   const screenCanvas = document.createElement("canvas");
   screenCanvas.width = 1024;
   screenCanvas.height = 560;
@@ -34875,8 +35891,8 @@ async function createScene(host, kind2, onPart2, onMove, api) {
   for (const [role, part] of parts) {
     const box = new Box3().setFromObject(part);
     initialBoxes.set(role, box.clone());
-    if (role.startsWith("tweezers_") || ["power", "pump", "hv", "gain", "lower", "upper", "computer", "gloves"].includes(role)) {
-      const local = box.clone().applyMatrix4(part.matrixWorld.clone().invert()).expandByScalar(role.startsWith("tweezers_") || role === "computer" ? 6e-3 : 2e-3), sz = local.getSize(new Vector3());
+    if (role.startsWith("tweezers_") || ["power", "pump", "hv", "gain", "lower", "upper", "computer", "gloves", "dose-button"].includes(role)) {
+      const local = box.clone().applyMatrix4(part.matrixWorld.clone().invert()).expandByScalar(role.startsWith("tweezers_") || role === "computer" || role === "dose-button" ? 6e-3 : 2e-3), sz = local.getSize(new Vector3());
       const proxy = new Mesh(new BoxGeometry(sz.x, sz.y, sz.z), new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
       proxy.position.copy(local.getCenter(new Vector3()));
       proxy.userData.interaction = role;
@@ -34885,13 +35901,25 @@ async function createScene(host, kind2, onPart2, onMove, api) {
   }
   let coverHandle = null;
   if (kind2 === "relativity" && parts.has("cover")) {
-    const cover = parts.get("cover"), box = new Box3().setFromObject(cover);
-    coverHandle = new Mesh(new BoxGeometry(0.045, 0.012, 0.014), new MeshStandardMaterial({ color: 6847874, roughness: 0.55 }));
-    coverHandle.name = "\u9632\u62A4\u7F69\u524D\u6CBF\u628A\u624B";
-    coverHandle.position.set((box.min.x + box.max.x) / 2, box.max.y + 6e-3, 0.14);
-    coverHandle.userData.interaction = "cover";
-    scene2.add(coverHandle);
-    cover.attach(coverHandle);
+    const cover = parts.get("cover");
+    if (cover.userData.initiallyOpen) rest.get("cover").quaternion.identity();
+    cover.quaternion.copy(rest.get("cover").quaternion);
+    for (const panel of roles.get("cover")) {
+      const edge = panel.material.name.includes("\u539A\u8FB9");
+      panel.material.color.set(edge ? 7051686 : 11589345);
+      panel.material.opacity = edge ? 0.65 : 0.105;
+    }
+    coverHandle = roles.get("cover-grip")?.[0];
+    if (!coverHandle) throw Error("\u7F3A\u5C11\u900F\u660E\u7F69\u628A\u624B\uFF0C\u8BF7\u91CD\u65B0\u5BFC\u51FA\u6A21\u578B\u3002");
+    cover.quaternion.copy(coverPose(api.get().cover));
+  }
+  function coverPose(closed) {
+    const rotation = rest.get("cover").quaternion.clone();
+    if (!closed) rotation.multiply(new Quaternion().setFromAxisAngle(
+      new Vector3(1, 0, 0),
+      MathUtils.degToRad(meta.rigs.cover.openAngleDegrees)
+    ));
+    return rotation;
   }
   let screw = null;
   if (roles.has("screw")) {
@@ -34903,28 +35931,15 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     for (const o of roles.get("screw")) screw.attach(o);
   }
   let selectedTool = null, held = null, press = null, cameraTween = null, entryLocked = false, entryTimer = null;
-  const gloveMenu = document.createElement("div");
-  gloveMenu.className = "glove-context-menu";
-  gloveMenu.hidden = true;
-  const removeGloves = document.createElement("button");
-  removeGloves.type = "button";
-  removeGloves.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 17l-1-5-2-3q0-2 2-1l2 2V4q0-2 2-1v6-7q2-1 2 1v6-6q2-1 2 1v6-4q2-1 2 1v6l-2 4z"/></svg><span>\u6458\u4E0B\u624B\u5957</span>';
-  removeGloves.setAttribute("aria-label", "\u6458\u4E0B\u624B\u5957");
-  gloveMenu.append(removeGloves);
-  host.append(gloveMenu);
-  removeGloves.onclick = () => {
-    gloveMenu.hidden = true;
-    onPart2("remove_gloves");
-  };
-  renderer.domElement.addEventListener("contextmenu", (e) => {
-    if (entryLocked || kind2 !== "gamma" || !api.get().gloves) return;
-    e.preventDefault();
-    gloveMenu.style.left = Math.min(e.clientX, innerWidth - 140) + "px";
-    gloveMenu.style.top = Math.min(e.clientY, innerHeight - 60) + "px";
-    gloveMenu.hidden = false;
-  });
-  document.addEventListener("pointerdown", (e) => {
-    if (!gloveMenu.contains(e.target)) gloveMenu.hidden = true;
+  const pointer = bindPpePointer(renderer.domElement, {
+    pick,
+    get: api.get,
+    onPart: onPart2,
+    locked: () => entryLocked || !!held,
+    cancel: () => {
+      press = null;
+      controls.enabled = !entryLocked;
+    }
   });
   const raycaster = new Raycaster(), mouse = new Vector2(), plane = new Plane(new Vector3(0, 1, 0), -0.29);
   const tray = kind2 === "gamma" ? new Vector3(meta.plateCenter[0], meta.plateCenter[2], -meta.plateCenter[1]) : null;
@@ -34936,35 +35951,69 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     dropOutline.visible = false;
     scene2.add(dropOutline);
   }
+  const hintElement = document.querySelector("#part-hint");
   const hint = (text) => {
-    const el = document.querySelector("#part-hint");
-    el.textContent = text;
-    el.title = text;
+    const help = text || (matchMedia("(pointer:coarse)").matches ? "\u62D6\u52A8\u65CB\u8F6C \xB7 \u53CC\u6307\u7F29\u653E" : "\u62D6\u52A8\u65CB\u8F6C \xB7 \u6EDA\u8F6E\u7F29\u653E \xB7 Shift + \u62D6\u52A8\u5E73\u79FB");
+    if (hintElement.textContent !== help) hintElement.textContent = hintElement.title = help;
   };
+  hint("");
+  renderer.domElement.addEventListener("pointerleave", () => {
+    if (!press && !held) hint("");
+  });
   const safe2 = (fn) => {
     try {
       return fn();
     } catch (e) {
-      api.notice(e.message);
+      api.notice(e.message, e.severity, e.destination);
       return false;
     }
   };
-  function fly(position, target) {
+  const normalFov = 42;
+  function fly(position, target, fov2 = normalFov) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       cameraTween = null;
       camera.position.copy(position);
       controls.target.copy(target);
+      camera.fov = fov2;
+      camera.updateProjectionMatrix();
       controls.update();
       return;
     }
-    cameraTween = { from: camera.position.clone(), to: position, targetFrom: controls.target.clone(), targetTo: target, time: performance.now() };
+    cameraTween = {
+      from: camera.position.clone(),
+      to: position,
+      targetFrom: controls.target.clone(),
+      targetTo: target,
+      fovFrom: camera.fov,
+      fov: fov2,
+      time: performance.now()
+    };
+  }
+  function roomOverview() {
+    const fov2 = Math.min(98, MathUtils.radToDeg(2 * Math.atan(0.71 / camera.aspect)));
+    fly(new Vector3(-0.11, 1.13, 3.11), new Vector3(-0.035, -0.14, -0.72), fov2);
   }
   function overviewPosition() {
-    const distance = Math.min(3.75, Math.max(2.22, 0.5 + 1.54 / camera.aspect));
-    return new Vector3(0.02, 0.12 + 0.36 * distance, distance);
+    const distance = Math.min(3.75, Math.max(2.32, 0.5 + 1.54 / camera.aspect));
+    return new Vector3(0.02, 0.18 + 0.272 * distance, distance);
   }
+  let station = null;
+  function visitStation(name) {
+    if (held || selectedTool) cancelCarry();
+    hint("");
+    if (!name) return home();
+    station = name;
+    preparation2.frame(name, camera.aspect, normalFov, host, fly);
+  }
+  controls.addEventListener("start", () => {
+    if (!entryLocked) {
+      station = null;
+      cameraTween = null;
+    }
+  });
   function home() {
-    fly(overviewPosition(), new Vector3(-0.03, 0.12, 0));
+    station = null;
+    fly(overviewPosition(), new Vector3(-0.03, 0.18, 0));
   }
   function showEntrance() {
     entryLocked = true;
@@ -34978,6 +36027,16 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     home();
   }
   function center(role) {
+    if (role === "dose") return roles.get("dose").find((o) => o.userData.display === "lcd").getWorldPosition(new Vector3());
+    if (role === "source-slot" || role === "beta-slot") {
+      const local = kind2 === "relativity" ? new Vector3(0, -0.028, 0.035) : new Vector3(0, -0.014, 0);
+      return parts.get(role).localToWorld(local);
+    }
+    if (role === "cs-tray" && api.get().csTaken) return parts.get("take-cs").localToWorld(new Vector3(0, 0.047, 0));
+    if (role === "wear-gloves") {
+      const palm = parts.get(role).children.find((o) => o.name.includes("\u8584\u58C1\u638C\u6307"));
+      if (palm) return new Box3().setFromObject(palm).getCenter(new Vector3());
+    }
     if (role === "cover" && coverHandle) return coverHandle.getWorldPosition(new Vector3());
     if (role === "inspect_probe") {
       const bodies = (roles.get(role) || []).map((o) => new Box3().setFromObject(o)).sort((a2, b2) => b2.getSize(new Vector3()).y - a2.getSize(new Vector3()).y);
@@ -34994,6 +36053,11 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     return box.getCenter(new Vector3());
   }
   function focus(role) {
+    if (role === "gloves" || role?.startsWith("wear-")) return visitStation("ppe");
+    if (["dose", "dose-sheet", "dose-button"].includes(role)) return visitStation("dose");
+    if (["source-slot", "beta-slot", "mounted-source", "cs-tray"].includes(role)) return visitStation("source");
+    if (["cabinet-door", "take-cs"].includes(role)) return visitStation("cabinet");
+    station = null;
     if (!parts.has(role) && !roles.has(role)) return;
     const c = center(role);
     if (kind2 === "relativity" && (role === "probe" || role === "scale")) {
@@ -35016,8 +36080,12 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     fly(c.clone().add(new Vector3(0, panel ? 0.035 : d * 0.6, panel ? d : d * 0.85)), c);
   }
   function view(name) {
-    if (name === "overview") home();
-    else if (name === "spectrometer") focus("cover");
+    if (["ppe", "dose", "cabinet", "source"].includes(name)) return visitStation(name);
+    station = null;
+    if (name === "overview") {
+      station = "overview";
+      roomOverview();
+    } else if (name === "spectrometer") fly(new Vector3(0.4, 0.88, 1.14), new Vector3(0.32, 0.305, -0.04));
     else if (name === "pump") focus("pump");
     else if (name === "probe") focus("probe");
     else if (name === "material-sheet") focus("material_sheet");
@@ -35044,12 +36112,14 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     renderer.setSize(host.clientWidth, host.clientHeight, false);
     camera.aspect = host.clientWidth / host.clientHeight;
     camera.updateProjectionMatrix();
+    if (station === "overview") roomOverview();
+    else if (station) visitStation(station);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
   camera.position.copy(overviewPosition());
-  controls.target.set(-0.03, 0.12, 0);
+  controls.target.set(-0.03, 0.18, 0);
   controls.update();
   function ray(e) {
     const r = renderer.domElement.getBoundingClientRect();
@@ -35061,6 +36131,7 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     e.stopImmediatePropagation();
     if (entryLocked || !controls.enabled || held || press || e.deltaY === 0) return;
     cameraTween = null;
+    station = null;
     ray(e);
     root.updateMatrixWorld(true);
     const hit = raycaster.intersectObjects([root, screen, computerButton, ...hvPanel ? [hvPanel] : []], true).find((h) => visible(h.object) && h.object.isMesh && h.object.material?.colorWrite !== false && (h.object.material?.opacity ?? 1) >= 0.45 && roleOf(h.object) !== "cover");
@@ -35074,7 +36145,7 @@ async function createScene(host, kind2, onPart2, onMove, api) {
       if (hit) step = Math.min(step, Math.max(0, hit.distance - 6e-3));
     } else step = -Math.min(0.6, Math.max(distance, 0.3) * fraction);
     const next = camera.position.clone().addScaledVector(raycaster.ray.direction, step), center2 = new Vector3(0, 0.1, 0), offset = next.clone().sub(center2);
-    if (offset.length() > 4.5) next.copy(center2).add(offset.setLength(4.5));
+    if (offset.length() > 7) next.copy(center2).add(offset.setLength(7));
     const delta = next.sub(camera.position);
     camera.position.add(delta);
     controls.target.add(delta);
@@ -35086,9 +36157,10 @@ async function createScene(host, kind2, onPart2, onMove, api) {
       o = o.parent;
       role = o.userData.interaction;
     }
+    if (role === "cover-grip") return "cover";
     if (role?.startsWith("room_wall_")) return "environment";
     if (role?.startsWith("tweezer_")) role = "tweezers_" + role.split("_")[1];
-    return role;
+    return preparation2.interaction(role);
   }
   function visible(o) {
     while (o) {
@@ -35190,7 +36262,7 @@ async function createScene(host, kind2, onPart2, onMove, api) {
   function beginPlate(role, e) {
     const s = api.get();
     if (s.running) throw Error("\u5148\u505C\u6B62\u91C7\u96C6\uFF0C\u518D\u53D6\u653E\u6837\u54C1");
-    if (!s.gloves) throw Error("\u5148\u70B9\u51FB\u684C\u4E0A\u7684\u624B\u5957\u6A21\u578B\u4F69\u6234\u624B\u5957");
+    if (!s.gloves) throw Error("\u5148\u5728\u7A7F\u6234\u533A\u70B9\u51FB\u9632\u62A4\u624B\u5957");
     if (!selectedTool) throw Error("\u5148\u70B9\u51FB\u684C\u4E0A\u7684\u954A\u5B50\u62FF\u8D77\u5DE5\u5177\uFF0C\u518D\u5939\u53D6\u5438\u6536\u7247");
     const [, material, n] = role.split("_"), index = Number(n), installed = s.plates.some((p) => p.material === material && p.index === index);
     if (installed && index !== s.plates.length - 1) throw Error("\u53EA\u80FD\u5939\u53D6\u6258\u76D8\u6700\u4E0A\u9762\u7684\u5438\u6536\u7247");
@@ -35224,7 +36296,7 @@ async function createScene(host, kind2, onPart2, onMove, api) {
       api.notify?.();
     } catch (e2) {
       api.get().manipulating = true;
-      api.notice(e2.message);
+      api.notice(e2.message, e2.severity, e2.destination);
     }
   }
   function lock(e) {
@@ -35256,17 +36328,12 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     }
     if (!hit) return;
     const s = api.get(), role = hit.role;
-    if (kind2 === "gamma" && !s.gloves && !["gloves", "lecture_board", "material_sheet", "inspect_probe", "inspect_tray", "gauge", "scope", "keyboard"].includes(role)) {
+    if (kind2 === "gamma" && !s.gloves && (role.startsWith("tweezers_") || role.startsWith("plate_"))) {
       press = null;
       safe2(() => api.requireGloves());
       return;
     }
-    if (kind2 === "relativity" && !s.cover && !["cover", "lecture_board"].includes(role)) {
-      press = null;
-      api.notice("\u9632\u62A4\u7F69\u5DF2\u6253\u5F00\uFF1A\u8BF7\u5148\u5408\u4E0A\u9632\u62A4\u7F69\uFF0C\u5176\u4ED6\u5B9E\u9A8C\u64CD\u4F5C\u5DF2\u9501\u5B9A\u3002");
-      return;
-    }
-    if (s.sessionEnded && !["scope", "keyboard", "scale", "screw", "gauge", "material_sheet", "inspect_probe", "gloves", "lecture_board"].includes(role)) {
+    if (s.sessionEnded && !["dose", "dose-sheet", "scope", "keyboard", "scale", "screw", "gauge", "material_sheet", "inspect_probe", "gloves", "lecture_board"].includes(role)) {
       press = null;
       api.notice("\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F\u3002\u8BF7\u5728\u7ED3\u675F\u7A97\u53E3\u4E2D\u70B9\u51FB\u201C\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C\u201D\u540E\u64CD\u4F5C\u4EEA\u5668\u3002");
       return;
@@ -35301,9 +36368,20 @@ async function createScene(host, kind2, onPart2, onMove, api) {
       });
     }
   }, true);
+  function showPartHint(role) {
+    const s = api.get();
+    if (role === "mounted-source" && !s.sourceOpen) role = sourcePosition(s).role;
+    if (role === "dose-button") hint(s.sessionEnded ? "\u5B9E\u9A8C\u5DF2\u7ED3\u675F" : isDoseOn(s) ? "\u5242\u91CF\u4EEA\u7535\u6E90 \xB7 \u70B9\u51FB\u5173\u673A" : "\u5242\u91CF\u4EEA\u7535\u6E90 \xB7 \u70B9\u51FB\u5F00\u673A");
+    else if (role?.startsWith("wear-") && s.ppe?.[role.slice(5)]) hint("\u5DF2\u7A7F\u6234 \xB7 \u53F3\u952E\u6216\u957F\u6309\u8FD9\u4E2A\u67DC\u683C\u53EF\u653E\u56DE");
+    else if (role === "source-slot" || role === "beta-slot") {
+      const name = kind2 === "gamma" ? "\u63A2\u5934\u4E0B\u65B9\u6E90\u4F4D" : role === "beta-slot" ? "\u5DE6\u4FA7 \u03B2 \u6E90\u4F4D" : "\u53F3\u4FA7 \u03B3 \u5B9A\u6807\u5668";
+      hint(name + (s.source === "BG" ? " \xB7 \u672C\u5E95\u65E0\u9700\u88C5\u6E90" : role !== sourcePosition(s).role ? " \xB7 \u5F53\u524D\u6838\u7D20\u5E94\u4F7F\u7528" + sourcePosition(s).label : s.sourceOpen ? " \xB7 \u70B9\u51FB\u53D6\u51FA" : " \xB7 \u70B9\u51FB\u88C5\u5165"));
+    } else if (role === "cs-tray" && s.sourceOpen) hint("\u865A\u62DF\u6E90\u5DF2\u88C5\u5165 \xB7 \u70B9\u51FB\u4EEA\u5668\u6E90\u4F4D\u53D6\u51FA");
+    else hint(partLabel(role) || "");
+  }
   renderer.domElement.addEventListener("pointermove", (e) => {
     const hit = pick(e);
-    renderer.domElement.style.cursor = held ? "grabbing" : hit ? "pointer" : "grab";
+    pointer.move(hit, !!held);
     if (press) {
       const delta = e.clientX - press.x - (e.clientY - press.y);
       press.moved ||= Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4;
@@ -35330,7 +36408,9 @@ async function createScene(host, kind2, onPart2, onMove, api) {
         if (p) moveTool(p, false);
       }
       hint("\u954A\u5B50\u5DF2\u62FF\u8D77\uFF1A\u70B9\u51FB\u6216\u62D6\u52A8\u5438\u6536\u7247\uFF1B\u653E\u7247\u540E\u53EF\u76F4\u63A5\u7EE7\u7EED\u3002Esc\u6216\u70B9\u51FB\u7A7A\u767D\u684C\u9762\u5F52\u8FD8\u3002");
-    } else hint(partLabel(hit?.role) || (kind2 === "gamma" && api.get().gloves ? "\u624B\u5957\u5DF2\u4F69\u6234 \xB7 \u53F3\u952E\u53EF\u6458\u4E0B \xB7 Shift\uFF0B\u5DE6\u952E\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E" : "\u5DE6\u952E\u62D6\u52A8\u65CB\u8F6C \xB7 Shift\uFF0B\u5DE6\u952E\u62D6\u52A8\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E"));
+    } else {
+      showPartHint(hit?.role);
+    }
   });
   renderer.domElement.addEventListener("pointerup", (e) => {
     if (!press) return;
@@ -35359,8 +36439,10 @@ async function createScene(host, kind2, onPart2, onMove, api) {
           if (kind2 === "relativity" && role === "power") onPart2("power_terminal");
           else api.act(role);
         });
-        else if (!["hv", "gain", "upper", "lower", "probe"].includes(role)) onPart2(role);
-        else if (role === "probe") onPart2("scale");
+        else if (!["hv", "gain", "upper", "lower", "probe"].includes(role)) {
+          onPart2(role);
+          if (role.startsWith("wear-") || ["dose-button", "cs-tray", "source-slot", "beta-slot", "mounted-source"].includes(role)) showPartHint(role);
+        } else if (role === "probe") onPart2("scale");
       }
     } finally {
       press = null;
@@ -35398,7 +36480,9 @@ async function createScene(host, kind2, onPart2, onMove, api) {
   });
   let cable = null, lastX = null;
   function update(s, paint2, paintScreen = true) {
-    if (parts.has("gloves")) parts.get("gloves").visible = !s.gloves;
+    preparation2.update(s);
+    pointer.update(s);
+    if (!s.gloves && selectedTool && !held) releaseTool();
     if (kind2 === "relativity") controls.enabled = !entryLocked && !["dial", "rail", "cover", "carry"].includes(press?.type);
     const dx = (s.x - rail.reference) * rail.worldPerCM;
     if (parts.has("probe")) parts.get("probe").position.copy(rest.get("probe").position).add(new Vector3(dx, 0, 0));
@@ -35406,7 +36490,7 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     if (parts.has("cover")) {
       const cover = parts.get("cover");
       cover.position.copy(rest.get("cover").position);
-      cover.userData.targetQuaternion = rest.get("cover").quaternion.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), s.cover ? 0 : MathUtils.degToRad(meta.rigs?.cover?.openAngleDegrees ?? -100)));
+      cover.userData.targetQuaternion = coverPose(s.cover);
     }
     for (const role of ["hv", "gain", "upper", "lower"]) if (parts.has(role)) {
       const v = role === "gain" ? (s.fine - 1) / 2 : s[role] / (role === "hv" ? 1e3 : 511), angle = v * Math.PI * 20;
@@ -35473,6 +36557,7 @@ async function createScene(host, kind2, onPart2, onMove, api) {
       if (plate.userData.carryTarget) plate.position.lerp(plate.userData.carryTarget, 0.32);
     }
     const now = performance.now();
+    preparation2.animate(now);
     for (const [object, m] of motions) {
       const t = Math.min(1, (now - m.start) / m.duration), q = t * t * (3 - 2 * t);
       object.position.lerpVectors(m.from, m.to, q);
@@ -35491,6 +36576,10 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     frame = requestAnimationFrame(animate);
     if (cameraTween) {
       const t = Math.min(1, (performance.now() - cameraTween.time) / 550), q = t * t * (3 - 2 * t);
+      if (cameraTween.fovFrom !== cameraTween.fov) {
+        camera.fov = MathUtils.lerp(cameraTween.fovFrom, cameraTween.fov, q);
+        camera.updateProjectionMatrix();
+      }
       camera.position.lerpVectors(cameraTween.from, cameraTween.to, q);
       controls.target.lerpVectors(cameraTween.targetFrom, cameraTween.targetTo, q);
       if (t === 1) cameraTween = null;
@@ -35503,7 +36592,8 @@ async function createScene(host, kind2, onPart2, onMove, api) {
     renderer.render(scene2, camera);
   }
   animate();
-  return { scene: scene2, camera, renderer, roles, parts, screenCanvas, rail, update, home, view, focus, showEntrance, enterLaboratory, pointerReading: () => parts.has("probe") ? (parts.get("probe").position.x - rail.zeroWorldX) / rail.worldPerCM : null, projected: (role) => projectWorld(center(role)), projectWorld, tray, rest, manipulation: () => ({ selectedTool, held: held ? { role: held.role, installed: held.installed } : null }), cancelCarry, dispose() {
+  return { scene: scene2, camera, renderer, roles, parts, visitStation, screenCanvas, rail, update, home, view, focus, showEntrance, enterLaboratory, pointerReading: () => parts.has("probe") ? (parts.get("probe").position.x - rail.zeroWorldX) / rail.worldPerCM : null, projected: (role) => projectWorld(center(role)), projectWorld, tray, rest, manipulation: () => ({ selectedTool, held: held ? { role: held.role, installed: held.installed } : null }), cancelCarry, dispose() {
+    pointer.dispose();
     clearTimeout(entryTimer);
     cancelAnimationFrame(frame);
     observer.disconnect();
@@ -35515,7 +36605,7 @@ function partLabel(role) {
   if (role?.startsWith("plate_")) return "\u5438\u6536\u7247\uFF1A\u7528\u954A\u5B50\u5939\u6301\u5E76\u62D6\u653E\uFF1B\u53EA\u80FD\u64CD\u4F5C\u4E0B\u4E00\u7247\u6216\u6258\u76D8\u6700\u4E0A\u7247";
   if (role?.startsWith("tweezers_")) return "\u954A\u5B50\uFF1A\u70B9\u51FB\u62FF\u8D77\u540E\u8FDE\u7EED\u53D6\u653E\uFF1BEsc\u6216\u70B9\u51FB\u7A7A\u767D\u684C\u9762\u5F52\u8FD8";
   if (role?.startsWith("link_")) return "\u63A5\u7EBF\u53E3\uFF1A\u70B9\u51FB\u67E5\u770B\u8FDE\u63A5\uFF0C\u65AD\u7535\u540E\u64CD\u4F5C";
-  return { lecture_board: "\u5B9E\u9A8C\u516C\u5F0F\u9ED1\u677F\uFF1A\u70B9\u51FB\u653E\u5927\u67E5\u770B", lab_door: "\u5B9E\u9A8C\u5BA4\u95E8\uFF1A\u70B9\u51FB\u9605\u8BFB\u5165\u5BA4\u6CE8\u610F\u4E8B\u9879", material_sheet: "\u6750\u6599\u53C2\u6570\u7EB8\uFF1A\u70B9\u51FB\u6253\u5F00\u6E05\u6670\u53C2\u6570\u8868\uFF0C\u53EF\u653E\u5927\u67E5\u770B", inspect_probe: "\u95EA\u70C1\u63A2\u5934\uFF1A\u70B9\u51FB\u68C0\u67E5\u56FA\u5B9A\u4E0E\u8FDE\u63A5\uFF1B\u6D4B\u91CF\u65F6\u4FDD\u6301\u51E0\u4F55\u4F4D\u7F6E\u4E0D\u53D8", inspect_tray: "\u6258\u76D8\uFF1A\u5438\u6536\u7247\u987B\u7528\u954A\u5B50\u5E73\u653E\uFF0C\u4FDD\u6301\u4E0E\u63A2\u5934\u7684\u56FA\u5B9A\u51E0\u4F55", hv: "\u9AD8\u538B\u65CB\u94AE\uFF1A\u6309\u4F4F\u5411\u4E0A\u6216\u5411\u53F3\u62D6\u52A8\uFF0CShift\u7EC6\u8C03", gain: "\u589E\u76CA\u65CB\u94AE\uFF1A\u6309\u4F4F\u62D6\u52A8\uFF0CShift\u7EC6\u8C03", upper: "\u4E0A\u9608\u503C\u65CB\u94AE\uFF1A\u6309\u4F4F\u62D6\u52A8\uFF08\u6559\u5B66\u9053\u5740\u95E8\uFF09", lower: "\u4E0B\u9608\u503C\u65CB\u94AE\uFF1A\u6309\u4F4F\u62D6\u52A8\uFF08\u6559\u5B66\u9053\u5740\u95E8\uFF09", power: "\u4EEA\u5668\u7535\u6E90\u7FD8\u677F\uFF1A\u70B9\u51FB\u64CD\u4F5C", pump: "\u771F\u7A7A\u6CF5\u7FD8\u677F\u5F00\u5173\uFF1A\u70B9\u51FB\u64CD\u4F5C", probe: "\u63A2\u6D4B\u5668\u6ED1\u53F0\uFF1A\u70B9\u51FB\u67E5\u770B\u4F4D\u7F6E\u8BFB\u6570", scale: "\u6807\u5C3A\uFF1A\u70B9\u51FB\u67E5\u770B\u5B9E\u65F6\u8BFB\u6570", screw: "\u4E1D\u6746\uFF1A\u968F\u6ED1\u53F0\u8054\u52A8\uFF1B\u70B9\u51FB\u67E5\u770B\u523B\u5EA6", computer: "\u7535\u8111\u4E3B\u673A\u7535\u6E90\uFF1A\u70B9\u51FB\u5F00\u5173\u673A", gloves: "\u9632\u62A4\u624B\u5957\uFF1A\u70B9\u51FB\u4F69\u6234\uFF1B\u4F69\u6234\u540E\u5728\u573A\u666F\u4E2D\u53F3\u952E\u53EF\u6458\u4E0B", scope: "\u7535\u8111\u663E\u793A\u5668\uFF1A\u5F00\u673A\u540E\u70B9\u51FB\u6253\u5F00\u66F2\u7EBF\u7A97\u53E3", keyboard: "\u91C7\u96C6\u7535\u8111\u952E\u76D8", cover: "\u9632\u62A4\u7F69\u524D\u6CBF\u628A\u624B\uFF1A\u70B9\u51FB\u6216\u62D6\u52A8\u5F00\u5408\uFF1B\u5F00\u7F69\u53EF\u89C2\u5BDF\uFF0C\u5B9E\u9A8C\u64CD\u4F5C\u9501\u5B9A", gauge: "\u6837\u54C1\u8BB0\u5F55\u8868\uFF1A\u70B9\u51FB\u67E5\u770B\u8BB0\u5F55", tray: "\u6837\u54C1\u6258\u76D8\uFF1A\u5C06\u954A\u5B50\u5939\u6301\u7684\u7247\u62D6\u5230\u8FD9\u91CC" }[role] || "";
+  return { "wear-suit": "\u70B9\u51FB\u7A7F\u4E0A\u9632\u62A4\u670D", "wear-visor": "\u70B9\u51FB\u6234\u4E0A\u900F\u660E\u9632\u62A4\u5E3D", "wear-gloves": "\u70B9\u51FB\u6234\u4E0A\u624B\u5957", "cabinet-door": "\u70B9\u51FB\u5F00\u5408\u865A\u62DF\u6E90\u67DC", "take-cs": "\u70B9\u51FB\u53D6\u51FA\u865A\u62DF \xB9\xB3\u2077Cs \u6E90", "cs-tray": "\u70B9\u51FB\u53F0\u9762\u6E90\u88C5\u5165\u4EEA\u5668", "source-slot": "\u70B9\u51FB\u6E90\u4F4D\u88C5\u5165\u865A\u62DF\u6E90", "mounted-source": "\u70B9\u51FB\u53D6\u51FA\u865A\u62DF\u6E90", lecture_board: "\u5B9E\u9A8C\u516C\u5F0F\u9ED1\u677F\uFF1A\u70B9\u51FB\u653E\u5927\u67E5\u770B", lab_door: "\u5B9E\u9A8C\u5BA4\u95E8\uFF1A\u70B9\u51FB\u9605\u8BFB\u5165\u5BA4\u6CE8\u610F\u4E8B\u9879", material_sheet: "\u6750\u6599\u53C2\u6570\u7EB8\uFF1A\u70B9\u51FB\u6253\u5F00\u6E05\u6670\u53C2\u6570\u8868\uFF0C\u53EF\u653E\u5927\u67E5\u770B", inspect_probe: "\u95EA\u70C1\u63A2\u5934\uFF1A\u70B9\u51FB\u68C0\u67E5\u56FA\u5B9A\u4E0E\u8FDE\u63A5\uFF1B\u6D4B\u91CF\u65F6\u4FDD\u6301\u51E0\u4F55\u4F4D\u7F6E\u4E0D\u53D8", inspect_tray: "\u6258\u76D8\uFF1A\u5438\u6536\u7247\u987B\u7528\u954A\u5B50\u5E73\u653E\uFF0C\u4FDD\u6301\u4E0E\u63A2\u5934\u7684\u56FA\u5B9A\u51E0\u4F55", hv: "\u9AD8\u538B\u65CB\u94AE\uFF1A\u6309\u4F4F\u5411\u4E0A\u6216\u5411\u53F3\u62D6\u52A8\uFF0CShift\u7EC6\u8C03", gain: "\u589E\u76CA\u65CB\u94AE\uFF1A\u6309\u4F4F\u62D6\u52A8\uFF0CShift\u7EC6\u8C03", upper: "\u4E0A\u9608\u503C\u65CB\u94AE\uFF1A\u6309\u4F4F\u62D6\u52A8\uFF08\u6559\u5B66\u9053\u5740\u95E8\uFF09", lower: "\u4E0B\u9608\u503C\u65CB\u94AE\uFF1A\u6309\u4F4F\u62D6\u52A8\uFF08\u6559\u5B66\u9053\u5740\u95E8\uFF09", power: "\u4EEA\u5668\u7535\u6E90\u7FD8\u677F\uFF1A\u70B9\u51FB\u64CD\u4F5C", pump: "\u771F\u7A7A\u6CF5\u7FD8\u677F\u5F00\u5173\uFF1A\u70B9\u51FB\u64CD\u4F5C", probe: "\u63A2\u6D4B\u5668\u6ED1\u53F0\uFF1A\u70B9\u51FB\u67E5\u770B\u4F4D\u7F6E\u8BFB\u6570", scale: "\u6807\u5C3A\uFF1A\u70B9\u51FB\u67E5\u770B\u5B9E\u65F6\u8BFB\u6570", screw: "\u4E1D\u6746\uFF1A\u968F\u6ED1\u53F0\u8054\u52A8\uFF1B\u70B9\u51FB\u67E5\u770B\u523B\u5EA6", computer: "\u7535\u8111\u4E3B\u673A\u7535\u6E90\uFF1A\u70B9\u51FB\u5F00\u5173\u673A", scope: "\u7535\u8111\u663E\u793A\u5668\uFF1A\u5F00\u673A\u540E\u70B9\u51FB\u6253\u5F00\u66F2\u7EBF\u7A97\u53E3", keyboard: "\u91C7\u96C6\u7535\u8111\u952E\u76D8", "dose-sheet": "\u8F90\u5C04\u5242\u91CF\u8BB0\u5F55\u8868", "dose-button": "\u5242\u91CF\u4EEA\u7535\u6E90", dose: "\u70B9\u51FB\u67E5\u770B\u5242\u91CF\u8BFB\u6570 \xB7 \u7EA2\u8272\u7535\u6E90\u952E\u53EF\u5F00\u5173\u673A", cover: "\u900F\u660E\u7F69\u628A\u624B\uFF1A\u70B9\u51FB\u6216\u62D6\u52A8\u5F00\u5408\uFF0C\u4E0D\u5F71\u54CD\u4EFF\u771F\u91C7\u96C6", gauge: "\u6837\u54C1\u8BB0\u5F55\u8868\uFF1A\u70B9\u51FB\u67E5\u770B\u8BB0\u5F55", tray: "\u6837\u54C1\u6258\u76D8\uFF1A\u5C06\u954A\u5B50\u5939\u6301\u7684\u7247\u62D6\u5230\u8FD9\u91CC" }[role] || "";
 }
 
 // src/charts.js
@@ -35797,7 +36887,15 @@ var WindowManager = class {
     } catch {
       this.layout = {};
     }
-    this.resizeObserver = new ResizeObserver(() => this.clampAll());
+    this.resizeObserver = new ResizeObserver((changes) => {
+      if (changes.some(({ target }) => target === layer)) {
+        this.clampAll();
+        return;
+      }
+      for (const { target } of changes) {
+        if (!target.hidden && this.windows.get(target.dataset.window)?.free) this.setRect(target, this.rect(target));
+      }
+    });
     this.resizeObserver.observe(layer);
   }
   create(id, title, content, { width = 660, height = 480, left = 100, top = 60, paper = false, pinned = false, minWidth = 280, minHeight = 150 } = {}) {
@@ -35843,6 +36941,7 @@ var WindowManager = class {
     this.layer.append(el);
     const entry = { id, el, bar, body, title, compact, pinned, minWidth, minHeight, opened: false, minimized: false, restoreRect: null };
     this.windows.set(id, entry);
+    this.resizeObserver.observe(el);
     const initial = { left, top, width, height, ...this.layout[id] };
     this.setRect(el, initial);
     if (this.taskbar) {
@@ -35884,7 +36983,7 @@ var WindowManager = class {
         }
       }
       const { x, y, r } = gesture;
-      this.setRect(el, { ...r, left: r.left + e.clientX - x, top: r.top + e.clientY - y });
+      this.setRect(el, { ...r, free: true, left: r.left + e.clientX - x, top: r.top + e.clientY - y });
     });
     bar.addEventListener("pointerup", finish);
     bar.addEventListener("pointercancel", finish);
@@ -35902,7 +37001,7 @@ var WindowManager = class {
     });
     grip.addEventListener("pointermove", (e) => {
       if (!gesture?.resize) return;
-      this.setRect(el, { ...gesture.r, width: gesture.r.width + e.clientX - gesture.x, height: gesture.r.height + e.clientY - gesture.y });
+      this.setRect(el, { ...gesture.r, free: true, width: gesture.r.width + e.clientX - gesture.x, height: gesture.r.height + e.clientY - gesture.y });
     });
     grip.addEventListener("pointerup", finish);
     grip.addEventListener("pointercancel", finish);
@@ -35912,12 +37011,17 @@ var WindowManager = class {
     return entry;
   }
   rect(el) {
-    return { left: parseFloat(el.style.left) || 0, top: parseFloat(el.style.top) || 0, width: parseFloat(el.style.width) || 660, height: parseFloat(el.style.height) || 480 };
+    return { free: !!this.windows.get(el.dataset.window)?.free, left: parseFloat(el.style.left) || 0, top: parseFloat(el.style.top) || 0, width: parseFloat(el.style.width) || 660, height: parseFloat(el.style.height) || 480 };
   }
   setRect(el, r) {
-    const entry = this.windows.get(el.dataset.window), w = Math.max(1, this.layer.clientWidth), h = Math.max(1, this.layer.clientHeight);
-    const width = Math.min(w, Math.max(Math.min(entry?.minWidth ?? 280, w), r.width)), height = Math.min(h, Math.max(Math.min(entry?.minHeight ?? 150, h), r.height));
-    const left = Math.max(0, Math.min(w - width, r.left)), top = Math.max(0, Math.min(h - height, r.top));
+    const entry = this.windows.get(el.dataset.window), layer = this.layer;
+    entry.free = !!r.free && !entry.background;
+    const app = entry.free && layer.offsetParent;
+    const start = app ? -layer.offsetTop : 0;
+    const w = Math.max(1, layer.clientWidth), h = Math.max(1, app ? app.clientHeight : layer.clientHeight);
+    const width = Math.min(w, Math.max(entry.minWidth, r.width)), height = Math.min(h, Math.max(entry.minHeight, r.height));
+    const visibleHeight = app && r.top + height > start + h ? Math.min(height, parseFloat(getComputedStyle(el).maxHeight) || height) : height;
+    const left = Math.max(0, Math.min(w - width, r.left)), top = Math.max(start, Math.min(start + h - visibleHeight, r.top));
     Object.assign(el.style, { left: left + "px", top: top + "px", width: width + "px", height: height + "px" });
   }
   clampAll() {
@@ -35946,6 +37050,7 @@ var WindowManager = class {
     this.setRect(w.el, this.rect(w.el));
     this.raise(id);
     this.syncTask(w);
+    if (w.task && this.taskbar.scrollWidth > this.taskbar.clientWidth) w.task.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (wasHidden) this.motion(w.el, [{ opacity: 0, transform: "translateY(6px) scale(.995)" }, { opacity: 1, transform: "none" }]);
     return w;
   }
@@ -36195,9 +37300,9 @@ function createBottomPanels(wm2) {
 
 // src/step-progress.js
 function stepCompletion(lab2) {
-  const s = lab2.s, checks = lab2.checklist(), hasRecords = s.records.length > 0;
+  const s = lab2.s, checks = lab2.checklist();
   if (s.kind === "gamma") return [
-    checks[0].done && (s.gloves || s.events.some((e) => e.action === "set" && e.key === "gloves" && e.value === true)),
+    checks[0].done,
     checks[1].done,
     s.records.some((r) => r.thickness === 0) && Object.keys(s.thicknessReadings || {}).length > 0,
     checks.slice(3, 6).every((c) => c.done),
@@ -36205,10 +37310,10 @@ function stepCompletion(lab2) {
     checks.at(-1).done && s.discussion.trim().length > 0
   ];
   return [
+    s.doseWorkflow === 2 ? preparationDone(s) && s.safetyChecked : checks[0].done,
     checks[0].done,
     new Set(s.records.map((r) => r.x)).size >= 7,
-    new Set(s.records.filter((r) => [r.ek, r.e0, r.em, r.es, r.dEk, r.dE0, r.dEm, r.dEs].every(Number.isFinite)).map((r) => r.x)).size >= 7,
-    checks[1].done && checks[2].done,
+    checks[1].done && checks[2].done && new Set(s.records.filter((r) => [r.ek, r.e0, r.em, r.es, r.dEk, r.dE0, r.dEm, r.dEs].every(Number.isFinite)).map((r) => r.x)).size >= 7,
     checks[4].done,
     checks.at(-1).done && checks[5].done
   ];
@@ -36217,11 +37322,69 @@ function stepCompletion(lab2) {
 // src/panels.js
 function makePanels(wm2, kind2) {
   const field = (id, label, type = "number", value = "", extra = "") => `<label>${label}<input id="${id}" type="${type}" value="${value}" ${extra}></label>`;
-  wm2.create("monitor", "\u80FD\u8C31\u91C7\u96C6", `<div class="software-toolbar"><button data-action="computer" id="computer-power">\u6253\u5F00\u7535\u8111\u4E3B\u673A</button><button data-action="start">\u5F00\u59CB</button><button data-action="stop">\u505C\u6B62</button><button data-action="clear">\u6E05\u9664</button><button data-open="setup">\u5B9E\u9A8C\u51C6\u5907</button><button data-open="record">\u6570\u636E\u8BB0\u5F55</button><button id="monitor-save" type="button">\u8BB0\u5F55\u672C\u6B21\u6D4B\u91CF</button></div><p id="monitor-context" class="readout"></p><div class="instrument-readings"><span id="spectrum-state"></span><span id="spectrum-total"></span></div><canvas id="spectrum" class="chart spectrum-chart" width="1100" height="480" aria-label="\u80FD\u8C31\uFF1B\u6A2A\u8F74\u9053\u5740\uFF0C\u7EB5\u8F74\u8BA1\u6570"></canvas><div id="cursor-readout" class="muted">\u9053\u5740\uFF1A\u2014\u3000\u8BA1\u6570\uFF1A\u2014</div><div class="software-toolbar">${field("roi-lo", "ROI\u5DE6", "number", 140, 'min="0" max="504"')}${field("roi-hi", "ROI\u53F3", "number", 180, 'min="6" max="511"')}<button id="apply-roi">\u5E94\u7528\u9009\u533A</button><label><input id="smooth" type="checkbox" checked> \u5E73\u6ED1\u663E\u793A</label></div><p id="roi-summary" class="monitor-status">\u8BF7\u5148\u91C7\u96C6\u80FD\u8C31\u3002</p><div id="gamma-resolution" class="software-toolbar"><button id="save-resolution">\u8BA1\u7B97\u5E76\u4FDD\u5B58\u80FD\u91CF\u5206\u8FA8\u7387</button><span id="resolution-summary" class="muted"></span></div><div class="software-toolbar"><label>\u5DF2\u77E5\u5CF0 / MeV<select id="known-energy"><option value=".184">0.184</option><option value=".662" selected>0.662</option><option value="1.170">1.170</option><option value="1.330">1.330</option><option value=".511">0.511</option><option value="1.275">1.275</option><option value="1.786">1.786</option></select></label><button id="add-calibration">\u6DFB\u52A0\u5B9A\u6807\u70B9</button><button data-action="calfit">\u62DF\u5408\u5B9A\u6807</button><button data-action="background">\u4FDD\u5B58\u672C\u5E95</button></div><p id="calibration-summary" class="muted"></p><div id="feature-tools" class="software-toolbar"><span>\u5B9A\u4F4D\u8C31\u7279\u5F81\uFF1A</span><button data-feature="photopeak">\u5168\u80FD\u5CF0</button><button data-feature="compton">\u5EB7\u666E\u987F\u8FB9\u7F18</button><button data-feature="backscatter">\u53CD\u6563\u5C04\u5CF0</button><button data-feature="xray">X\u5C04\u7EBF\u5CF0</button><button id="read-feature" type="button">\u8BFB\u53D6\u5F53\u524D\u7279\u5F81</button></div><p id="feature-explanation" class="muted"></p><p id="feature-summary" class="muted"></p>`, { width: kind2 === "gamma" ? 900 : 760, height: kind2 === "gamma" ? 770 : 615, left: 60, top: 18 });
-  wm2.create("setup", "\u5B9E\u9A8C\u51C6\u5907", `<p class="form-heading">\u6839\u636E\u8BB2\u4E49\u68C0\u67E5\u4EEA\u5668\u4E0E\u6D4B\u91CF\u6761\u4EF6\u3002\u6A21\u578B\u4E0A\u5DF2\u6709\u7684\u5F00\u5173\u3001\u65CB\u94AE\u4E0E\u79FB\u52A8\u90E8\u4EF6\uFF0C\u8BF7\u76F4\u63A5\u64CD\u4F5C\u4EEA\u5668\u3002</p><div class="form-block"><label>\u653E\u5C04\u6E90<select id="source"><option value="CS">137Cs</option><option value="CO">60Co</option><option value="BETA">90Sr\u201390Y \u03B2</option><option value="NA">22Na\u6269\u5C55\u793A\u4F8B</option><option value="BG">\u672C\u5E95</option></select></label><button data-action="source" id="source-toggle">\u6253\u5F00\u865A\u62DF\u6E90</button><br>${field("duration", "\u91C7\u96C6\u65F6\u95F4 / s", "number", 60, 'min="1" max="3600"')}<label>\u65F6\u95F4\u500D\u7387<select id="speed"><option>1</option><option selected>20</option><option>60</option><option>120</option></select></label><p id="warm-readout"></p></div><div id="gamma-preparation" class="form-block"><input id="gloves" type="checkbox" hidden disabled><label>\u672C\u8F6E\u6D4B\u91CF\u6750\u6599<select id="gamma-material"><option value="Al">\u94DD Al \xB7 \u5FC5\u505A</option><option value="Cu">\u94DC Cu \xB7 \u5FC5\u505A</option><option value="Pb">\u94C5 Pb \xB7 \u5FC5\u505A</option><option value="Fe">\u94A2 Fe \xB7 \u6269\u5C55</option></select></label><p id="glove-wear-state" role="status"></p><button id="locate-gloves" type="button">\u5B9A\u4F4D\u684C\u9762\u624B\u5957</button><p>\u70B9\u51FB\u684C\u4E0A\u954A\u5B50\uFF0C\u518D\u6309\u4F4F\u7247\u7EC4\u9876\u7247\u62D6\u81F3\u6258\u76D8\u653E\u4E0B\uFF1B\u53D6\u56DE\u65F6\u5939\u53D6\u6258\u76D8\u6700\u4E0A\u7247\uFF0C\u62D6\u56DE\u539F\u7247\u7EC4\u3002</p><p id="thickness-readout"></p><p id="steel-reference-note" class="muted" hidden>\u94A2\u5757\u4E3A\u6269\u5C55\u793A\u4F8B\uFF1A\u8870\u51CF\u91C7\u7528\u7EAF\u94C1\u53C2\u8003\u6570\u636E\u8FD1\u4F3C\uFF0C\u4E0D\u4EE3\u8868\u5DF2\u77E5\u6210\u5206\u94A2\u6750\u7684\u5B9E\u6D4B\u7ED3\u679C\u3002</p><button data-open="material-sheet">\u67E5\u770B\u684C\u9762\u7535\u5B50\u53C2\u6570\u8868</button><button data-open="thickness">\u767B\u8BB0\u7247\u539A</button><button data-open="probe-info">\u68C0\u67E5\u63A2\u5934</button><p class="muted">Cu\u7247\u539A\u91C7\u7528\u03B3\u8BB2\u4E49p30\u793A\u4F8B\uFF0C\u7D2F\u8BA129.12mm\uFF1BAl/Pb\u4ECD\u4E3A\u7167\u7247\u8868\u4EE3\u8868\u503C\u7684\u6559\u5B66\u914D\u7F6E\uFF0C\u4E0D\u5192\u5145\u9010\u7247\u5B9E\u6D4B\u3002\u771F\u5B9E\u5B9E\u9A8C\u987B\u9010\u7247\u6D4B\u539A\u3002</p></div><div id="rel-preparation" class="form-block"><button data-action="cover" id="cover-toggle">\u6253\u5F00\u9632\u62A4\u7F69\uFF08\u5B89\u5168\u6F14\u793A\uFF09</button><button data-action="check-safety" id="check-safety">\u68C0\u67E5\u9632\u62A4\u7F69\u4E0E\u63A5\u7EBF</button><p id="protection-readout" role="status"></p><label>\u8584\u819C\u4FEE\u6B63\u65B9\u5F0F<select id="correction"><option value="table">\u8BB2\u4E49\u88683\u3001\u88684\u9010\u6BB5\u63D2\u503C</option><option value="formula">\u8BB2\u4E49\u516C\u5F0F4.9\u30014.10\uFF08\u6309\u6B63\u6587\u987A\u5E8F\uFF09</option></select></label><p id="relativity-correction-note" class="muted">\u88684\u6309\u201C\u5165\u5C04/\u51FA\u5C04\u201D\u5B9A\u4E49\u53CD\u67E5\uFF1A\u5148\u7531\u51FA\u5C04E\u2080\u6062\u590DEm\uFF0C\u518D\u7531Em\u6062\u590DEs\uFF1B\u539F\u6587\u516C\u5F0F\u548C\u8868\u5934\u65B9\u5411\u5B58\u5728\u77DB\u76FE\uFF0C\u53C2\u89C1\u201C\u8BB2\u4E49\u6570\u636E\u8868\u201D\u3002\u8868\u5916\u7981\u6B62\u4F2A\u9020\u6821\u6B63\u6570\u503C\u3002</p><p id="relativity-hardware-note" class="muted">\u5B8C\u6574\u5B9E\u673A\u4E3B\u673A\u9762\u677F\u53CA\u6CF5\u9600\u89C4\u7A0B\u672A\u63D0\u4F9B\uFF0C\u4EE5\u4E0B\u4E3A\u6559\u5B66\u914D\u7F6E\uFF0C\u4E0D\u5C06\u5176\u5192\u5145\u5B9E\u9645\u8BBE\u5907\u9762\u677F\u3002</p><button data-action="power" id="terminal-power">\u5F00\u542F\u6559\u5B66\u4E3B\u673A</button>${field("hv", "\u6559\u5B66\u9AD8\u538B / V", "number", 0, 'min="0" max="1000" step="10"')}<label>\u589E\u76CA\u7C97\u8C03<select id="coarse"><option>4</option><option>8</option><option selected>16</option><option>32</option></select></label>${field("fine", "\u7EC6\u8C03", "number", 1, 'min="1" max="3" step=".05"')}<p id="relativity-vacuum-note">\u6CF5\u5F00\u5173\u8BF7\u5728\u4E09\u7EF4\u6A21\u578B\u4E0A\u64CD\u4F5C\uFF1B\u672C\u7248\u4E0D\u751F\u6210\u771F\u5B9E\u538B\u529B\u8BFB\u6570\u3002</p><button data-action="vacuum">\u91C7\u7528\u771F\u7A7A\u6559\u5B66\u6761\u4EF6</button><p id="vacuum-readout"></p><br>${field("x0", "\u6E90\u5750\u6807 x\u2080 / cm", "number", 8, 'min="0" max="13" step=".05"')}${field("B", "\u5E73\u5747\u78C1\u573A / T", "number", ".079", 'min=".078" max=".080" step=".0001"')}${field("slit", "\u72ED\u7F1D / mm", "number", 3.5, 'min="3" max="4" step=".1"')}<button id="lecture-field">\u4F7F\u7528\u8BB2\u4E49\u5747\u5300\u573A\u6559\u5B66\u7B97\u4F8B</button><p id="field-source" class="muted"></p><p id="relativity-field-note" class="muted">\u6B64\u6309\u94AE\u4EC5\u7531p6\u7684780\u2013800G\u8303\u56F4\u548C\u5F53\u524DB\u914D\u7F6E\u751F\u6210\u6CBF\u8F68\u8FF9\u6052\u5B9AB\u7684\u7406\u60F3\u7B97\u4F8B\uFF0C\u4E0D\u662F\u5B9E\u6D4B\u78C1\u573A\u5206\u5E03\u3002\u4E5F\u53EF\u4ECE\u8BB0\u5F55\u7A97\u53E3\u5BFC\u5165\u6559\u5E08\u6570\u636E\u3002\u6BCF\u4E2A\u4F4D\u7F6E\u53EF\u7528\u540C\u4E00\u539F\u59CB\u8C31\u5206\u522B\u4FDD\u5B58\u5E73\u5747\u573A\u3001\u7B49\u6548\u573A\u4E24\u6761\u5904\u7406\u8BB0\u5F55\u3002</p></div><p class="muted">\u9884\u70ED\u500D\u7387\u53EA\u538B\u7F29\u6559\u5B66\u7B49\u5F85\u65F6\u95F4\u3002\u9AD8\u538B\u4EC5\u4F5C\u542F\u7528\u6761\u4EF6\uFF0C\u771F\u5B9E\u5DE5\u4F5C\u503C\u987B\u6309\u5B9E\u9A8C\u5BA4\u89C4\u7A0B\u9009\u53D6\u3002</p>`, { paper: true, width: 610, height: 460, left: 150, top: 55 });
-  wm2.create("record", "\u5B9E\u9A8C\u8BB0\u5F55", `<div class="record-capture"><p id="record-introduction" hidden></p><p id="current-measurement" role="status"></p><div class="record-capture-actions"><button id="record-current" type="button"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>\u8BB0\u5F55\u672C\u6B21\u6D4B\u91CF</button><button data-open="monitor">\u67E5\u770B\u80FD\u8C31</button></div></div><div class="record-filters"><label id="method-label">\u52A8\u91CF\u5904\u7406\u65B9\u6CD5<select id="method"><option value="average">\u5E73\u5747\u78C1\u573A\u6CD5</option><option value="equivalent">\u7B49\u6548\u78C1\u573A\u6CD5\uFF08\u7B97\u4F8B/\u5BFC\u5165\uFF09</option><option value="trajectory">\u5F84\u8FF9\u8868\u63D2\u503C</option></select></label><span id="record-count" role="status"></span></div>${kind2 === "relativity" ? '<p id="relativity-record-quality" class="muted" role="status"></p>' : ""}<div id="record-table" class="table-scroll"></div><div class="record-footer"><div class="form-actions"><button data-open="analysis">\u7ED8\u56FE\u4E0E\u62DF\u5408</button><button id="csv-export">\u5BFC\u51FACSV</button><button id="json-export">\u4FDD\u5B58\u8BB0\u5F55</button><button id="import-open">\u5BFC\u5165\u6559\u5E08\u6570\u636E</button></div><details class="record-discussion"><summary>\u8BEF\u5DEE\u5206\u6790\u4E0E\u8BA8\u8BBA</summary><textarea id="discussion" rows="3" aria-label="\u8BEF\u5DEE\u5206\u6790\u4E0E\u8BA8\u8BBA" placeholder="\u586B\u5199\u8BEF\u5DEE\u5206\u6790\u4E0E\u8BA8\u8BBA"></textarea></details></div>`, { paper: true, width: 820, height: 600, left: 240, top: 38, minWidth: 300, minHeight: 300 });
+  wm2.create("monitor", "\u80FD\u8C31\u91C7\u96C6", `<div class="software-toolbar"><button data-action="computer" id="computer-power">\u6253\u5F00\u7535\u8111\u4E3B\u673A</button><button data-action="start">\u5F00\u59CB</button><button data-action="stop">\u505C\u6B62</button><button data-action="clear">\u6E05\u9664</button><button data-open="setup">\u4EEA\u5668\u8BBE\u7F6E</button><button data-open="record">\u6570\u636E\u8BB0\u5F55</button><button id="monitor-save" type="button">\u8BB0\u5F55\u672C\u6B21\u6D4B\u91CF</button></div><p id="monitor-context" class="readout"></p><div class="instrument-readings"><span id="spectrum-state"></span><span id="spectrum-total"></span></div><canvas id="spectrum" class="chart spectrum-chart" width="1100" height="480" aria-label="\u80FD\u8C31\uFF1B\u6A2A\u8F74\u9053\u5740\uFF0C\u7EB5\u8F74\u8BA1\u6570"></canvas><div id="cursor-readout" class="muted">\u9053\u5740\uFF1A\u2014\u3000\u8BA1\u6570\uFF1A\u2014</div><div class="software-toolbar">${field("roi-lo", "ROI\u5DE6", "number", 140, 'min="0" max="504"')}${field("roi-hi", "ROI\u53F3", "number", 180, 'min="6" max="511"')}<button id="apply-roi">\u5E94\u7528\u9009\u533A</button><label><input id="smooth" type="checkbox" checked> \u5E73\u6ED1\u663E\u793A</label></div><p id="roi-summary" class="monitor-status">\u8BF7\u5148\u91C7\u96C6\u80FD\u8C31\u3002</p><div id="gamma-resolution" class="software-toolbar"><button id="save-resolution">\u8BA1\u7B97\u5E76\u4FDD\u5B58\u80FD\u91CF\u5206\u8FA8\u7387</button><span id="resolution-summary" class="muted"></span></div><div class="software-toolbar"><label>\u5DF2\u77E5\u5CF0 / MeV<select id="known-energy"><option value=".184">0.184</option><option value=".662" selected>0.662</option><option value="1.170">1.170</option><option value="1.330">1.330</option><option value=".511">0.511</option><option value="1.275">1.275</option><option value="1.786">1.786</option></select></label><button id="add-calibration">\u6DFB\u52A0\u5B9A\u6807\u70B9</button><button data-action="calfit">\u62DF\u5408\u5B9A\u6807</button><button data-action="background">\u4FDD\u5B58\u672C\u5E95</button></div><p id="calibration-summary" class="muted"></p><div id="feature-tools" class="software-toolbar"><span>\u5B9A\u4F4D\u8C31\u7279\u5F81\uFF1A</span><button data-feature="photopeak">\u5168\u80FD\u5CF0</button><button data-feature="compton">\u5EB7\u666E\u987F\u8FB9\u7F18</button><button data-feature="backscatter">\u53CD\u6563\u5C04\u5CF0</button><button data-feature="xray">X\u5C04\u7EBF\u5CF0</button><button id="read-feature" type="button">\u8BFB\u53D6\u5F53\u524D\u7279\u5F81</button></div><p id="feature-explanation" class="muted"></p><p id="feature-summary" class="muted"></p>`, { width: kind2 === "gamma" ? 900 : 760, height: kind2 === "gamma" ? 770 : 615, left: 60, top: 18 });
+  wm2.create("setup", "\u4EEA\u5668\u8BBE\u7F6E", `<div class="setup-controls">
+  <section ${kind2 === "gamma" ? "hidden" : ""}>
+   <header><strong>\u63A5\u7EBF\u4E0E\u9632\u62A4</strong><span id="protection-readout" role="status"></span></header>
+   <div class="setup-row"><button data-action="check-safety" id="check-safety">\u68C0\u67E5\u63A5\u7EBF</button><button data-action="cover" id="cover-toggle">\u5408\u4E0A\u900F\u660E\u7F69</button></div>
+  </section>
+  <section>
+   <header><strong>\u80FD\u8C31\u91C7\u96C6</strong><span id="warm-readout"></span></header>
+   <div class="setup-row">
+    <button data-action="power" id="terminal-power">\u5F00\u542F\u6559\u5B66\u4E3B\u673A</button>
+    ${field("hv", "\u6559\u5B66\u9AD8\u538B / V", "number", 0, 'min="0" max="1000" step="10"')}
+    ${field("duration", "\u91C7\u96C6\u65F6\u95F4 / s", "number", 60, 'min="1" max="3600"')}
+    <label>\u65F6\u95F4\u500D\u7387<select id="speed"><option>1</option><option selected>20</option><option>60</option><option>120</option></select></label>
+   </div>
+  </section>
+  <section>
+   <header><strong><label for="source">\u6D4B\u91CF\u6E90</label></strong><span id="source-status" role="status"></span></header>
+   <div class="setup-row">
+    <select id="source"><option value="CS">137Cs</option><option value="CO">60Co</option><option value="BETA">90Sr\u201390Y \u03B2</option><option value="NA">22Na\u6269\u5C55\u793A\u4F8B</option><option value="BG">\u672C\u5E95</option></select>
+    <button type="button" id="locate-source">\u5B9A\u4F4D\u6E90\u4F4D</button>
+   </div>
+  </section>
+  <section id="gamma-preparation">
+   <header><strong><label for="gamma-material">\u5438\u6536\u7247</label></strong><span id="thickness-readout"></span></header>
+   <div class="setup-row">
+    <select id="gamma-material" aria-label="\u672C\u8F6E\u6D4B\u91CF\u6750\u6599"><option value="Al">\u94DD Al \xB7 \u5FC5\u505A</option><option value="Cu">\u94DC Cu \xB7 \u5FC5\u505A</option><option value="Pb">\u94C5 Pb \xB7 \u5FC5\u505A</option><option value="Fe">\u94A2 Fe \xB7 \u6269\u5C55</option></select>
+    <button data-open="thickness">\u767B\u8BB0\u7247\u539A</button><button data-open="material-sheet">\u6750\u6599\u53C2\u6570\u8868</button><button data-open="probe-info">\u68C0\u67E5\u63A2\u5934</button>
+   </div>
+   <span id="steel-reference-note" hidden>\u94A2\u5757\u8870\u51CF \xB7 \u7EAF\u94C1\u8FD1\u4F3C\u503C\uFF08\u975E\u5B9E\u6D4B\uFF09</span>
+  </section>
+  <div id="rel-preparation">
+   <section>
+    <header><strong>\u589E\u76CA\u4E0E\u4FEE\u6B63</strong></header>
+    <div class="setup-row">
+     <label>\u589E\u76CA\u7C97\u8C03<select id="coarse"><option>4</option><option>8</option><option selected>16</option><option>32</option></select></label>
+     ${field("fine", "\u589E\u76CA\u7EC6\u8C03", "number", 1, 'min="1" max="3" step=".05"')}
+     <label class="correction-mode">\u8584\u819C\u4FEE\u6B63<select id="correction"><option value="table">\u8868 3\u30014 \u63D2\u503C</option><option value="formula">\u516C\u5F0F 4.9\u30014.10</option></select></label>
+     <button data-open="reference-tables">\u8BB2\u4E49\u6570\u636E\u8868</button>
+    </div>
+   </section>
+   <section>
+    <header><strong>\u4EFF\u771F\u771F\u7A7A</strong><span id="vacuum-readout"></span></header>
+    <div class="setup-row"><button data-action="vacuum">\u91C7\u7528\u771F\u7A7A\u6559\u5B66\u6761\u4EF6</button></div>
+   </section>
+   <section>
+    <header><strong>\u78C1\u573A\u4E0E\u6D4B\u91CF\u70B9</strong><span id="field-source"></span></header>
+    <div class="setup-row">
+     ${field("x0", "\u6E90\u5750\u6807 x\u2080 / cm", "number", 8, 'min="0" max="13" step=".05"')}
+     ${field("B", "\u5E73\u5747\u78C1\u573A / T", "number", ".079", 'min=".078" max=".080" step=".0001"')}
+     ${field("slit", "\u72ED\u7F1D / mm", "number", 3.5, 'min="3" max="4" step=".1"')}
+    </div>
+    <div class="setup-row"><button id="lecture-field">\u5747\u5300\u573A\u6559\u5B66\u7B97\u4F8B</button><button data-open="import">\u5BFC\u5165\u6559\u5E08\u6570\u636E</button></div>
+   </section>
+  </div>
+ </div>`, { paper: true, width: 640, height: kind2 === "gamma" ? 360 : 680, left: 150, top: 55 });
+  wm2.create("record", "\u5B9E\u9A8C\u8BB0\u5F55", `<div class="record-capture"><p id="record-introduction" hidden></p><p id="current-measurement" role="status"></p><div class="record-capture-actions"><button id="record-current" type="button"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>\u8BB0\u5F55\u672C\u6B21\u6D4B\u91CF</button><button data-open="monitor">\u67E5\u770B\u80FD\u8C31</button></div></div><div class="record-filters"><label id="method-label">\u52A8\u91CF\u5904\u7406\u65B9\u6CD5<select id="method"><option value="average">\u5E73\u5747\u78C1\u573A\u6CD5</option><option value="equivalent">\u7B49\u6548\u78C1\u573A\u6CD5\uFF08\u7B97\u4F8B/\u5BFC\u5165\uFF09</option><option value="trajectory">\u5F84\u8FF9\u8868\u63D2\u503C</option></select></label><span id="record-count" role="status"></span></div>${kind2 === "relativity" ? '<p id="relativity-record-quality" class="muted" role="status"></p>' : ""}<div id="record-table" class="table-scroll"></div><div class="record-footer"><div class="form-actions"><button data-open="analysis">\u7ED8\u56FE\u4E0E\u62DF\u5408</button><button id="csv-export">\u5BFC\u51FACSV</button><button id="json-export">\u4FDD\u5B58\u8BB0\u5F55</button><button id="import-open">\u5BFC\u5165\u6559\u5E08\u6570\u636E</button></div><button id="dose-log" data-open="dose">\u8F90\u5C04\u5242\u91CF\u8BB0\u5F55\u8868</button><details class="record-discussion"><summary>\u8BEF\u5DEE\u5206\u6790\u4E0E\u8BA8\u8BBA</summary><textarea id="discussion" rows="3" aria-label="\u8BEF\u5DEE\u5206\u6790\u4E0E\u8BA8\u8BBA" placeholder="\u586B\u5199\u8BEF\u5DEE\u5206\u6790\u4E0E\u8BA8\u8BBA"></textarea></details></div>`, { paper: true, width: 820, height: 600, left: 240, top: 38, minWidth: 300, minHeight: 300 });
   wm2.create("scale", "\u63A2\u6D4B\u5668\u6807\u5C3A\u8BFB\u6570", `<canvas id="ruler-canvas" class="chart" width="900" height="170"></canvas><p id="scale-readout" class="readout"></p><p id="rail-operation-pending" class="muted">\u5F53\u524D\u4EC5\u67E5\u770B\u4F4D\u7F6E\u8BFB\u6570\u3002\u8C03\u4F4D\u64CD\u4F5C\u5F85\u5B9E\u673A\u64CD\u4F5C\u65B9\u5F0F\u6838\u5B9E\u540E\u5F00\u653E\u3002</p>`, { width: 440, height: 240, left: 650, top: 35 });
-  wm2.create("analysis", "\u5B9E\u9A8C\u6570\u636E\u5904\u7406", `<div class="software-toolbar"><button data-open="record">\u5B9E\u9A8C\u8BB0\u5F55</button><label id="plot-material-label">\u6750\u6599<select id="plot-material"><option>Fe</option><option>Al</option><option>Cu</option><option>Pb</option></select></label><span id="analysis-method"></span></div>${kind2 === "relativity" ? '<p id="relativity-plot-task" class="muted">\u8BB2\u4E49p16\u8981\u6C42\u81EA\u5DF1\u4F7F\u7528\u76F8\u5173\u8F6F\u4EF6\u4F5C\u56FE\u3002\u6B64\u5904\u4E3A\u6838\u5BF9\u9884\u89C8\uFF0C\u7EB5\u8F74\u91C7\u7528\u4FEE\u6B63\u540E\u7684\u78C1\u573A\u4E2D\u52A8\u80FDEm\uFF1B\u539F\u59CBEk\u53CA\u4FEE\u6B63\u91CF\u89C1\u6D4B\u91CF\u8868\u3002</p><button data-open="record">\u8FD4\u56DE\u8BB0\u5F55\u5E76\u5BFC\u51FACSV</button><label><input id="independent-plot" type="checkbox"> \u6211\u5DF2\u4F7F\u7528\u76F8\u5173\u8F6F\u4EF6\u72EC\u7ACB\u7ED8\u56FE\u4E0E\u4E09\u6B21\u62DF\u5408\uFF08\u81EA\u884C\u786E\u8BA4\uFF0C\u975E\u6559\u5E08\u5BA1\u6838\uFF09</label>' : ""}<canvas id="analysis-chart" class="chart" width="1050" height="460"></canvas><pre id="fit-results" class="help-text"></pre><p class="muted">\u66F2\u7EBF\u57FA\u4E8E\u4EFF\u771F\u6D4B\u91CF\u8BB0\u5F55\u3002\u8BEF\u5DEE\u4EC5\u5305\u542B\u5DF2\u58F0\u660E\u7684\u4F30\u8BA1\u9879\uFF0C\u4E0D\u80FD\u66FF\u4EE3\u5B9E\u673A\u8BEF\u5DEE\u5206\u6790\u3002</p>`, { width: 760, height: 510, left: 150, top: 25 });
+  wm2.create("analysis", "\u5B9E\u9A8C\u6570\u636E\u5904\u7406", `<div class="software-toolbar analysis-tools">
+  <button data-open="record">\u5B9E\u9A8C\u8BB0\u5F55\u4E0E\u5BFC\u51FA</button>
+  <label id="plot-material-label">\u6750\u6599<select id="plot-material"><option>Fe</option><option>Al</option><option>Cu</option><option>Pb</option></select></label>
+  <strong>\u4EFF\u771F\u9884\u89C8</strong><span id="analysis-method"></span>
+  ${kind2 === "relativity" ? '<label title="\u8BB2\u4E49\u7B2C 16 \u9875 \xB7 \u81EA\u884C\u786E\u8BA4\uFF0C\u672A\u7ECF\u6559\u5E08\u5BA1\u6838"><input id="independent-plot" type="checkbox"> \u5DF2\u72EC\u7ACB\u7ED8\u56FE\u4E0E\u4E09\u6B21\u62DF\u5408\uFF08\u81EA\u8BC4\uFF09</label>' : ""}
+ </div><canvas id="analysis-chart" class="chart" width="1050" height="460"></canvas><pre id="fit-results" class="help-text"></pre>`, { width: 760, height: 510, left: 150, top: 25 });
   wm2.create("help", "\u5B9E\u9A8C\u64CD\u4F5C\u8BF4\u660E", `<div id="help-content" class="help-text"></div>`, { paper: true, width: 610, height: 440, left: 100, top: 45 });
   wm2.create("import", "\u6559\u5E08\u6570\u636E\u5BFC\u5165", `<p class="help-text">\u8F93\u5165JSON\uFF0Csource\u6CE8\u660E\u6570\u636E\u6765\u6E90\u3002fieldSamples\u4E3A[\u89D2\u5EA6rad,\u78C1\u573AT]\uFF0C\u987B\u8986\u76D60\u81F3\u03C0\uFF1Btrajectory\u4E3A[\u4F4D\u7F6Ecm,pc/MeV]\u3002\u6CBF\u8F68\u8FF9\u78C1\u573A\u6837\u672C\u53EA\u9002\u7528\u4E8E\u6240\u91C7\u96C6\u7684\u4F4D\u7F6E\u3002</p><label>\u9009\u62E9\u6587\u4EF6<input type="file" id="import-file" accept=".json,application/json"></label><textarea id="import-text" rows="10" aria-label="\u6559\u5E08\u6570\u636EJSON"></textarea><button id="apply-import">\u9A8C\u8BC1\u5E76\u5BFC\u5165</button><p class="muted">\u8FD9\u91CC\u53EA\u7528\u4E8E\u52A8\u91CF\u7684\u6570\u636E\u5904\u7406\uFF1B\u80FD\u8C31\u751F\u6210\u4ECD\u91C7\u7528\u5E73\u5747\u78C1\u573A\u6559\u5B66\u6A21\u578B\u3002</p>`, { paper: true, width: 570, height: 410, left: 170, top: 55 });
   wm2.create("session-end", "\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F", `<h2 class="session-end-heading">\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F</h2><p id="session-end-summary" class="help-text"></p><p id="session-end-save" class="muted"></p><div class="form-block"><h3>\u8BB2\u4E49\u5B8C\u6210\u60C5\u51B5</h3><p id="session-end-progress" class="help-text"></p></div><div class="form-actions"><button data-open="record">\u67E5\u770B\u5B9E\u9A8C\u8BB0\u5F55</button><button id="end-export">\u5BFC\u51FA\u5B8C\u6574\u8BB0\u5F55</button><a class="classic-button" href="../index.html">\u8FD4\u56DE\u5B9E\u9A8C\u76EE\u5F55</a><button id="restart-session">\u91CD\u65B0\u5F00\u59CB\u5B9E\u9A8C</button></div><p class="muted">\u672C\u6B21\u8BB0\u5F55\u53EF\u7EE7\u7EED\u67E5\u770B\u3001\u5BFC\u51FA\u3002\u91CD\u65B0\u5F00\u59CB\u5C06\u4FDD\u5B58\u672C\u6B21\u8BB0\u5F55\u5907\u4EFD\uFF0C\u5E76\u521B\u5EFA\u4E00\u6B21\u65B0\u7684\u5B9E\u9A8C\uFF0C\u91CD\u65B0\u9605\u8BFB\u6CE8\u610F\u4E8B\u9879\u3002\u7ED3\u675F\u5B9E\u9A8C\u4E0D\u4F1A\u81EA\u52A8\u63D0\u4EA4\u6210\u7EE9\u3002</p>`, { paper: true, width: 570, height: 350, left: 250, top: 100 });
@@ -36335,45 +37498,32 @@ function makePanels(wm2, kind2) {
 // src/curriculum.js
 var EXPERIMENTS = {
   gamma: { name: "\u03B3\u5C04\u7EBF\u5438\u6536", purpose: "\u89C2\u5BDF137Cs\u80FD\u8C31\uFF0C\u6D4B\u91CFAl\u3001Cu\u3001Pb\u5BF9\u03B3\u5C04\u7EBF\u7684\u7EBF\u6027\u5438\u6536\u7CFB\u6570\u3002", steps: [
-    ["\u5B89\u5168\u9632\u62A4\u4E0E\u9884\u70ED", "\u70B9\u51FB\u8C31\u4EEA\u9762\u677F\u4E0A\u7684POWER\u5F00\u5173\uFF0C\u62D6\u52A8HV ADJ\u65CB\u94AE\u542F\u7528\u6559\u5B66\u9AD8\u538B\u3002\u6309\u8BB2\u4E49\u9884\u70ED20\u5206\u949F\uFF1B\u53EF\u5728\u201C\u5B9E\u9A8C\u51C6\u5907\u201D\u7A97\u53E3\u8C03\u6574\u6559\u5B66\u65F6\u95F4\u500D\u7387\u3002"],
-    ["\u8BFB\u53D6\u03B3\u80FD\u8C31\u66F2\u7EBF", "\u70B9\u51FB\u7535\u8111\u663E\u793A\u5668\uFF0C\u6253\u5F00\u91C7\u96C6\u8F6F\u4EF6\u3002\u5728137Cs\u914D\u7F6E\u4E0B\u91C7\u8C31\uFF0C\u8FA8\u8BA4\u5168\u80FD\u5CF0\u3001\u5EB7\u666E\u987F\u8FB9\u7F18\u3001\u53CD\u6563\u5C04\u5CF0\u4E0EX\u5C04\u7EBF\u5CF0\u3002"],
-    ["\u767B\u8BB0\u7247\u539A\u4E0E\u65E0\u7247\u57FA\u51C6", "\u9009\u62E9\u5168\u80FD\u5CF0\uFF0C\u8303\u56F4\u5E94\u5305\u542B\u5CF0\u4E24\u4FA7\u7684\u8FDE\u7EED\u672C\u5E95\u3002\u8BB0\u5F55\u65E0\u5438\u6536\u7247\u65F6\u7684\u51C0\u5CF0\u8BA1\u6570\u7387\u548C\u91C7\u96C6\u65F6\u95F4\u3002"],
-    ["\u6D4B\u91CF\u4E09\u79CD\u6750\u6599\u5438\u6536", "\u786E\u8BA4\u624B\u5957\u9632\u62A4\uFF0C\u70B9\u51FB\u684C\u4E0A\u954A\u5B50\u3002\u5939\u4F4F\u7247\u7EC4\u9876\u7247\uFF0C\u62D6\u5230\u63A2\u5934\u4E0B\u7684\u6258\u76D8\u653E\u4E0B\uFF1B\u9010\u7247\u7D2F\u8BA1\uFF0C\u5206\u522B\u5BF9Al\u3001Cu\u3001Pb\u6D4B\u91CF\u3002"],
-    ["\u6574\u7406\u6570\u636E\u4E0E\u62DF\u5408", "\u5728\u6570\u636E\u8BB0\u5F55\u7A97\u53E3\u68C0\u67E5\u6750\u6599\u3001\u7D2F\u8BA1\u539A\u5EA6\u3001\u51C0\u5CF0\u8BA1\u6570\u7387\u3002\u4F5Cln I\u2014x\u56FE\uFF0C\u7528\u76F4\u7EBF\u659C\u7387\u6C42\u7EBF\u6027\u5438\u6536\u7CFB\u6570\u3002"],
-    ["\u7ED3\u675F\u5B9E\u9A8C", "\u7528\u954A\u5B50\u628A\u5438\u6536\u7247\u5F52\u56DE\u539F\u7247\u7EC4\uFF0C\u5C06\u9AD8\u538B\u964D\u5230\u96F6\uFF0C\u518D\u5173\u95ED\u4EEA\u5668\u3002\u4FDD\u5B58\u8BB0\u5F55\u5E76\u8BA8\u8BBA\u8BEF\u5DEE\u3002"]
+    ["\u9632\u62A4\u3001\u53D6\u6E90\u4E0E\u9884\u70ED"],
+    ["\u88C5\u6E90\u4E0E\u8BFB\u53D6\u03B3\u80FD\u8C31"],
+    ["\u767B\u8BB0\u7247\u539A\u4E0E\u65E0\u7247\u57FA\u51C6"],
+    ["\u6D4B\u91CF\u4E09\u79CD\u6750\u6599\u5438\u6536"],
+    ["\u6574\u7406\u6570\u636E\u4E0E\u62DF\u5408"],
+    ["\u6574\u7406\u4EEA\u5668\u4E0E\u5242\u91CF\u767B\u8BB0"]
   ] },
   relativity: { name: "\u76F8\u5BF9\u8BBA\u6548\u5E94\u7684\u5B9E\u9A8C\u9A8C\u8BC1", purpose: "\u89C2\u5BDF\u548C\u9A8C\u8BC1\u5FEB\u901F\u7535\u5B50\u7684\u76F8\u5BF9\u8BBA\u52A8\u91CF\u2014\u52A8\u80FD\u5173\u7CFB\uFF0C\u4E86\u89E3\u534A\u5706\u805A\u7126\u78C1\u8C31\u4EEA\uFF0C\u638C\u63E1\u95EA\u70C1\u8C31\u4EEA\u4E0E\u591A\u9053\u5206\u6790\u5668\uFF0C\u5E76\u8FDB\u884C\u8BEF\u5DEE\u5206\u6790\u3001\u6570\u636E\u5904\u7406\u548C\u72EC\u7ACB\u7ED8\u56FE\u3002", steps: RELATIVITY_STEPS }
 };
 EXPERIMENTS.gamma.requirements = [
-  { page: 27, reference: "p27\uFF1Bp29\u9632\u62A4", record: "\u7535\u6E90\u3001\u9AD8\u538B\u542F\u7528\u6761\u4EF6\u53CA20\u5206\u949F\u9884\u70ED\u72B6\u6001\u3002", result: "\u5728\u9884\u70ED\u5B8C\u6210\u540E\u91C7\u96C6\u7A33\u5B9A\u80FD\u8C31\uFF1B\u5B9E\u673A\u5DE5\u4F5C\u9AD8\u538B\u6309\u672C\u5B9E\u9A8C\u5BA4\u63A8\u8350\u503C\u3002", operate: "\u5728\u6A21\u578B\u4E0A\u5F00\u542F\u8C31\u4EEA\u7535\u6E90\u5E76\u62D6\u52A8\u9AD8\u538B\u65CB\u94AE\u3002\u6309p27\u9884\u70ED20\u5206\u949F\uFF0C\u6559\u5B66\u65F6\u95F4\u500D\u7387\u4EC5\u7F29\u77ED\u7B49\u5F85\uFF1B\u4F7F\u7528\u6E90\u524D\u5728\u5B9E\u9A8C\u51C6\u5907\u4E2D\u786E\u8BA4\u624B\u5957\u9632\u62A4\uFF1B\u672A\u6234\u624B\u5957\u4E0D\u80FD\u542F\u7528\u6E90\u3001\u91C7\u96C6\u6216\u53D6\u653E\u5438\u6536\u7247\uFF0C\u7F3A\u9879\u4F1A\u5728\u9875\u9762\u4E2D\u592E\u63D0\u793A\u3002" },
-  { page: 27, reference: "p2\u300119\u300127", record: "\u5168\u80FD\u5CF0\u3001\u5EB7\u666E\u987F\u8FB9\u7F18\u3001X\u5C04\u7EBF\u5CF0\u548C\u53CD\u6563\u5C04\u5CF0\u7684\u9053\u5740\uFF1B\u53EF\u9009\u505Ap2\u80FD\u91CF\u5206\u8FA8\u7387\u3002", result: "\u4FDD\u5B58\u7B2C\u4E94\u90E8\u5206\u8981\u6C42\u7684\u56DB\u4E2A\u8C31\u7279\u5F81\u3002", operate: "\u70B9\u51FB\u6A21\u578B\u7535\u8111\u663E\u793A\u5668\u91C7\u96C6137Cs\u80FD\u8C31\uFF0C\u505C\u6B62\u91C7\u96C6\u540E\u52FE\u9009\u5E73\u6ED1\u663E\u793A\uFF1B\u9010\u4E2A\u9009\u533A\u5E76\u6807\u8BB0\u5168\u80FD\u5CF0\u3001\u5EB7\u666E\u987F\u8FB9\u7F18\u3001X\u5C04\u7EBF\u5CF0\u548C\u53CD\u6563\u5C04\u5CF0\u3002\u8BFB\u5CF0\u65F6\u672A\u5E73\u6ED1\u4F1A\u63D0\u793A\u5E76\u963B\u6B62\u8BB0\u5F55\u3002p2\u9884\u4E60\u5206\u8FA8\u7387\u53EF\u53E6\u505A\u4E24\u70B9\u5B9A\u6807\u540E\u8BA1\u7B97\uFF0C\u4E0D\u963B\u65AD\u7B2C\u4E94\u90E8\u5206\u5438\u6536\u6D4B\u91CF\u3002" },
-  { page: 22, reference: "p22\u300128\u300130", record: "\u65E0\u7247\u57FA\u51C6I\u2080\uFF1A\u51C0\u5CF0\u9762\u79EF\u3001\u91C7\u96C6\u65F6\u95F4\u548C\u51C0\u8BA1\u6570\u7387\u3002", result: "\u5F97\u5230\u540C\u4E00\u91C7\u96C6\u6761\u4EF6\u4E0B\u7684\u65E0\u5438\u6536\u7247\u57FA\u51C6\u3002", operate: "\u70B9\u51FB\u684C\u9762\u6750\u6599\u53C2\u6570\u7EB8\u67E5\u770B\u539F\u8868\uFF1B\u7247\u539A\u767B\u8BB0\u4ECE\u5B9E\u9A8C\u51C6\u5907\u8FDB\u5165\uFF0C\u9009\u62E9\u6750\u6599\u53CA\u7247\u53F7\uFF0C\u6838\u5BF9\u6559\u5B66\u6837\u54C1\u6807\u793A\u539A\u5EA6\u5E76\u9010\u7247\u586B\u5199\uFF1B\u771F\u5B9E\u5B9E\u9A8C\u5E94\u81EA\u884C\u6D4B\u539A\u3002\u6258\u76D8\u6E05\u7A7A\u65F6\u91C7\u8C31\uFF0C\u9009\u5B8C\u6574\u5168\u80FD\u5CF0\u53CA\u4E24\u4FA7\u8FDE\u7EED\u672C\u5E95\uFF0C\u5148\u8BB0\u5F55\u65E0\u7247\u57FA\u51C6\uFF08\u7247\u6570\u4E0E\u539A\u5EA6\u4E3A0\uFF09\u3002" },
-  { page: 29, reference: "p28\u201330", record: "\u6750\u6599\u3001\u7247\u6570\u3001\u5355\u7247\u539A\u5EA6\u3001\u7D2F\u8BA1\u539A\u5EA6\u3001\u5CF0\u503C/\u51C0\u5CF0\u9762\u79EF\u3001\u91C7\u96C6\u65F6\u95F4\u3001I\u53CAln(I/I\u2080)\u3002", result: "Al\u3001Cu\u3001Pb\u5206\u522B\u5F97\u5230\u968F\u539A\u5EA6\u53D8\u5316\u7684\u5438\u6536\u6D4B\u91CF\u8868\u3002", operate: "\u505C\u6B62\u91C7\u96C6\u540E\u4FDD\u6301\u624B\u5957\u9632\u62A4\uFF0C\u9996\u6B21\u70B9\u51FB\u62FF\u8D77\u954A\u5B50\u5373\u53EF\u8FDE\u7EED\u53D6\u653E\u3002\u53EF\u70B9\u51FB\u5939\u8D77\u3001\u79FB\u52A8\u5230\u7EFF\u8272\u5708\u540E\u70B9\u51FB\u653E\u4E0B\uFF0C\u4E5F\u53EF\u6309\u4F4F\u62D6\u653E\uFF1B\u672A\u5BF9\u51C6\u4E0D\u80FD\u653E\u4E0B\u3002\u7A7A\u954A\u5B50\u8DDF\u968F\u9F20\u6807\uFF0CEsc\u6216\u70B9\u51FB\u7A7A\u767D\u684C\u9762\u53EF\u5F52\u8FD8\u3002\u6BCF\u589E\u52A0\u4E00\u7247\u91CD\u65B0\u91C7\u8C31\u8BB0\u5F55\uFF1B\u82E5\u672C\u6B21\u6240\u7528\u7247\u539A\u672A\u767B\u8BB0\uFF0C\u4E2D\u592E\u63D0\u793A\u5C06\u5F15\u5BFC\u53BB\u767B\u8BB0\uFF0C\u539F\u59CB\u8C31\u4FDD\u7559\u3002\u6362\u6750\u6599\u524D\u5F52\u8FD8\u5168\u90E8\u91D1\u5C5E\u7247\u3002Cu\u539A\u5EA6\u6309p30\u793A\u4F8B\uFF0CAl/Pb\u540410\u7247\u91C7\u7528\u660E\u786E\u6807\u6CE8\u7684\u6559\u5B66\u4EE3\u8868\u503C\uFF08\u7167\u7247\u539F\u8868\u54047\u7247\uFF09\uFF1B\u771F\u5B9E\u5B9E\u9A8C\u5E94\u9010\u7247\u6D4B\u539A\u3002" },
-  { page: 30, reference: "p22\u300130\u300131", record: "ln(I/I\u2080)\u2013x\u62DF\u5408\u3001\u659C\u7387\u53CA\u7EBF\u6027\u5438\u6536\u7CFB\u6570\u03BC\uFF1B\u7EDF\u8BA1\u8BEF\u5DEE\u4E0E\u504F\u5DEE\u539F\u56E0\u3002", result: "\u8F93\u51FA\u4E09\u79CD\u6750\u6599\u5438\u6536\u66F2\u7EBF\u53CA\u03BC\uFF08mm\u207B\xB9\uFF09\uFF0C\u5BFC\u51FACSV\u81EA\u884C\u7ED8\u56FE\u3002", operate: "\u6253\u5F00\u6570\u636E\u5904\u7406\u68C0\u67E5\u4E09\u79CD\u6750\u6599\u66F2\u7EBF\uFF0C\u03BC\u4E3A\u62DF\u5408\u659C\u7387\u7EDD\u5BF9\u503C\uFF1B\u91C7\u96C6\u65F6\u95F4\u4E0D\u540C\u65F6\u4F7F\u7528\u51C0\u8BA1\u6570\u7387\u3002\u8BB2\u4E49\u56FE\u662Fln(I/I\u2080)\uFF0C\u4E0D\u662F\u5CF0\u4F4D\u5BF9\u539A\u5EA6\u3002" },
-  { page: 33, reference: "p29\u300131\u300133\uFF1Bp34\u53EA\u7ED9\u601D\u8003\u9898\u6807\u9898", record: "\u4EEA\u5668\u6574\u7406\u72B6\u6001\u3001\u8BEF\u5DEE\u5206\u6790\u3001\u6559\u5E08\u5E03\u7F6E\u7684\u8BFE\u540E\u601D\u8003\u3002", result: "\u4FDD\u7559\u8BB0\u5F55\u5E76\u5B8C\u6210\u5B9E\u9A8C\u62A5\u544A\u6240\u9700\u7684\u6570\u636E\u4E0E\u8BA8\u8BBA\u3002", operate: "\u7528\u954A\u5B50\u5F52\u8FD8\u5168\u90E8\u91D1\u5C5E\u7247\uFF0C\u9AD8\u538B\u964D\u96F6\u540E\u5173\u95ED\u4EEA\u5668\uFF0C\u6574\u7406\u5B9E\u9A8C\u53F0\u3002\u586B\u5199\u8BEF\u5DEE\u5206\u6790\uFF1B\u6B64PDF\u6CA1\u6709\u5217\u51FA\u5177\u4F53\u8BFE\u540E\u9898\uFF0C\u4E0D\u4F2A\u9020\u9898\u76EE\u3002\u7ED3\u675F\u64CD\u4F5C\u540E\u53EF\u5BFC\u51FA\u8BB0\u5F55\u3002" }
+  { page: 27, reference: "\u8BB2\u4E49 p27\u300129 \u4E0E\u4EFF\u771F\u5B9E\u9A8C\u51C6\u5907", record: "\u7535\u6E90\u3001\u6559\u5B66\u9AD8\u538B\u300120 \u5206\u949F\u9884\u70ED\u3001\u4E09\u4EF6\u9632\u62A4\u7528\u54C1\u3001\u5242\u91CF\u4EEA\u5F00\u673A\u53CA\u5F00\u67DC\u53D6\u6E90\u3002", result: "\u9884\u70ED\u5B8C\u6210\uFF0C\u5242\u91CF\u4EEA\u76D1\u6D4B\u4E2D\uFF0C\u5DF2\u5C06\u865A\u62DF\u6E90\u53D6\u81F3\u53F0\u9762\u5E76\u5173\u597D\u67DC\u95E8\u3002" },
+  { page: 27, reference: "p2\u300119\u300127", record: "\u5168\u80FD\u5CF0\u3001\u5EB7\u666E\u987F\u8FB9\u7F18\u3001X\u5C04\u7EBF\u5CF0\u548C\u53CD\u6563\u5C04\u5CF0\u7684\u9053\u5740\uFF1B\u53EF\u9009\u505Ap2\u80FD\u91CF\u5206\u8FA8\u7387\u3002", result: "\u4FDD\u5B58\u7B2C\u4E94\u90E8\u5206\u8981\u6C42\u7684\u56DB\u4E2A\u8C31\u7279\u5F81\u3002" },
+  { page: 22, reference: "p22\u300128\u300130", record: "\u65E0\u7247\u57FA\u51C6I\u2080\uFF1A\u51C0\u5CF0\u9762\u79EF\u3001\u91C7\u96C6\u65F6\u95F4\u548C\u51C0\u8BA1\u6570\u7387\u3002", result: "\u5F97\u5230\u540C\u4E00\u91C7\u96C6\u6761\u4EF6\u4E0B\u7684\u65E0\u5438\u6536\u7247\u57FA\u51C6\u3002" },
+  { page: 29, reference: "p28\u201330", record: "\u6750\u6599\u3001\u7247\u6570\u3001\u5355\u7247\u539A\u5EA6\u3001\u7D2F\u8BA1\u539A\u5EA6\u3001\u5CF0\u503C/\u51C0\u5CF0\u9762\u79EF\u3001\u91C7\u96C6\u65F6\u95F4\u3001I\u53CAln(I/I\u2080)\u3002", result: "Al\u3001Cu\u3001Pb\u5206\u522B\u5F97\u5230\u968F\u539A\u5EA6\u53D8\u5316\u7684\u5438\u6536\u6D4B\u91CF\u8868\u3002" },
+  { page: 30, reference: "p22\u300130\u300131", record: "ln(I/I\u2080)\u2013x\u62DF\u5408\u3001\u659C\u7387\u53CA\u7EBF\u6027\u5438\u6536\u7CFB\u6570\u03BC\uFF1B\u7EDF\u8BA1\u8BEF\u5DEE\u4E0E\u504F\u5DEE\u539F\u56E0\u3002", result: "\u8F93\u51FA\u4E09\u79CD\u6750\u6599\u5438\u6536\u66F2\u7EBF\u53CA\u03BC\uFF08mm\u207B\xB9\uFF09\uFF0C\u5BFC\u51FACSV\u81EA\u884C\u7ED8\u56FE\u3002" },
+  { page: 33, reference: "p29\u300131\u300133\uFF1Bp34\u53EA\u7ED9\u601D\u8003\u9898\u6807\u9898", record: "\u865A\u62DF\u6E90\u53D6\u51FA\u548C\u4EEA\u5668\u6574\u7406\u72B6\u6001\u3001\u7ED3\u675F\u65F6\u95F4\u3001\u7ED3\u675F\u7D2F\u8BA1\u5242\u91CF\uFF08\u03BCSv\uFF09\u3001\u8BEF\u5DEE\u5206\u6790\u3001\u6559\u5E08\u5E03\u7F6E\u7684\u8BFE\u540E\u601D\u8003\u3002", result: "\u4FDD\u7559\u8BB0\u5F55\u5E76\u5B8C\u6210\u5B9E\u9A8C\u62A5\u544A\u6240\u9700\u7684\u6570\u636E\u4E0E\u8BA8\u8BBA\u3002" }
 ];
 EXPERIMENTS.gamma.requirements.forEach((r, i) => r.operate = GAMMA_INSTRUCTIONS[i]);
 EXPERIMENTS.relativity.requirements = RELATIVITY_REQUIREMENTS;
 for (const course2 of Object.values(EXPERIMENTS)) course2.steps = course2.steps.map(([title], i) => [title, course2.requirements[i].operate]);
-function currentStep(s) {
-  if (s.kind === "gamma" && s.records.length && s.hv === 0 && !s.power) return s.analysisViewed ? 5 : 4;
-  if (s.kind === "gamma" && (!s.power || s.hv <= 0)) return 0;
-  if (s.kind === "gamma") {
-    if (s.warm < 1200 || !s.gloves) return 0;
-    if (Object.keys(s.features).length < 4) return 1;
-    if (!s.records.length) return 2;
-    if (!GAMMA_CORE.every((m) => materialComplete(s, m))) return 3;
-    if (!s.analysisViewed || s.plates.length) return 4;
-    return 5;
-  }
-  if (!s.calibration && !s.records.some((r) => r.config?.calibration)) return 0;
-  if (new Set(s.records.map((r) => r.x)).size < 7) return 1;
-  if (s.records.some((r) => ![r.ek, r.e0, r.em, r.es].every(Number.isFinite))) return 2;
-  if (["average", "equivalent"].some((method) => new Set(s.records.filter((r) => r.method === method).map((r) => r.x)).size < 7)) return 3;
-  if (!s.analysisViewed || !s.independentPlotConfirmed) return 4;
-  return 5;
+function currentStep(lab2, completed = stepCompletion(lab2)) {
+  const pending = completed.findIndex((done) => !done);
+  return pending < 0 ? completed.length - 1 : pending;
 }
 var drawings = {
+  dose: '<rect x="18" y="2" width="26" height="44" rx="6" fill="#ad3031"/><rect x="21" y="2" width="20" height="44" rx="4" fill="#232e37"/><path fill="#cfe9f8" d="M24 8h14v19H24z"/><path stroke="#1e579a" stroke-width="2" d="M24 8h14m-14 7h14m-14 7h14"/><circle cx="31" cy="35" r="3" fill="#df4937"/>',
   computer: '<path fill="#75828a" d="M9 3h42v26H9z"/><path fill="#25373d" d="M12 6h36v20H12z"/><path fill="#8b959a" d="M27 29h7v6h11v3H17v-3h10z"/><path fill="#aeb8bc" d="M6 39h49l5 7H1z"/>',
   mca: '<path fill="#d6d9cd" stroke="#8a9799" d="M7 12l9-8h39v31l-9 8H7z"/><path fill="#efefe0" stroke="#8a9799" d="M7 12h39v31H7z"/><path fill="#25383d" d="M11 17h14v8H11z"/><g fill="#303c40"><circle cx="15" cy="33" r="4"/><circle cx="29" cy="33" r="4"/><circle cx="32" cy="20" r="3"/><circle cx="40" cy="20" r="3"/></g><path fill="#b52425" d="M37 30h5v8h-5z"/>',
   probe: '<path stroke="#7c898e" stroke-width="3" d="M15 6v34M7 41h28"/><path fill="#c6c9bc" d="M22 9h13v23H22z"/><path stroke="#303e42" stroke-width="2" d="M16 11h22M26 9V4h7"/><path fill="none" stroke="#242f33" d="M34 4q20-8 17 26"/><path stroke="#8b9697" d="M16 32h24"/>',
@@ -36397,13 +37547,13 @@ var sourceName = { CS: "137Cs", CO: "60Co", BETA: "\u03B2", NA: "22Na", BG: "\u6
 $("experiment-title").textContent = course.name + " \xB7 \u7269\u5C0F\u667A";
 document.title = course.name + " \xB7 \u7269\u5C0F\u667A\u7269\u7406\u5B9E\u9A8C\u5BA4";
 function syncWorkspaceBounds() {
-  const app = $("application"), header = document.querySelector(".application-title"), taskbar = document.querySelector(".window-taskbar"), status = document.querySelector(".statusbar");
+  const app = $("application"), header = document.querySelector(".application-title"), taskbar = document.querySelector(".window-taskbar");
   app.style.setProperty("--workspace-top", header.offsetHeight + "px");
-  app.style.setProperty("--workspace-bottom", taskbar.offsetHeight + status.offsetHeight + "px");
+  app.style.setProperty("--workspace-bottom", taskbar.offsetHeight + "px");
 }
 syncWorkspaceBounds();
 var boundsObserver = new ResizeObserver(syncWorkspaceBounds);
-for (const e of document.querySelectorAll(".application-title,.menubar,.window-taskbar,.statusbar")) boundsObserver.observe(e);
+for (const e of document.querySelectorAll(".application-title,.menubar,.window-taskbar")) boundsObserver.observe(e);
 var wm = new WindowManager($("window-layer"), { storageKey: storageKey + "-windows-independent", taskbar: $("window-tasks") });
 makePanels(wm, kind);
 $("menu-paper-view").hidden = kind !== "gamma";
@@ -36427,7 +37577,23 @@ $("restore-bottom-panels").onclick = () => {
   bottomPanels.restore();
   document.querySelectorAll(".menu[open]").forEach((m) => m.open = false);
 };
-document.querySelector(".statusbar").prepend($("part-hint"));
+var compactBar = matchMedia("(max-width:1060px)");
+var switcher = $("task-switcher");
+function syncTaskSwitcher() {
+  if (compactBar.matches) switcher.setAttribute("popover", "auto");
+  else switcher.removeAttribute("popover");
+}
+compactBar.addEventListener("change", syncTaskSwitcher);
+syncTaskSwitcher();
+switcher.addEventListener("click", (event) => {
+  if (event.target.closest(".window-task") && switcher.hasAttribute("popover")) switcher.hidePopover();
+});
+var taskList = $("window-tasks");
+taskList.addEventListener("wheel", (event) => {
+  if (event.ctrlKey || event.deltaX || !event.deltaY || taskList.scrollWidth <= taskList.clientWidth) return;
+  event.preventDefault();
+  taskList.scrollLeft += event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
+}, { passive: false });
 var workspace = createWorkspace(wm, { viewport: $("viewport"), clock: document.querySelector(".session-clock"), onRecord: () => open("record") });
 $("minimize-all").onclick = () => {
   wm.minimizeAll();
@@ -36435,6 +37601,7 @@ $("minimize-all").onclick = () => {
 };
 var lab;
 var scene = null;
+var preparation = null;
 var entrance = null;
 var dirty = false;
 var noticeUntil = 0;
@@ -36442,16 +37609,17 @@ var roiDraft = false;
 var recordSignature = "";
 var selectedStep = null;
 var operationNotice = createOperationNotice($("application"), (id) => {
-  if (id === "gloves") {
-    wm.closeAll();
-    scene?.focus("gloves");
+  if (["ppe", "cabinet", "source"].includes(id) || id === "dose" && !isDoseOn(lab.s)) {
+    visit(id);
     return;
   }
   if (id === "thickness") selectThickness(lab.s.material, Math.max(0, lab.s.plates.length - 1));
   open(id);
 });
-function message(text, error = false, severity = "") {
-  if (error) operationNotice.show(text, severity);
+function message(text, error = false, severity = "", destination) {
+  if (error) {
+    if (!operationNotice.show(text, severity, destination)) return;
+  } else if (operationNotice.critical) return;
   $("message").textContent = text;
   $("message").style.color = error ? "#922d20" : "";
   noticeUntil = performance.now() + 5e3;
@@ -36473,6 +37641,10 @@ try {
   message(e.message, true);
 }
 lab.s.sessionSeconds ??= 0;
+var renderDose = createDosePanel(wm, lab, { open, act, endSession, visit, resetHV: () => safe(() => {
+  noticeUntil = 0;
+  lab.change("hv", 0);
+}) });
 function safe(fn) {
   if (entrance && !entrance.inside) {
     entrance.prompt();
@@ -36481,24 +37653,20 @@ function safe(fn) {
   try {
     return fn();
   } catch (e) {
-    message(e.message, true, e.severity);
+    message(e.message, true, e.severity, e.destination);
     render();
     return false;
   }
 }
-function toggleGloves(value = !lab.s.gloves) {
-  return safe(() => {
-    if (!value) scene?.cancelCarry();
-    lab.change("gloves", value);
-    if (value) {
-      operationNotice.unlock();
-      message("\u624B\u5957\u5DF2\u4F69\u6234\uFF1B\u5728\u4E09\u7EF4\u573A\u666F\u4E2D\u53F3\u952E\u53EF\u9009\u62E9\u6458\u4E0B\u624B\u5957\u3002");
-    }
-  });
-}
 function act(action, arg) {
   return safe(() => {
     lab.act(action, arg);
+    if (action === "dose-start") message("\u5242\u91CF\u4EEA\u5DF2\u5F00\u673A");
+    if (action === "dose-off") message("\u5242\u91CF\u4EEA\u5DF2\u5173\u673A\uFF0C\u7D2F\u8BA1\u503C\u5DF2\u4FDD\u7559\u3002");
+    if (action === "dose-on") message(lab.s.dose.endedAt ? "\u5242\u91CF\u4EEA\u5DF2\u5F00\u673A\uFF0C\u5DF2\u4FDD\u7559\u7ED3\u675F\u503C\u3002" : "\u5242\u91CF\u4EEA\u5DF2\u5F00\u673A\uFF0C\u7EE7\u7EED\u7D2F\u8BA1\u5242\u91CF\u3002");
+    if (action === "dose-record") message("\u7D2F\u8BA1\u5242\u91CF\u5DF2\u767B\u8BB0\u3002");
+    if (["stop", "pump", "power", "cover", "dose-read"].includes(action)) noticeUntil = 0;
+    if (action === "dose-resume") message("\u76D1\u6D4B\u5DF2\u6062\u590D\uFF0C\u7ED3\u675F\u65F6\u8BF7\u91CD\u65B0\u767B\u8BB0\u3002");
     if (action === "computer") {
       if (!lab.s.computerOn) wm.close("monitor");
     }
@@ -36512,10 +37680,6 @@ function act(action, arg) {
 function open(id) {
   if (entrance && !entrance.inside) {
     entrance.prompt();
-    return;
-  }
-  if (kind === "relativity" && !lab.s.cover && id !== "setup") {
-    message("\u9632\u62A4\u7F69\u5DF2\u6253\u5F00\uFF1A\u8BF7\u5148\u5408\u4E0A\u9632\u62A4\u7F69\uFF0C\u5176\u4ED6\u5B9E\u9A8C\u64CD\u4F5C\u5DF2\u9501\u5B9A\u3002", true);
     return;
   }
   if (id === "scale" && kind !== "relativity") return;
@@ -36549,7 +37713,7 @@ $("read-feature").onclick = () => {
   if (lab.s.activeFeature) act("feature", lab.s.activeFeature);
 };
 var numeric = ["hv", "coarse", "fine", "duration", "speed", "x0", "B", "slit"];
-for (const id of [...numeric, "source", "method", "correction", "discussion"]) $(id).addEventListener("change", () => id === "gloves" ? toggleGloves($(id).checked) : safe(() => lab.change(id, id === "gloves" ? $(id).checked : numeric.includes(id) ? Number($(id).value) : $(id).value)));
+for (const id of [...numeric, "source", "method", "correction"]) $(id).addEventListener("change", () => safe(() => lab.change(id, numeric.includes(id) ? Number($(id).value) : $(id).value)));
 var discussionEdited = false;
 function commitDiscussion() {
   if (!discussionEdited) return;
@@ -36557,16 +37721,13 @@ function commitDiscussion() {
   if (text !== lab.s.discussion) safe(() => lab.change("discussion", text));
   discussionEdited = lab.s.discussion !== text;
 }
+$("discussion").addEventListener("input", () => {
+  discussionEdited = true;
+  dirty = true;
+});
+$("discussion").addEventListener("change", commitDiscussion);
+window.addEventListener("pagehide", commitDiscussion);
 if (channel) {
-  $("gamma-preparation").prepend($("terminal-power"), $("hv").closest("label"));
-  $("discussion").addEventListener("input", () => {
-    discussionEdited = true;
-    dirty = true;
-  });
-  window.addEventListener("pagehide", commitDiscussion);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) commitDiscussion();
-  });
   window.addEventListener("message", (event) => {
     if (event.source === parent && event.origin === location.origin && event.data?.type === "wxz-physics-lab-flush") commitDiscussion();
   });
@@ -36576,10 +37737,13 @@ $("gamma-material").onchange = () => safe(() => {
   selectThickness(lab.s.material);
   $("plot-material").value = lab.s.material;
 });
-$("locate-gloves").onclick = () => {
-  wm.closeAll();
-  scene?.focus("gloves");
-};
+function visit(key) {
+  for (const { id, pinned } of wm.windows.values()) {
+    if (id !== "scene" && !pinned && wm.isOpen(id)) wm.minimize(id);
+  }
+  preparation?.visit(key);
+}
+$("locate-source").onclick = () => visit("source");
 $("lecture-field").onclick = () => safe(() => {
   lab.importData({ source: `\u8BB2\u4E49p6\u5747\u5300\u573A\u6559\u5B66\u7B97\u4F8B\uFF1AB=${lab.s.B}T\u6CBF\u8F68\u8FF9\u6052\u5B9A\uFF1B\u975E\u5B9E\u6D4B\u5206\u5E03`, uniformLecture: true, fieldSamples: Array.from({ length: 33 }, (_, i) => [Math.PI * i / 32, lab.s.B]) });
   message("\u5DF2\u914D\u7F6E\u7406\u60F3\u5747\u5300\u573A\u7B97\u4F8B\uFF08\u975E\u5B9E\u6D4B\uFF09\u3002\u8BF7\u91CD\u65B0\u91C7\u8C31\uFF0C\u5206\u522B\u4FDD\u5B58\u5E73\u5747\u573A\u4E0E\u7B49\u6548\u573A\u8BB0\u5F55\u3002");
@@ -36638,7 +37802,10 @@ $("import-file").onchange = async () => {
 var endConfirmation = createSessionConfirmation($("application"), () => {
   commitDiscussion();
   scene?.cancelCarry();
-  lab.endSession();
+  if (!safe(() => {
+    lab.endSession();
+    return true;
+  })) return;
   dirty = true;
   if (channel) {
     dirty = false;
@@ -36659,13 +37826,26 @@ function endSession() {
     open("session-end");
     return;
   }
-  if (kind === "relativity" && !lab.s.cover) {
-    message("\u9632\u62A4\u7F69\u5DF2\u6253\u5F00\uFF1A\u8BF7\u5148\u5408\u4E0A\u9632\u62A4\u7F69\u3002", true);
+  document.querySelectorAll(".menu[open]").forEach((m) => m.open = false);
+  if (!safe(() => {
+    requireCompletedPreparation(lab.s);
+    return true;
+  })) return;
+  if (!doseRegistered(lab.s)) {
+    const [target, reason] = lab.s.dose?.endedAt ? [] : readingGuide(lab.s);
+    if (target === "source" || target === "cover") {
+      message("\u5B89\u5168\u8B66\u544A\uFF1A" + reason, true, "critical", target);
+      return;
+    }
+    open("dose");
+    message(reason || (lab.s.dose?.endedAt ? "\u8BF7\u6838\u5BF9\u5E76\u767B\u8BB0\u7ED3\u675F\u7D2F\u8BA1\u5242\u91CF\u3002" : "\u8BF7\u5728\u5242\u91CF\u4EEA\u7A97\u53E3\u8BFB\u53D6\u5E76\u767B\u8BB0\u7ED3\u675F\u7D2F\u8BA1\u5242\u91CF\u3002"));
     return;
   }
-  document.querySelectorAll(".menu[open]").forEach((m) => m.open = false);
   commitDiscussion();
-  if (!channel) $("end-confirm-description").textContent = "\u8BF7\u786E\u8BA4\u5B9E\u9A8C\u6570\u636E\u5DF2\u8BB0\u5F55\u5B8C\u6574\u3001\u6B63\u786E\u3002\u786E\u8BA4\u540E\u7ED3\u675F\u672C\u6B21\u7EC3\u4E60\u5E76\u4FDD\u5B58\u5728\u672C\u673A\u3002";
+  if (!channel) {
+    const remaining = lab.checklist().filter((c) => !c.optional && !c.done).length;
+    $("end-confirm-description").textContent = "\u7ED3\u675F\u7D2F\u8BA1\u5242\u91CF " + lab.s.dose.recordedUSv.toFixed(2) + " \u03BCSv\u3002" + (lab.s.records.length ? "" : "\u672C\u6B21\u672A\u4FDD\u5B58\u4EFB\u4F55\u6D4B\u91CF\u8BB0\u5F55\u3002") + (remaining ? "\u8FD8\u6709 " + remaining + " \u9879\u5FC5\u505A\u5185\u5BB9\u672A\u5B8C\u6210\u3002" : "\u5FC5\u505A\u9879\u5DF2\u5B8C\u6210\u3002") + "\u786E\u8BA4\u540E\u7ED3\u675F\u672C\u6B21\u7EC3\u4E60\u5E76\u4FDD\u5B58\u5728\u672C\u673A\u3002";
+  }
   endConfirmation.show();
 }
 $("restart-session").onclick = () => {
@@ -36740,7 +37920,7 @@ $("register-thickness").onclick = () => safe(() => {
 });
 selectThickness("Al");
 function fillHelp() {
-  const items = [["\u89C2\u5BDF", "\u5DE6\u952E\u62D6\u52A8\u65CB\u8F6C\uFF0CShift\uFF0B\u5DE6\u952E\u62D6\u52A8\u5E73\u79FB\uFF0C\u6EDA\u8F6E\u7F29\u653E"], ["\u90E8\u4EF6", "\u70B9\u51FB\u5F00\u5173\uFF1B\u6309\u4F4F\u65CB\u94AE\u62D6\u52A8\uFF0CShift\u7EC6\u8C03"], ["\u5438\u6536\u7247", "\u5148\u6234\u624B\u5957\u5E76\u62FF\u8D77\u954A\u5B50\uFF0C\u5939\u53D6\u9876\u7247\u653E\u5230\u6258\u76D8\uFF1BEsc\u53D6\u6D88"], ["\u80FD\u8C31", "\u5728\u66F2\u7EBF\u4E0A\u62D6\u51FA\u9009\u533A\uFF0C\u5E73\u6ED1\u540E\u8BFB\u53D6\u5CF0\u4F4D"], ["\u7A97\u53E3", "\u62D6\u52A8\u6807\u9898\u680F\u79FB\u52A8\uFF0C\u53F3\u4E0B\u89D2\u7F29\u653E\uFF1B\u5E95\u90E8\u5165\u53E3\u91CD\u65B0\u6253\u5F00"]];
+  const items = [["\u5B9A\u4F4D", "\u70B9\u51FB\u5E95\u90E8\u5B9A\u4F4D\u680F\u4E2D\u7684\u533A\u57DF\u540D\u53EF\u5207\u6362\u89C6\u89D2\uFF0C\u5B9A\u4F4D\u4E0D\u8BA1\u4F5C\u5B9E\u9A8C\u64CD\u4F5C\u3002"], ["\u7A7F\u6234", "\u9010\u4EF6\u70B9\u51FB\u9632\u62A4\u7528\u54C1\u7A7F\u6234\u3002\u53F3\u952E\u70B9\u51FB\u5BF9\u5E94\u67DC\u683C\u53EF\u8131\u4E0B\uFF0C\u89E6\u5C4F\u53EF\u957F\u6309\u3002"], ["\u5242\u91CF\u4EEA", "\u7EA2\u8272\u7535\u6E90\u952E\u63A7\u5236\u5F00\u5173\u673A\u3002\u70B9\u51FB\u5C4F\u5E55\u6216\u8BB0\u5F55\u8868\u53EF\u67E5\u770B\u8BFB\u6570\uFF0C\u4E5F\u53EF\u5728\u7A97\u53E3\u5185\u5F00\u5173\u673A\u3002\u5173\u673A\u4FDD\u7559\u7D2F\u8BA1\u503C\u3002\u6574\u7406\u4EEA\u5668\u540E\uFF0C\u8BFB\u53D6\u5E76\u767B\u8BB0\u7ED3\u675F\u7D2F\u8BA1\u5242\u91CF\uFF08\u03BCSv\uFF09\u3002"], ["\u53D6\u6E90", "\u7A7F\u6234\u9F50\u5168\u5E76\u5F00\u542F\u76D1\u6D4B\uFF0C\u518D\u6253\u5F00\u6E90\u67DC\u3001\u53D6\u51FA\u865A\u62DF\u6E90\u5E76\u5173\u95E8\u3002"], ["\u6E90\u4F4D", "\u70B9\u51FB\u53F0\u9762\u6E90\u6216\u5BF9\u5E94\u6E90\u4F4D\u88C5\u5165\u3002\u505C\u6B62\u91C7\u96C6\u540E\u70B9\u51FB\u5DF2\u88C5\u5165\u7684\u6E90\u53D6\u51FA\u3002\u66F4\u6362\u6838\u7D20\u6216\u6D4B\u91CF\u672C\u5E95\u524D\u5148\u53D6\u51FA\u3002"], ["\u5B89\u5168", "\u53D1\u73B0\u5F02\u5E38\u7ACB\u5373\u505C\u6B62\u64CD\u4F5C\u5E76\u62A5\u544A\u6559\u5E08\u3002\u771F\u5B9E\u5B9E\u9A8C\u987B\u6309\u5B66\u6821\u89C4\u7A0B\u5728\u6559\u5E08\u6307\u5BFC\u4E0B\u8FDB\u884C\u3002"], ["\u89C2\u5BDF", "\u5DE6\u952E\u62D6\u52A8\u65CB\u8F6C\uFF0CShift\uFF0B\u5DE6\u952E\u62D6\u52A8\u5E73\u79FB\uFF0C\u6EDA\u8F6E\u7F29\u653E"], ["\u90E8\u4EF6", "\u70B9\u51FB\u5F00\u5173\uFF1B\u6309\u4F4F\u65CB\u94AE\u62D6\u52A8\uFF0CShift\u7EC6\u8C03"], ["\u5438\u6536\u7247", "\u5148\u6234\u624B\u5957\u5E76\u62FF\u8D77\u954A\u5B50\uFF0C\u5939\u53D6\u9876\u7247\u653E\u5230\u6258\u76D8\uFF1BEsc\u53D6\u6D88"], ["\u80FD\u8C31", "\u5728\u66F2\u7EBF\u4E0A\u62D6\u51FA\u9009\u533A\uFF0C\u5E73\u6ED1\u540E\u8BFB\u53D6\u5CF0\u4F4D"], ["\u7A97\u53E3", "\u62D6\u52A8\u6807\u9898\u680F\u79FB\u52A8\uFF0C\u53F3\u4E0B\u89D2\u7F29\u653E\uFF1B\u5E95\u90E8\u5165\u53E3\u91CD\u65B0\u6253\u5F00"]];
   const dl = document.createElement("dl");
   dl.className = "operation-help";
   for (const [label, text] of items.filter(([label2]) => kind === "gamma" || label2 !== "\u5438\u6536\u7247")) {
@@ -36775,13 +37955,21 @@ if (kind === "gamma") {
   const next = document.createElement("button");
   next.id = "gamma-next-action";
   next.type = "button";
-  next.onclick = () => runGammaFlow();
+  next.onclick = () => {
+    if (selectedStep !== null && selectedStep !== stepCompletion(lab).findIndex((done) => !done)) {
+      selectedStep = null;
+      renderTips();
+      return;
+    }
+    selectedStep = null;
+    runGammaFlow();
+  };
   const detail = document.createElement("button");
   detail.id = "gamma-guide-action";
   detail.type = "button";
   detail.textContent = "\u5B8C\u6574\u64CD\u4F5C\u8BF4\u660E";
   detail.onclick = () => {
-    const i = selectedStep ?? currentStep(lab.s);
+    const i = selectedStep ?? currentStep(lab);
     open("help");
     requestAnimationFrame(() => document.getElementById("gamma-guide-" + i).scrollIntoView({ block: "start" }));
   };
@@ -36790,7 +37978,19 @@ if (kind === "gamma") {
 }
 function runGammaFlow() {
   const action = gammaFlow(lab).action;
-  if (["gloves", "power", "computer"].includes(action)) {
+  if (action === "dose-log") {
+    open("dose");
+    return;
+  }
+  if (action === "end") {
+    endSession();
+    return;
+  }
+  if (["ppe", "dose", "cabinet"].includes(action)) {
+    visit(action);
+    return;
+  }
+  if (["power", "computer"].includes(action)) {
     wm.closeAll();
     wm.open("tips");
     scene?.focus(action);
@@ -36802,12 +38002,8 @@ function runGammaFlow() {
     scene?.view("samples");
     return;
   }
-  if (action === "source") {
-    act("source");
-    return;
-  }
-  if (action === "close-source") {
-    if (lab.s.sourceOpen) act("source");
+  if (action === "source-position") {
+    visit("source");
     return;
   }
   if (action === "power-off") {
@@ -36892,7 +38088,7 @@ if (kind === "relativity") {
   details.type = "button";
   details.textContent = "\u67E5\u770B\u672C\u6B65\u5B8C\u6574\u8981\u6C42";
   details.onclick = () => {
-    const i = selectedStep ?? currentStep(lab.s);
+    const i = selectedStep ?? currentStep(lab);
     open("help");
     requestAnimationFrame(() => document.getElementById("lecture-step-" + i).scrollIntoView({ block: "start" }));
   };
@@ -36951,23 +38147,19 @@ for (const [i, [title]] of course.steps.entries()) {
   $("procedure-list").append(li);
 }
 function renderTips() {
-  const active = selectedStep ?? currentStep(lab.s), [title, text] = course.steps[active], requirement = course.requirements[active];
+  const completed = stepCompletion(lab), current = completed.findIndex((done) => !done);
+  const active = selectedStep ?? currentStep(lab, completed), requirement = course.requirements[active];
   $("tip-records").textContent = "\u672C\u6B65\u8BB0\u5F55\uFF1A" + requirement.record;
   $("tip-results").textContent = "\u672C\u6B65\u7ED3\u679C\uFF1A" + requirement.result;
-  $("tip-title").textContent = title;
-  $("tip-title").title = kind === "relativity" ? "" : requirement.reference;
-  const compact = kind === "gamma" ? ["\u5F00\u542F\u8C31\u4EEA\uFF0C\u8BBE\u7F6E\u9AD8\u538B\u3002\u9884\u70ED20\u5206\u949F\uFF0C\u4F69\u6234\u624B\u5957\u3002", "\u91C7\u96C6\u5E76\u5E73\u6ED1\u80FD\u8C31\uFF0C\u4F9D\u6B21\u6807\u8BB0\u56DB\u4E2A\u8C31\u7279\u5F81\u3002", "\u6838\u5BF9\u7247\u539A\uFF0C\u91C7\u96C6\u5E76\u8BB0\u5F55\u65E0\u7247\u57FA\u51C6\u3002", "\u7528\u954A\u5B50\u9010\u7247\u5E73\u653E\uFF1B\u6BCF\u6B21\u91CD\u65B0\u91C7\u96C6\u5E76\u8BB0\u5F55\u3002", "\u67E5\u770BAl\u3001Cu\u3001Pb\u5438\u6536\u66F2\u7EBF\uFF0C\u8BA1\u7B97\u03BC\u3002", "\u5F52\u8FD8\u5438\u6536\u7247\uFF0C\u9AD8\u538B\u5F52\u96F6\u5E76\u5173\u95ED\u4EEA\u5668\u3002"] : ["\u91C7\u96C6Cs\u3001Co\u56DB\u4E2A\u5DF2\u77E5\u5CF0\uFF0C\u4EE5\u672C\u6B21\u5CF0\u4F4D\u62DF\u5408E=a+bCH\u3002", "\u62BD\u771F\u7A7A\u540E\u6D4B\u03B2\u8C31\uFF0C\u8BB0\u5F55\u5CF0\u4F4D\u53CA\u72ED\u7F1D\u53F3\u7F18x\uFF1B\u8C03\u4F4D\u64CD\u4F5C\u5F85\u6838\u5B9E\u3002", "\u8BA1\u7B97Ek\u5E76\u4FEE\u6B63\u94DD\u819C\u3001\u4E24\u6B21\u5851\u6599\u819C\u635F\u5931\uFF0C\u5217\u51FA\u5404\u7EA7\u80FD\u91CF\u4E0E\u8BEF\u5DEE\u3002", "\u5206\u522B\u91C7\u7528\u5E73\u5747\u78C1\u573A\u6CD5\u4E0E\u7B49\u6548\u78C1\u573A\u6CD5\u8BA1\u7B97pc\uFF0C\u6CE8\u660E\u6570\u636E\u6765\u6E90\u3002", "\u5BFC\u51FA\u6570\u636E\uFF0C\u72EC\u7ACB\u7ED8\u5236\u5B9E\u9A8C\u70B9\u3001\u4E24\u79CD\u7406\u8BBA\u66F2\u7EBF\u4E0E\u4E09\u6B21\u62DF\u5408\u66F2\u7EBF\u3002", "\u5B8C\u6210\u8BEF\u5DEE\u3001\u7406\u8BBA\u504F\u5DEE\u3001\u6539\u8FDB\u53CA\u8FD1\u4F3C\u8BA8\u8BBA\u3002"];
-  $("experiment-tip").textContent = compact[active];
-  if (kind === "gamma") {
-    const flow = gammaFlow(lab);
-    $("tip-title").textContent = flow.title;
-    $("experiment-tip").textContent = flow.text;
-    $("gamma-next-action").textContent = flow.label;
-    $("monitor-save").textContent = flow.label;
-    $("monitor-save").title = flow.text;
-    $("gamma-next-action").disabled = !!(lab.s.sessionEnded && flow.action !== "session-end");
-  }
-  const completed = stepCompletion(lab), current = completed.findIndex((done) => !done);
+  $("tip-title").title = requirement.reference;
+  const flow = gammaFlow(lab);
+  const preview = selectedStep !== null && selectedStep !== current;
+  $("tip-title").textContent = preview ? course.steps[active][0] : flow.title;
+  $("experiment-tip").textContent = preview ? requirement.operate : flow.text;
+  $("gamma-next-action").textContent = preview ? "\u8FD4\u56DE\u5F53\u524D\u6B65\u9AA4" : flow.label;
+  $("gamma-next-action").disabled = !!(lab.s.sessionEnded && flow.action !== "session-end");
+  $("monitor-save").textContent = flow.label;
+  $("monitor-save").title = flow.text;
   [...$("procedure-list").children].forEach((li, i) => {
     const status = completed[i] ? "done" : i === current ? "current" : "pending";
     li.dataset.state = status;
@@ -36989,13 +38181,12 @@ function onPart(role) {
     entrance.prompt();
     return;
   }
+  if (preparation?.interact(role)) return;
   if (role === "lecture_board") {
     scene.focus("lecture_board");
     return;
   }
   if (role === "computer") act("computer");
-  else if (role === "gloves") toggleGloves(true);
-  else if (role === "remove_gloves") toggleGloves(false);
   else if (role === "scope") {
     if (lab.s.computerOn) open("monitor");
     else message("\u8BF7\u5148\u70B9\u51FB\u7535\u8111\u4E3B\u673A\u7535\u6E90\u5F00\u673A\u3002");
@@ -37031,7 +38222,10 @@ function paint(canvas, mini = false) {
 }
 var lastScenePaint = 0;
 function render() {
-  if (channel) $("discussion").readOnly = lab.s.running;
+  preparation?.update();
+  renderDose();
+  $("discussion").readOnly = lab.s.running || lab.s.sessionEnded;
+  if (!discussionEdited && document.activeElement !== $("discussion")) $("discussion").value = lab.s.discussion;
   document.querySelectorAll("[data-cover-disabled]").forEach((el) => {
     el.disabled = el.dataset.coverDisabled === "true";
     delete el.dataset.coverDisabled;
@@ -37050,15 +38244,12 @@ function render() {
     $("independent-plot").disabled = s.running;
   }
   for (const id of [...numeric, "source", "method", "correction"]) if (document.activeElement !== $(id)) $(id).value = s[id];
-  $("gloves").checked = s.gloves;
-  const gloveState = $("glove-wear-state");
-  if (gloveState) gloveState.textContent = s.gloves ? "\u5DF2\u4F69\u6234\u624B\u5957 \xB7 \u573A\u666F\u4E2D\u53F3\u952E\u53EF\u6458\u4E0B" : "\u672A\u4F69\u6234 \xB7 \u8BF7\u70B9\u51FB\u684C\u9762\u624B\u5957\u6A21\u578B";
-  $("application").dataset.gloves = s.kind === "gamma" && s.gloves ? "worn" : "off";
-  if (document.activeElement !== $("discussion")) $("discussion").value = s.discussion;
-  for (const id of [...numeric, "source", "correction"]) $(id).disabled = s.running || s.sessionEnded;
+  for (const id of [...numeric, "correction"]) $(id).disabled = s.running || s.sessionEnded;
   document.querySelectorAll('[data-action="start"]').forEach((b) => b.disabled = s.running || s.sessionEnded);
   document.querySelectorAll('[data-action="stop"]').forEach((b) => b.disabled = !s.running);
-  for (const action of ["source", "power", "calfit", "background"]) document.querySelectorAll(`[data-action="${action}"]`).forEach((b) => b.disabled = s.running || s.sessionEnded && ["source", "power"].includes(action));
+  $("source").disabled = s.running || s.sessionEnded || s.sourceOpen;
+  $("source").title = s.sourceOpen ? "\u5148\u5728\u573A\u666F\u4E2D\u53D6\u51FA\u865A\u62DF\u6E90\uFF0C\u518D\u5207\u6362\u6838\u7D20\u6216\u672C\u5E95\u3002" : "";
+  for (const action of ["power", "calfit", "background"]) document.querySelectorAll(`[data-action="${action}"]`).forEach((b) => b.disabled = s.running || s.sessionEnded && action === "power");
   document.querySelectorAll("[data-action=clear]").forEach((b) => b.disabled = !!s.sessionEnded);
   document.querySelectorAll("[data-action=vacuum]").forEach((b) => b.disabled = s.running || s.sessionEnded);
   $("apply-import").disabled = !!s.sessionEnded;
@@ -37071,7 +38262,7 @@ function render() {
     coverToggle.disabled = !!s.sessionEnded;
   }
   const protection = $("protection-readout");
-  if (protection) protection.textContent = !s.cover ? "\u5B89\u5168\u8B66\u544A\uFF1A\u9632\u62A4\u7F69\u5DF2\u6253\u5F00\uFF0C\u7981\u6B62\u542F\u6E90\u548C\u91C7\u96C6\u3002\u8BF7\u5408\u7F69\u5E76\u91CD\u65B0\u68C0\u67E5\u3002" : s.safetyChecked ? "\u9632\u62A4\u7F69\u4E0E\u63A5\u7EBF\u5DF2\u68C0\u67E5" : "\u9632\u62A4\u7F69\u5DF2\u5408\u4E0A\uFF0C\u5F85\u68C0\u67E5\u9632\u62A4\u7F69\u4E0E\u63A5\u7EBF";
+  if (protection) protection.textContent = !s.cover ? "\u900F\u660E\u7F69\u5DF2\u6253\u5F00" : s.safetyChecked ? "\u63A5\u7EBF\u5DF2\u68C0\u67E5" : "\u5F85\u68C0\u67E5\u63A5\u7EBF";
   const safetyLog = $("safety-events");
   if (safetyLog) {
     const incidents = s.events.filter((e) => e.action === "safety-violation");
@@ -37090,12 +38281,10 @@ function render() {
   $("record-current").disabled = s.running;
   $("monitor-save").disabled = s.running;
   $("add-calibration").disabled = s.running;
-  $("source-toggle").hidden = kind === "gamma";
-  $("source-toggle").textContent = s.sourceOpen ? "\u5173\u95ED\u865A\u62DF\u6E90" : "\u6253\u5F00\u865A\u62DF\u6E90";
   $("terminal-power").textContent = s.power ? "\u5173\u95ED\u6559\u5B66\u4E3B\u673A" : "\u5F00\u542F\u6559\u5B66\u4E3B\u673A";
-  $("warm-readout").textContent = kind === "gamma" ? `\u9884\u70ED\uFF1A${fmt(Math.min(s.warm, 1200) / 60, 1)} / 20\u6559\u5B66\u5206\u949F` : `\u5DF2\u5B8C\u6210${s.calPoints.length}\u4E2A\u5B9A\u6807\u70B9\uFF1B${s.calibration ? "\u5DF2\u62DF\u5408" : "\u672A\u62DF\u5408"}`;
+  $("warm-readout").textContent = `\u9884\u70ED ${fmt(Math.min(s.warm, 1200) / 60, 1)} / 20 \u6559\u5B66\u5206\u949F`;
   $("vacuum-readout").textContent = s.pump ? s.vacuumAssumption ? "\u5DF2\u91C7\u7528\u7406\u60F3\u771F\u7A7A\u6559\u5B66\u6761\u4EF6" : "\u6CF5\u5DF2\u5F00\u542F\uFF1B\u771F\u7A7A\u6761\u4EF6\u5C1A\u672A\u786E\u8BA4" : "\u6CF5\u672A\u5F00\u542F";
-  $("thickness-readout").textContent = `\u6258\u76D8\uFF1A${s.plates.length}\u7247 ${s.material}\uFF1B\u7D2F\u8BA1\u539A\u5EA6 ${fmt(sum(s.plates.map((p) => p.thickness)))} mm`;
+  $("thickness-readout").textContent = `\u6258\u76D8 ${s.plates.length} \u7247 ${s.material} \xB7 \u7D2F\u8BA1\u539A\u5EA6 ${fmt(sum(s.plates.map((p) => p.thickness)))} mm`;
   $("spectrum-state").textContent = `${sourceName[s.source]}\u3000${s.running ? "\u91C7\u96C6\u4E2D" : "\u505C\u6B62"}\u3000${fmt(s.elapsed, 1)} / ${s.duration} s`;
   $("spectrum-total").textContent = `\u603B\u8BA1\u6570 ${sum(s.counts).toLocaleString()}`;
   if (!roiDraft) {
@@ -37109,11 +38298,11 @@ function render() {
   } catch (e) {
     $("roi-summary").textContent = e.message;
   }
-  if (kind === "gamma" && s.activeFeature === "compton" && s.elapsed > 0) $("roi-summary").textContent = `\u5EB7\u666E\u987F\u8FB9\u7F18\u9009\u533A ${s.roi[0]}\u2013${s.roi[1]} CH\u3002${s.features.compton ? "\u5DF2\u8BFB\u53D6\u4E0B\u964D\u8FB9\u7F18\uFF1A" + fmt(s.features.compton.channel, 2) + " CH\u3002" : "\u70B9\u51FB\u201C\u8BFB\u53D6\u5F53\u524D\u7279\u5F81\u201D\u4F30\u8BA1\u4E0B\u964D\u8FB9\u7F18\u4F4D\u7F6E\u3002"} \u8FB9\u7F18\u4E0D\u6309\u8C31\u5CF0\u8BA1\u7B97\u534A\u9AD8\u5BBD\u6216\u51C0\u5CF0\u9762\u79EF\u3002`;
+  if (kind === "gamma" && s.activeFeature === "compton" && s.elapsed > 0) $("roi-summary").textContent = `\u5EB7\u666E\u987F\u8FB9\u7F18\u9009\u533A ${s.roi[0]}\u2013${s.roi[1]} CH \xB7 ${s.features.compton ? "\u4E0B\u964D\u8FB9\u7F18 " + fmt(s.features.compton.channel, 2) + " CH" : "\u5F85\u8BFB\u53D6"}`;
   $("calibration-summary").textContent = s.calPoints.length ? `\u5B9A\u6807\u70B9\uFF1A${s.calPoints.map((p) => `${fmt(p.energy, 3)} MeV / ${fmt(p.ch, 2)} CH`).join("\uFF1B")}\u3002${s.calibration ? ` E = ${fmt(s.calibration.a, 6)} + ${fmt(s.calibration.b, 7)} CH\uFF1BR\xB2=${fmt(s.calibration.R2, 6)}` : "\u5C1A\u672A\u62DF\u5408\u3002"}` : "";
   const activeFeature = CS_FEATURES[s.activeFeature];
-  $("feature-explanation").hidden = kind !== "gamma";
-  $("feature-explanation").textContent = activeFeature ? `\u53C2\u8003 ${(activeFeature.energy * 1e3).toFixed(1)} keV \xB7 ${activeFeature.description}${s.features[s.activeFeature] ? ` \u5DF2\u8BFB\u53D6 ${fmt(s.features[s.activeFeature].channel, 2)} CH\u3002` : ""}` : "\u56DB\u4E2A\u7279\u5F81\u5C5E\u4E8E\u540C\u4E00\u5F20137Cs\u80FD\u8C31\u3002\u91C7\u96C6\u540E\u70B9\u51FB\u540D\u79F0\u5B9A\u4F4D\u9009\u533A\uFF0C\u518D\u8BFB\u53D6\uFF1B\u5207\u6362\u7279\u5F81\u4E0D\u4F1A\u6539\u53D8\u539F\u59CB\u66F2\u7EBF\u3002";
+  $("feature-explanation").hidden = !activeFeature;
+  $("feature-explanation").textContent = activeFeature ? `\u53C2\u8003\u80FD\u91CF ${(activeFeature.energy * 1e3).toFixed(1)} keV${s.features[s.activeFeature] ? ` \xB7 \u5DF2\u8BFB\u53D6 ${fmt(s.features[s.activeFeature].channel, 2)} CH` : ""}` : "";
   $("read-feature").disabled = s.running || !s.activeFeature || s.elapsed <= 0;
   document.querySelectorAll("[data-feature]").forEach((b) => {
     b.title = CS_FEATURES[b.dataset.feature]?.description || "";
@@ -37127,18 +38316,18 @@ function render() {
   const secs = Math.floor(s.sessionSeconds || 0);
   $("session-time").textContent = [Math.floor(secs / 3600), Math.floor(secs / 60) % 60, secs % 60].map((v) => String(v).padStart(2, "0")).join(":");
   const submitButton = $("submit-record");
-  if (submitButton) {
-    submitButton.disabled = !s.records.length && !s.sessionEnded;
-    submitButton.textContent = s.sessionEnded ? "\u67E5\u770B\u7ED3\u675F\u7ED3\u679C" : "\u63D0\u4EA4\u5B9E\u9A8C\u8BB0\u5F55";
-  }
+  if (submitButton) submitButton.textContent = s.sessionEnded ? "\u67E5\u770B\u7ED3\u675F\u7ED3\u679C" : "\u63D0\u4EA4\u5B9E\u9A8C\u8BB0\u5F55";
   $("run-state").textContent = s.sessionEnded ? "\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F" : s.running ? "\u6B63\u5728\u91C7\u96C6" : "\u5B9E\u9A8C\u8FDB\u884C\u4E2D";
   $("clock-label").textContent = s.sessionEnded ? "\u672C\u6B21\u5B9E\u9A8C\u5DF2\u7ED3\u675F" : "\u5B9E\u9A8C\u5DF2\u8FDB\u884C\uFF1A";
   $("clock-stop").textContent = s.sessionEnded ? "\u67E5\u770B\u7ED3\u675F" : "\u7ED3\u675F\u5B9E\u9A8C";
   $("end-session").textContent = s.sessionEnded ? "\u67E5\u770B\u7ED3\u675F\u7ED3\u679C" : "\u7ED3\u675F\u5B9E\u9A8C";
   const required = lab.checklist().filter((c) => !c.optional);
-  $("session-end-summary").textContent = `\u64CD\u4F5C\u7528\u65F6 ${$("session-time").textContent}\uFF0C\u4FDD\u7559 ${s.records.length} \u6B21\u6D4B\u91CF\u8BB0\u5F55\u3002`;
+  $("session-end-summary").textContent = `\u64CD\u4F5C\u7528\u65F6 ${$("session-time").textContent}\uFF0C\u4FDD\u7559 ${s.records.length} \u6B21\u6D4B\u91CF\u8BB0\u5F55\u3002` + (doseRegistered(s) ? "\u7ED3\u675F\u7D2F\u8BA1\u5242\u91CF " + s.dose.recordedUSv.toFixed(2) + " \u03BCSv\u3002" : "");
   $("session-end-progress").textContent = `\u5FC5\u505A\u73AF\u8282\u5B8C\u6210 ${required.filter((c) => c.done).length} / ${required.length}\u3002${required.some((c) => !c.done) ? "\u5C1A\u6709\u73AF\u8282\u672A\u5B8C\u6210\uFF1B\u672C\u6B21\u5DF2\u7ED3\u675F\uFF0C\u91CD\u65B0\u5F00\u59CB\u540E\u53EF\u518D\u6B21\u7EC3\u4E60\u3002" : "\u53EF\u67E5\u770B\u8BB0\u5F55\u5E76\u5BFC\u51FA\u6570\u636E\u3002"}`;
-  if (performance.now() > noticeUntil) $("message").textContent = `${s.power ? "\u4E3B\u673A\u5F00\u542F" : "\u4E3B\u673A\u5173\u95ED"}\u3000${s.running ? "\u91C7\u96C6" : "\u505C\u6B62"} ${fmt(s.elapsed, 1)} s\u3000\u6559\u5B66\u4EFF\u771F`;
+  if (!operationNotice.critical && performance.now() > noticeUntil) {
+    $("message").style.color = "";
+    $("message").textContent = `${s.power ? "\u4E3B\u673A\u5F00\u542F" : "\u4E3B\u673A\u5173\u95ED"}${kind === "relativity" ? s.pump ? "\u3000\u6CF5\u5F00\u542F" : "\u3000\u6CF5\u5173\u95ED" : ""}\u3000${s.running ? "\u91C7\u96C6" : "\u505C\u6B62"} ${fmt(s.elapsed, 1)} s\u3000\u6559\u5B66\u4EFF\u771F`;
+  }
   $("scale-readout").textContent = `\u94A2\u5C3A/\u6A21\u578B/\u5F39\u7A97 x = ${fmt(s.x, 2)} cm
 \u0394x = ${fmt(Math.abs(s.x - s.x0), 2)} cm\u3000R = ${fmt(Math.abs(s.x - s.x0) / 2, 2)} cm`;
   const metrics = kind === "gamma" ? [["\u6750\u6599", s.material], ["\u603B\u539A\u5EA6", fmt(sum(s.plates.map((p) => p.thickness)), 2) + " mm"], ["\u91C7\u96C6\u65F6\u95F4", fmt(s.elapsed, 1) + " s"], ["\u5CF0\u503C I", s.elapsed > 0 && analysis ? fmt(analysis.net, 0) : "\u2014"]] : [["\u4F4D\u7F6E x", fmt(s.x, 2) + " cm"], ["\u534A\u5F84 R", fmt(Math.abs(s.x - s.x0) / 2, 2) + " cm"], ["\u91C7\u96C6\u65F6\u95F4", fmt(s.elapsed, 1) + " s"], ["\u5CF0\u4F4D", s.elapsed > 0 && analysis ? fmt(analysis.centroid, 2) + " CH" : "\u2014"]];
@@ -37228,7 +38417,7 @@ function renderRecords() {
   }
   const rows = kind === "relativity" ? lab.s.records.filter((r) => r.method === lab.s.method && (r.correction || "formula") === lab.s.correction) : lab.s.records, table = document.createElement("table");
   table.className = "record-table";
-  const labels = kind === "gamma" ? [["\u6750\u6599", "material"], ["\u91D1\u5C5E\u7247\u6570", "plateCount"], ["\u672C\u6B21\u5355\u7247\u539A\u5EA6 / mm", "singleThickness"], ["\u7D2F\u8BA1\u539A\u5EA6 x / mm", "thickness"], ["\u91C7\u96C6\u65F6\u95F4 / s", "time"], ["\u5CF0\u9876\u5355\u9053\u8BA1\u6570", "peakCount"], ["\u51C0\u5CF0\u9762\u79EF", "net"], ["\u51C0\u5CF0\u8BA1\u6570\u7387 I / s\u207B\xB9", "rate"], ["\u7EDF\u8BA1\u8BEF\u5DEE / s\u207B\xB9", "sigmaRate"], ["ln(I / I\u2080)", "lnRatio"]] : [["Ch", "ch"], ["\u5904\u7406\u65B9\u6CD5", "method"], ["\u4FEE\u6B63\u4F9D\u636E", "correction"], ["\u78C1\u573A\u6570\u636E\u6765\u6E90", "fieldModel"], ["x / cm", "x"], ["x\u2080 / cm", "x0"], ["\u5E73\u5747\u78C1\u573A B / T", "B"], ["R / cm", "R"], ["pc / MeV", "pc"], ["\u0394pc / MeV", "dPc"], ["Ek / MeV", "ek"], ["\u0394Ek / MeV", "dEk"], ["E\u2080 / MeV", "e0"], ["\u0394E\u2080 / MeV", "dE0"], ["Em / MeV", "em"], ["\u0394Em / MeV", "dEm"], ["Es / MeV", "es"], ["\u0394Es / MeV", "dEs"]];
+  const labels3 = kind === "gamma" ? [["\u6750\u6599", "material"], ["\u91D1\u5C5E\u7247\u6570", "plateCount"], ["\u672C\u6B21\u5355\u7247\u539A\u5EA6 / mm", "singleThickness"], ["\u7D2F\u8BA1\u539A\u5EA6 x / mm", "thickness"], ["\u91C7\u96C6\u65F6\u95F4 / s", "time"], ["\u5CF0\u9876\u5355\u9053\u8BA1\u6570", "peakCount"], ["\u51C0\u5CF0\u9762\u79EF", "net"], ["\u51C0\u5CF0\u8BA1\u6570\u7387 I / s\u207B\xB9", "rate"], ["\u7EDF\u8BA1\u8BEF\u5DEE / s\u207B\xB9", "sigmaRate"], ["ln(I / I\u2080)", "lnRatio"]] : [["Ch", "ch"], ["\u5904\u7406\u65B9\u6CD5", "method"], ["\u4FEE\u6B63\u4F9D\u636E", "correction"], ["\u78C1\u573A\u6570\u636E\u6765\u6E90", "fieldModel"], ["x / cm", "x"], ["x\u2080 / cm", "x0"], ["\u5E73\u5747\u78C1\u573A B / T", "B"], ["R / cm", "R"], ["pc / MeV", "pc"], ["\u0394pc / MeV", "dPc"], ["Ek / MeV", "ek"], ["\u0394Ek / MeV", "dEk"], ["E\u2080 / MeV", "e0"], ["\u0394E\u2080 / MeV", "dE0"], ["Em / MeV", "em"], ["\u0394Em / MeV", "dEm"], ["Es / MeV", "es"], ["\u0394Es / MeV", "dEs"]];
   const header = document.createElement("tr");
   for (const t of ["\u6D4B\u91CF\u6B21\u6570", ...rows.map((r, i) => String(i + 1))]) {
     const th = document.createElement("th");
@@ -37236,7 +38425,7 @@ function renderRecords() {
     header.append(th);
   }
   table.append(header);
-  for (const [label, key] of labels) {
+  for (const [label, key] of labels3) {
     const tr = document.createElement("tr"), title = document.createElement("td");
     title.textContent = label;
     tr.append(title);
@@ -37291,8 +38480,8 @@ $("spectrum").onpointerup = (e) => {
 $("spectrum").onpointercancel = () => roiStart = null;
 function persist() {
   if (!dirty) return true;
+  commitDiscussion();
   if (channel) {
-    commitDiscussion();
     channel.checkpoint();
     $("save-state").textContent = lab.s.records.length + " \u6B21\u6D4B\u91CF";
     dirty = false;
@@ -37327,6 +38516,7 @@ setInterval(persist, 1500);
 window.addEventListener("beforeunload", persist);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    commitDiscussion();
     if (lab.s.running) act("stop");
     if (channel) channel.checkpoint(false, true);
     else persist();
@@ -37336,29 +38526,43 @@ var lastTime = performance.now();
 var timer = setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - lastTime) / 1e3);
   lastTime = now;
-  if (!document.hidden && !lab.s.sessionEnded && (!entrance || entrance.inside)) {
+  if (!document.hidden && !lab.s.sessionEnded && entrance?.inside) {
     lab.s.sessionSeconds += dt;
     dirty = true;
     safe(() => lab.tick(dt));
   }
 }, 200);
 try {
-  scene = await createScene($("viewport"), kind, onPart, (x) => lab.change("x", x), { get: () => lab.s, set: (k, v) => lab.change(k, v), act: (a, v) => lab.act(a, v), notice: (text) => message(text, true), requireGloves: () => lab.requireGloves(), notify: render });
+  scene = await createScene($("viewport"), kind, onPart, (x) => lab.change("x", x), { get: () => lab.s, set: (k, v) => lab.change(k, v), act: (a, v) => lab.act(a, v), notice: (text, severity, destination) => message(text, true, severity, destination), requireGloves: () => lab.requireGloves(), notify: render });
   $("loading").hidden = true;
   scene.update(lab.s, paint);
-  entrance = createLaboratoryEntry({ application: $("application"), kind, scene, windows: wm, resume: lab.s.sessionEnded || hasEntryAcknowledgement(lab.s), onPause: () => {
-    lab.act("stop");
-    scene.cancelCarry();
-  }, onAcknowledge: (data) => {
-    lab.s.entryAcknowledgement = { ...data, attemptId: lab.s.attemptId };
-    lab.log("entry-rules-acknowledged", data);
-    dirty = true;
-    persist();
-  }, onEnter: () => {
-    bottomPanels.restore();
-    render();
-    if (lab.s.sessionEnded) open("session-end");
-  } });
+  preparation = createScenePreparation({ application: $("application"), lab, scene, wm, act, open, message });
+  entrance = createLaboratoryEntry({
+    application: $("application"),
+    kind,
+    scene,
+    windows: wm,
+    resume: lab.s.sessionEnded || hasEntryAcknowledgement(lab.s),
+    onPause: () => {
+      if (lab.s.running) lab.act("stop");
+      scene.cancelCarry();
+    },
+    onAcknowledge: (data) => {
+      lab.acknowledgeEntry(data);
+      persist();
+    },
+    onEnter: () => {
+      if (wm.layer.clientWidth >= 900) bottomPanels.restore();
+      else {
+        bottomPanels.arrange();
+        wm.open("tips");
+        if (wm.layer.clientWidth >= 600) wm.open("instruments");
+      }
+      render();
+      if (lab.s.sessionEnded) open("session-end");
+      else if (lab.s.dose?.endedAt) open("dose");
+    }
+  });
   window.physicsLab = { lab, scene, entrance, workspace, windows: wm, open, exportResult: () => lab.result() };
   channel?.started();
 } catch (e) {

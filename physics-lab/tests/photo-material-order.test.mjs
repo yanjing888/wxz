@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {Browser,sleep} from './helpers/browser.mjs';
 const meta=JSON.parse(readFileSync(new URL('../assets/models/gamma.json',import.meta.url)));assert.deepEqual(meta.materialOrder,['Fe','Al','Pb','Cu']);
-const b=await Browser.launch(),out=fileURLToPath(new URL('../verification/',import.meta.url));
+const b=await Browser.launch(),out=b.outputDir;
 async function mouse(p,type,a){await p.send('Input.dispatchMouseEvent',{type,...a,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});}
 async function click(p,a){await mouse(p,'mousePressed',a);await mouse(p,'mouseReleased',a);await sleep(150);}
 async function drag(p,a,z){await mouse(p,'mousePressed',a);for(let i=1;i<=15;i++)await mouse(p,'mouseMoved',{x:a.x+(z.x-a.x)*i/15,y:a.y+(z.y-a.y)*i/15});await mouse(p,'mouseReleased',z);await sleep(180);}

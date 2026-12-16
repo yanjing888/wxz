@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {Browser,sleep} from './helpers/browser.mjs';
-const b=await Browser.launch(),out=fileURLToPath(new URL('../verification/',import.meta.url));
+const b=await Browser.launch(),out=b.outputDir;
 try{
  const p=await b.newPage({width:1440,height:960});await p.goto('http://127.0.0.1:8767/lab.html?experiment=gamma');
  for(let i=0;i<100&&!await p.eval(()=>!!window.physicsLab);i++)await sleep(200);assert.ok(await p.eval(()=>!!window.physicsLab));
