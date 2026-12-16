@@ -1,6 +1,9 @@
 // Admission belongs to an attempt, never to a browser-wide “read” flag.
+export const ENTRY_SECONDS=10;
 export function hasEntryAcknowledgement(state){
- return state.entryAcknowledgement?.attemptId===state.attemptId||state.events?.some(e=>e.action==='entry-rules-acknowledged'&&e.minimumReadSeconds>=15);
+ const ack=state.entryAcknowledgement;
+ const revision=state.kind==='relativity'?'admission-r5-scene':'admission-r3-no-door';
+ return !!ack&&ack.attemptId===state.attemptId&&ack.minimumReadSeconds>=ENTRY_SECONDS&&ack.revision===revision;
 }
 export function restartAttempt(storage,key,state,makeState){
  if(!state.sessionEnded)throw Error('请先结束当前实验');

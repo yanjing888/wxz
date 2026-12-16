@@ -98,13 +98,15 @@ function attemptChannel(init) {
     document.getElementById('session-end-save').hidden = true
     document.getElementById('save-state').textContent = lab.s.records.length + ' 次测量'
     const labels = experiment === 'gamma'
-      ? ['防护与预热', '四个谱特征', '铝片测量', '铜片测量', '铅片测量', '曲线分析', '误差讨论', '仪器整理']
-      : ['四点定标', '平均场测量', '等效场测量', '拟合与绘图', '误差讨论', '仪器整理']
+      ? [lab.s.doseWorkflow === 2 ? '防护、取源与预热' : '防护与预热', '四个谱特征', '铝片测量', '铜片测量', '铅片测量', '曲线分析', '误差讨论', lab.s.sessionEnded && lab.s.dose?.recordedUSv == null ? '仪器整理' : '仪器整理与剂量登记']
+      : ['四点定标', '平均场测量', '等效场测量', '拟合与绘图', lab.s.doseWorkflow === 2 ? '防护、取源与剂量登记' : '误差讨论', '仪器整理']
     function updateEnd() {
       const checks = lab.checklist().filter(c => !c.optional)
       const done = checks.filter(c => c.done).length
       const message = document.getElementById('end-confirm-description')
-      message.textContent = (done === checks.length ? '必做项已完成。' : '还有 ' + (checks.length - done) + ' 项未完成。')
+      message.textContent = (Number.isFinite(lab.s.dose?.recordedUSv) ? '结束累计剂量 ' + lab.s.dose.recordedUSv.toFixed(2) + ' μSv。' : '')
+        + (lab.s.records.length ? '' : '本次未保存任何测量记录。')
+        + (done === checks.length ? '必做项已完成。' : '还有 ' + (checks.length - done) + ' 项未完成。')
         + '确认后将结束实验并提交本次记录，不能继续测量。'
       if (!lab.s.sessionEnded) return
       const seconds = Math.floor(lab.s.sessionSeconds)

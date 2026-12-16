@@ -257,6 +257,8 @@ complete({ data: { ...first, result: { state: { events: [{ action: 'start' }] } 
 await settle()
 assert.equal(detail.state.detail.id, 'three')
 assert.deepEqual(detail.state.events, [])
+assert.equal(detail.state.actionNames['dose-off'], '关闭剂量仪')
+assert.equal(detail.state.actionNames['dose-on'], '重新开启剂量仪')
 detail.app.unmount()
 table.app.unmount()
 console.log('PASS: shared evaluation layout, report filters, physics roster, progress vs grades, zero and missing scores, attempt selection, stale detail protection and XLSX')

@@ -115,6 +115,17 @@ public class PhysicsLabService {
             }
         }
         Grade grade = scoring.evaluate(code, result);
+        // Ended runs cannot add new monitoring or placement events. Preserve their original grade.
+        if (row.getStatus() == Status.ENDED && previous != null && row.getGradeJson() != null) {
+            var savedGrade = read(row.getGradeJson(), Grade.class);
+            // Gamma already used sourceWorkflow 1 before its final reading became mandatory.
+            // Identify that version from the server's rubric, never a client-supplied flag.
+            if (previous.at("/state/sourceWorkflow").asInt() != 1
+                    || ("gamma".equals(code) && savedGrade.rubric().stream()
+                    .anyMatch(item -> "整理仪器并关机".equals(item.label())))) {
+                grade = savedGrade;
+            }
+        }
         row.setRevision(revision);
         row.setStatus(submit ? Status.SUBMITTED : ended ? Status.ENDED : Status.ACTIVE);
         row.setGradeJson(mapper.valueToTree(grade).toString());
@@ -192,7 +203,8 @@ public class PhysicsLabService {
             return false;
         }
         for (String field : List.of("sessionSeconds", "sessionEndedAt", "features", "plates", "calibration",
-                "counts", "power", "hv", "warm", "sourceOpen", "method", "correction", "independentPlotConfirmed")) {
+                "counts", "power", "hv", "warm", "sourceOpen", "method", "correction", "independentPlotConfirmed",
+                "doseWorkflow", "sourceWorkflow", "source", "dose", "ppe", "gloves", "csTaken", "cabinetOpen")) {
             if (!previous.path(field).equals(next.path(field))) return false;
         }
         return true;

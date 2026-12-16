@@ -28,21 +28,20 @@ assert.deepEqual(oilDrop.map(step => step.points), [20, 20, 20, 20, 20])
 assert.equal(oilDrop.filter(step => step.photo).length, 5)
 assert.equal(oilDrop.filter(step => step.reading).length, 3)
 
-const common = [['填写误差分析与讨论', 5], ['整理仪器并关机', 5]]
 const fixtures = {
   gamma: {
-    rules: [['防护与预热', 10], ['标定四个谱特征', 20], ['Al 基准与逐片测量', 15],
-      ['Cu 基准与逐片测量', 15], ['Pb 基准与逐片测量', 15], ['吸收曲线分析', 15]],
-    points: [10, 20, null, 45, 15, 10], readings: 3
+    rules: [['防护、取源与预热', 10], ['标定四个谱特征', 20], ['Al 基准与逐片测量', 15],
+      ['Cu 基准与逐片测量', 15], ['Pb 基准与逐片测量', 15], ['吸收曲线分析', 15], ['填写误差分析与讨论', 5], ['整理仪器并登记累计剂量', 5]],
+    points: [10, 20, null, 45, 15, 10], readings: 4
   },
   relativity: {
-    rules: [['四点能量定标', 20], ['平均场测量', 25], ['等效场测量', 25], ['拟合比较与独立绘图确认', 20]],
-    points: [20, 50, null, null, 20, 10], readings: 2
+    rules: [['四点能量定标', 20], ['平均场测量', 25], ['等效场测量', 25], ['拟合比较与独立绘图确认', 20], ['防护、取源与剂量登记', 5], ['整理仪器并关机', 5]],
+    points: [null, 20, 50, null, 20, 10], readings: 3
   }
 }
 for (const [code, { rules, points, readings }] of Object.entries(fixtures)) {
   const item = structuredClone(bundled.find(entry => entry.code === code))
-  const rubric = [...rules, ...common].reverse().map(([label, maxPoints]) => ({ label, maxPoints }))
+  const rubric = [...rules].reverse().map(([label, maxPoints]) => ({ label, maxPoints }))
   item.simulation.rubric = rubric
   const { rows, extraRules } = experimentFlow(item)
   assert.deepEqual(rows.map(step => step.points), points)
