@@ -1,0 +1,6 @@
+.session-confirmation{box-sizing:border-box;width:min(440px,calc(100vw - 32px));padding:0;border:1px solid #cbd9e1;border-radius:9px;background:#f5f9fb;color:#293e4a;box-shadow:0 16px 55px #10202b30;font-family:inherit;max-height:calc(100dvh - 32px);overflow:auto}
+.session-confirmation::backdrop{background:#172a3645}
+.session-confirmation header{padding:10px 17px;border-bottom:1px solid #d9e4eb;background:#eaf2f7;font-size:14px;font-weight:600;color:#48677b}
+.session-confirmation section{display:flex;align-items:center;gap:14px;padding:23px 23px 20px}.session-confirmation section svg{flex:none}.session-confirmation p{font-size:14px;line-height:1.7;margin:0;color:#293e4a}
+.session-confirmation footer{display:flex;justify-content:center;gap:12px;padding:0 22px 20px}.session-confirmation footer button{font-family:inherit;font-size:14px;padding:7px 18px;min-height:35px;min-width:85px;border:1px solid #bfcfd9;border-radius:4px;background:#fff;color:#3b535e;cursor:pointer;box-shadow:none}.session-confirmation #confirm-end-session{border-color:#557d95;background:#557d95;color:#fff}.session-confirmation button:focus-visible{outline:2px solid #91afc1;outline-offset:3px}
+@media(max-width:480px){.session-confirmation section{padding:20px 17px;gap:12px}.session-confirmation footer{padding-bottom:18px}.session-confirmation p{font-size:14px}}

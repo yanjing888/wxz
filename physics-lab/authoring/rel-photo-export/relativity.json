@@ -1,0 +1,100 @@
+{
+  "kind": "relativity",
+  "source": "D:\\yanjing\\06 兰州大学 物理学院\\仿真 3D模型\\相对论效应_部件交互V4.blend",
+  "screen": [
+    [
+      0.3074999749660492,
+      0.09099999815225601,
+      0.2070000171661377
+    ],
+    [
+      0.7424999475479126,
+      0.09200000017881393,
+      0.453000009059906
+    ]
+  ],
+  "roles": [
+    "cover",
+    "environment",
+    "keyboard",
+    "power",
+    "probe",
+    "pump",
+    "scale",
+    "scope",
+    "screw",
+    "static"
+  ],
+  "probeX": 22,
+  "initialProbeWorld": [
+    -0.3449999988079071,
+    0.0,
+    0.0
+  ],
+  "plateCenter": [],
+  "objects": 50,
+  "triangles": 344139,
+  "rigs": {
+    "probe": {
+      "gesture": "rail",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "pivot": [
+        -0.3449999988079071,
+        0.0,
+        -0.0
+      ]
+    },
+    "cover": {
+      "gesture": "locked",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "pivot": [
+        -0.11999999731779099,
+        0.0,
+        -0.0
+      ]
+    },
+    "pump": {
+      "gesture": "rocker",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "pivot": [
+        0.02500000037252903,
+        0.20600000023841858,
+        0.10000000149011612
+      ]
+    }
+  },
+  "ruler": {
+    "min": 5,
+    "max": 42,
+    "rulerMin": 0,
+    "rulerMax": 47,
+    "reference": 35,
+    "step": 0.05,
+    "zeroWorldX": -0.695,
+    "worldPerCM": 0.01,
+    "origin": "照片标尺0–47cm；5–42cm行程由模型轴承座与夹具间隙确定，非实测机械极限"
+  },
+  "photoRevision": {
+    "version": "R5",
+    "basis": "2026-12-09 user photos; visible shapes, no measured dimensional claim",
+    "details": [
+      "left U channel and two recessed screws",
+      "right stationary capped bracket and circular ring",
+      "five-sided hood with sloping upper front and short vertical front foot"
+    ],
+    "coverThickness": 0.005
+  },
+  "coverPolicy": "locked during student experiment; warning and block"
+}

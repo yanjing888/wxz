@@ -1,0 +1,9 @@
+{
+  "id": "relativity",
+  "name": "相对论效应实验",
+  "entry": "index.html",
+  "model": "assets/models/relativity.glb",
+  "modelMetadata": "assets/models/relativity.json",
+  "resultRequestType": "wxz-request-physics-lab-result",
+  "resultResponseType": "wxz-physics-lab-result"
+}

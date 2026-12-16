@@ -1,0 +1,12 @@
+{
+  "modelDirectory": "D:\\yanjing\\06 兰州大学 物理学院\\仿真 3D模型",
+  "models": {
+    "gamma": "D:\\yanjing\\06 兰州大学 物理学院\\仿真 3D模型\\γ射线吸收_部件交互V6.blend",
+    "relativity": "D:\\yanjing\\06 兰州大学 物理学院\\仿真 3D模型\\相对论效应_部件交互V6.blend"
+  },
+  "webAssets": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\assets\\models",
+  "webPackages": {
+    "gamma": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\gamma\\assets\\models",
+    "relativity": "D:\\yanjing\\97 projects\\物小智-landa\\physics-lab\\relativity\\assets\\models"
+  }
+}

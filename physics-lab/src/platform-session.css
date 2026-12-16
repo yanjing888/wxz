@@ -1,0 +1,33 @@
+.lab-window[data-window=session-end] .submit-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.submit-sheet > :is(p, h2, .form-block) { display:none }
+.submit-sheet dl { display:grid; grid-template-columns:repeat(3,1fr); margin:0 }
+.submit-sheet dt { color:#57647a; font-size:13px }
+.submit-sheet dd { font-size:18px; font-weight:600; margin:3px 0 0 }
+.submit-sheet ul {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));
+  margin:0;
+  padding:0;
+  column-gap:28px;
+  list-style:none;
+}
+.submit-sheet li {
+  display:flex;
+  justify-content:space-between;
+  padding:7px 0;
+  border-top:1px solid #e1e6ee;
+  font-size:13px;
+}
+.submit-sheet li span { color:#855117 }
+.submit-sheet li .done { color:#176956 }
+.submit-sheet .form-actions { margin-top:auto; flex-wrap:wrap }
+.submit-sheet .form-actions button { border:1px solid #ccd4dd; padding:7px 12px }
+#submit-attempt { margin-left:auto; color:white; background:#4f46e5; border-color:#4f46e5; font-weight:600 }
+#submit-attempt:disabled { opacity:.6 }
+.application-title .menubar { border-left:0 }

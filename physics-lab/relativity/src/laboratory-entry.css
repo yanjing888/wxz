@@ -1,0 +1,74 @@
+.entry-pending .menubar,.entry-pending .window-taskbar{pointer-events:none;opacity:.28}
+.entry-pending .session-clock,.entry-pending #review-laboratory-entry{display:none!important}
+.entry-pending .window-layer .lab-window:not(.scene-window){display:none!important}
+.admission-backdrop{
+ --ink:#182338;--accent:#4245bd;--alert:#a12c1e;--edge:rgba(255,255,255,.9);
+ --rule:rgba(35,54,93,.14);--sheet:rgba(247,250,255,.78);
+ position:absolute;inset:0;z-index:90000;display:grid;place-items:center;
+ padding:16px;background:rgba(20,31,54,.26);color:var(--ink)
+}
+.admission-backdrop[hidden]{display:none}
+.admission-dialog{
+ position:relative;display:flex;flex-direction:column;width:min(584px,100%);
+ max-height:calc(100dvh - 32px);min-width:0;overflow:hidden;
+ padding:30px 32px 26px;border-radius:32px;border:1px solid var(--edge);
+ background:linear-gradient(135deg,rgba(255,255,255,.53),rgba(255,255,255,.06) 53%,rgba(244,247,255,.35)),var(--sheet);
+ backdrop-filter:blur(30px) saturate(155%);-webkit-backdrop-filter:blur(30px) saturate(155%);
+ box-shadow:0 26px 80px #11203e35,0 6px 22px #11203e14,inset 0 1px 1px white,inset 0 -1px 2px #ffffffc2;
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif
+}
+.admission-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.admission-dialog h2{color:inherit;font-size:max(24px,1.5rem);font-weight:650;line-height:1.38;margin:0}
+.admission-reading{list-style:none;overflow:auto;min-height:0;padding:0;margin:0;outline:none;overscroll-behavior:contain}
+.admission-reading li{display:grid;align-items:center;grid-template-columns:32px minmax(0,1fr);gap:16px;padding:16px 0;line-height:1.6;font-size:max(17px,1.0625rem);text-wrap:pretty}
+.admission-reading .rule-action{display:inline-block;max-width:100%}
+.admission-reading li+li{border-top:1px solid var(--rule)}
+.admission-reading svg{display:block;width:32px;height:32px;color:var(--accent)}
+.admission-reading li:first-child,.admission-reading li:first-child svg{color:var(--alert);font-weight:600}
+.admission-dialog>footer{display:flex;padding-top:14px}
+.admission-dialog #enter-laboratory{
+ display:flex;align-items:center;justify-content:center;gap:9px;flex:1;
+ font-family:inherit;font-size:max(16px,1rem);font-weight:600;line-height:1.3;
+ min-height:48px;padding:12px 18px;border-radius:999px;
+ color:#fff;background:linear-gradient(#5558e6,#4041c1);border:1px solid #4645ca;
+ box-shadow:0 5px 15px #3535c12b,inset 0 1px 0 #ffffff54;transition:background-color .15s,transform .15s
+}
+.admission-dialog #enter-laboratory:disabled{
+ opacity:1;cursor:default;color:#38466d;background:#d5def1ad;border-color:#b6c2dc73;
+ box-shadow:inset 0 1px 0 #ffffff73;font-variant-numeric:tabular-nums
+}
+.admission-arc{transition:stroke-dashoffset .2s linear}
+.admission-dialog #enter-laboratory:enabled svg{display:none}
+.admission-dialog #enter-laboratory:enabled:hover{filter:brightness(1.07)}
+.admission-dialog .admission-close{
+ display:none;place-items:center;flex:none;width:38px;height:38px;
+ background:#c5cfe055;color:inherit;border:1px solid #ffffff85;border-radius:50%;padding:0
+}
+.admission-backdrop[data-mode="review"] .admission-close{display:grid}
+.admission-backdrop[data-mode="review"] footer{display:none}
+.admission-dialog button:enabled:active{transform:scale(.98)}
+.admission-dialog button:focus-visible,.admission-backdrop[data-keyboard] .admission-reading:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.admission-reading:focus-visible{outline-offset:-3px;border-radius:12px}
+@media(max-width:600px){
+ .admission-backdrop{padding:12px}
+ .admission-dialog{padding:23px 20px 20px;border-radius:26px;max-height:calc(100dvh - 24px)}
+ .admission-dialog h2{font-size:max(20px,1.25rem)}
+ .admission-reading li{font-size:max(16px,1rem);gap:12px;grid-template-columns:28px minmax(0,1fr);padding:13px 0}
+ .admission-reading svg{width:28px;height:28px}
+ .admission-dialog .admission-close{width:44px;height:44px}
+ .admission-dialog>header{margin-bottom:6px}
+ .admission-reading .rule-action{display:block}
+}
+@media(max-height:500px){
+ .admission-backdrop{padding:6px}
+ .admission-dialog{max-height:calc(100dvh - 12px);padding:12px 22px;border-radius:24px}
+ .admission-dialog h2{font-size:max(18px,1.125rem)}
+ .admission-reading li{padding:7px 0;font-size:max(15px,1rem);line-height:1.4}
+ .admission-dialog>header{margin-bottom:4px}
+ .admission-dialog>footer{padding-top:6px}
+ .admission-dialog #enter-laboratory{min-height:44px;padding:9px 12px}
+}
+@media(prefers-reduced-motion:reduce){.admission-dialog *{transition:none!important}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.admission-dialog{background:#f8faff;backdrop-filter:none;-webkit-backdrop-filter:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.admission-dialog{background:#f8faff}}
+@media(forced-colors:active){.admission-dialog,.admission-dialog button{border:1px solid ButtonText}}

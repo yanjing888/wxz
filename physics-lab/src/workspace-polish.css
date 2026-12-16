@@ -1,0 +1,35 @@
+/* One compact command bar on desktop; glass belongs to the floating windows. */
+.application-title{height:60px;min-height:60px;display:grid;grid-template-columns:minmax(180px,max-content) minmax(0,1fr) auto;gap:22px;padding:0 22px;background:#fafbfe;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid #dfe5ed}
+.application-title h1{display:flex;align-items:center;font-size:16px;font-weight:600;max-width:none;white-space:nowrap;gap:12px;line-height:1.4;letter-spacing:0}
+.application-title h1::before{display:block;height:22px;width:4px;border-radius:3px;background:var(--brand-600)}
+.application-title .menubar{height:100%;min-height:0;display:flex;align-items:center;gap:2px;flex-wrap:nowrap;padding:0 0 0 16px;background:transparent;border:0;border-left:1px solid #e2e5ee;backdrop-filter:none;-webkit-backdrop-filter:none;z-index:2000}
+.menu{height:34px}.menu>summary{height:34px;display:flex;align-items:center;gap:7px;padding:0 11px;font-size:14px;color:#465064;border-radius:7px;transition:background .16s,color .16s}.menu>summary::after{content:"";width:5px;height:5px;border-right:1.3px solid currentColor;border-bottom:1.3px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.65}.menu>summary:hover,.menu[open]>summary{background:var(--brand-50);color:var(--brand-700)}
+.menu>div{top:39px;min-width:185px}.menu>div button{font-size:13px;min-height:34px}
+.workspace-tools{margin-left:18px;padding:3px;gap:2px;border:1px solid #e5e7f0;border-radius:9px;background:#f0f2f8}
+.workspace-tools button{min-height:30px;padding:4px 12px;border-radius:6px;font-size:13px;color:#626b7e;background:transparent;box-shadow:none;transition:background .16s,color .16s}
+.workspace-tools button[aria-pressed=true]{background:#fff;color:var(--brand-700);border:1px solid #deddf5;box-shadow:0 1px 3px #30296b0a}
+#run-state{margin-left:auto;display:flex;font-size:12px;white-space:nowrap;padding:0 8px;color:#526075}
+.application-actions{display:flex;gap:12px;align-items:center}.application-actions a{display:inline-flex;align-items:center;min-height:34px;padding:0 10px;border-radius:7px;font-size:13px;color:#626b7e;white-space:nowrap;text-decoration:none}.application-actions a:hover{background:var(--brand-50);color:var(--brand-700)}
+.application-actions #fullscreen{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:7px 15px;border-radius:8px;border:1px solid var(--brand-600);background:var(--brand-600);color:#fff;font-size:14px;font-weight:600;box-shadow:0 2px 5px #4f46e51a;transition:background .16s,box-shadow .16s,transform .16s}
+.application-actions #fullscreen:hover{background:var(--brand-700);border-color:var(--brand-700);color:#fff;box-shadow:0 3px 8px #4f46e526}.application-actions #fullscreen[aria-pressed=true]{background:var(--brand-700)}
+.application-actions #fullscreen:active{transform:translateY(1px)}.application-title :is(button,a,summary):focus-visible{outline:2px solid var(--brand-500);outline-offset:3px}
+.application-title .workspace-tools button>span{display:inline}.application-title .workspace-tools button::after{content:none}
+.utility-window .window-titlebar{height:42px;min-height:42px}.utility-window .window-titlebar>span{font-size:14px}
+.lab-window.utility-window>.window-body{padding:0 8px 8px}
+.floating-instruments .instrument-list{grid-template-columns:repeat(2,minmax(0,1fr));height:100%;padding:2px 4px;gap:2px}
+.floating-instruments .instrument-list button{font-size:12px;min-height:54px}.floating-instruments .instrument-list svg{width:48px;height:34px}
+.tips-content{padding:6px 10px}.tips-content strong{font-size:14px;font-weight:600}.tips-content p{font-size:14px;line-height:1.75;margin:10px 0 12px}.lecture-source{font-size:12px;min-height:28px;padding:3px 10px}
+.floating-steps ol{padding:3px 4px;display:flex;flex-direction:column;gap:3px}
+.floating-steps li{display:grid;grid-template-columns:22px minmax(0,1fr) 44px;align-items:center;column-gap:7px;min-height:24px;margin:0;padding:2px 6px;border-radius:7px;border:1px solid transparent;line-height:20px;background:transparent;color:#414e61}
+.floating-steps .step-mark{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;font-size:11px;border:1px solid #acb7c5;color:#59697d;background:#ffffff66;font-variant-numeric:tabular-nums}
+.floating-steps .step-name{font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.floating-steps .step-state{font-size:12px;text-align:right;white-space:nowrap;color:#626f80}
+.floating-steps li.done{background:#e5f1e9a8;color:#24533b}.floating-steps li.done .step-mark{background:#2e7751;color:#fff;border-color:#2e7751;font-weight:600}.floating-steps li.done .step-state{color:#286044}
+.floating-steps li.current{background:#e5eaff;border-color:#c5cef3;color:#273e75;box-shadow:none}.floating-steps li.current .step-mark{background:var(--brand-600);border-color:var(--brand-600);color:#fff}.floating-steps li.current .step-name{font-weight:600}.floating-steps li.current .step-state{color:#3f47a4;font-weight:600}
+.floating-steps li.selected:not(.current){border-color:#aebacf}.floating-steps li.done::after{content:none}
+.floating-steps li:hover{outline:1px solid #b8c5d8;outline-offset:-1px}
+@media(max-width:1240px){.application-title{gap:14px;padding-inline:16px}.application-title h1{font-size:16px}.menu>summary{padding-inline:9px}.workspace-tools{margin-left:8px}.workspace-tools button{padding-inline:8px}#run-state{display:none}.application-actions{gap:12px}}
+@media(max-width:1040px){.application-title{height:96px;min-height:96px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:48px 48px;gap:0 16px;padding:0 18px}.application-title h1{grid-column:1;grid-row:1;font-size:16px}.application-actions{grid-column:2;grid-row:1}.application-title .menubar{grid-column:1/-1;grid-row:2;padding:0;border-left:0}.menu>summary{font-size:14px}.workspace-tools{margin-left:18px}.workspace-tools button{font-size:13px;padding-inline:13px}.application-title .application-actions a{display:inline}}
+@media(max-width:540px){.application-title{height:94px;min-height:94px;grid-template-rows:48px 46px;padding:0 16px}.application-title h1{font-size:14px;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis;display:block}.application-title h1::before{display:none}.application-title .application-actions a{display:none}.application-actions #fullscreen{min-height:32px;padding:5px 10px;font-size:13px}.application-actions #fullscreen svg{width:14px;height:14px}.application-title .menubar{padding:0;gap:0;overflow:visible}.menu>summary{font-size:13px;padding-inline:9px}.workspace-tools{margin-left:auto;padding:2px}.workspace-tools button{font-size:12px;min-height:30px;min-width:40px;padding:3px 7px}.application-title .workspace-tools button>span{display:none}.application-title .workspace-tools button::after{content:attr(data-short)}.menu>div{top:37px}.utility-window .window-titlebar>span{font-size:13px}}
+
+@media(prefers-reduced-motion:reduce){.application-title :is(button,a,summary){transition:none!important}}

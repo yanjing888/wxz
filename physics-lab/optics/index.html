@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>物小智 · 等厚干涉</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="../gamma/lab.css">
+<link rel="stylesheet" href="../gamma/theme.css">
+<link rel="stylesheet" href="../gamma/src/glass.css">
+<link rel="stylesheet" href="../gamma/src/workspace-polish.css">
+<link rel="stylesheet" href="../gamma/src/scrollbars.css">
+<link rel="stylesheet" href="../gamma/src/student-ui.css">
+<link rel="stylesheet" href="../gamma/src/session-confirmation.css">
+<link rel="stylesheet" href="../gamma/src/laboratory-entry.css">
+<link rel="stylesheet" href="style.css">
+<script>
+  const labMode=new URLSearchParams(location.search).get('mode')==='wedge'?'wedge':'rings'
+  document.documentElement.style.setProperty('--lab-preview','url("preview-'+labMode+'.jpg")')
+</script>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body>
+<div class="application lab-starting" id="application">
+<header class="application-title">
+  <h1></h1>
+  <nav class="menubar" aria-label="实验程序菜单">
+    <details class="menu"><summary>实验</summary><div>
+      <button data-open="optic">目镜视场</button><button data-open="drum">鼓轮读数</button>
+      <button data-open="record">实验数据表格</button><button id="current-work">当前任务</button>
+      <button data-stop>结束实验</button>
+    </div></details>
+    <details class="menu"><summary id="view-menu">视图</summary><div>
+      <button data-view="-3">实验室全景</button><button data-view="-1">实验桌</button>
+      <button data-view="-2">俯视实验台</button><button data-view="-4">仪器局部</button>
+      <button data-open="instruments">实验仪器</button><button data-open="tips">实验提示</button><button data-open="steps">实验步骤</button>
+      <button id="restore">恢复底部排列</button><button id="hide-tools">收起辅助窗口</button>
+    </div></details>
+    <details class="menu"><summary>帮助</summary><div>
+      <button data-open="help">操作说明　F1</button><button data-open="rules">注意事项</button>
+    </div></details>
+    <div class="workspace-tools" aria-label="实验工作区布局">
+      <button data-layout="floating" data-short="浮动"><span>场景浮动</span></button>
+      <button data-layout="compare" data-short="并排"><span>并排记录</span></button>
+      <button data-layout="expanded" data-short="铺满"><span>铺满场景</span></button>
+    </div>
+    <span id="run-state">准备实验</span>
+  </nav>
+  <div class="application-actions">
+    <button class="attention" data-open="rules">注意事项</button>
+    <a href="../index.html">实验目录</a>
+    <button id="fullscreen" type="button" aria-pressed="false">
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7 3H3v4M13 3h4v4M3 13v4h4M17 13v4h-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span id="fullscreen-label">全屏</span>
+    </button>
+  </div>
+</header>
+<main class="work-area">
+  <div id="scene"><div id="loading"><div class="loading-state">
+    <span id="load-status" role="status">正在载入实验室与仪器……</span>
+    <button id="reload-lab" type="button" hidden>重新加载</button>
+  </div></div></div>
+  <aside class="session-clock"><span id="clock-label">实验已进行：</span><output><time>00:00:00</time></output>
+    <div><button id="records" data-open="record">记录数据</button><button id="clock-stop" data-stop>结束实验</button></div></aside>
+  <div id="layer" class="window-layer"></div>
+</main>
+<nav class="window-taskbar" aria-label="打开的实验窗口"><div id="window-tasks"></div></nav>
+<div class="statusbar">
+  <span id="pan-hint">Shift + 鼠标左键拖动平移</span>
+  <span id="message">左键拖动旋转 · 右键平移 · 滚轮缩放</span>
+  <span id="device">光源关闭</span><span id="status"></span><span id="save-state"></span>
+</div>
+<dialog id="optics-entry" class="admission-backdrop" aria-labelledby="admission-title">
+  <section class="admission-dialog">
+    <header>
+      <div><span class="admission-eyebrow">开始实验前 · 请先阅读</span>
+        <h2 id="admission-title"></h2><p>实验注意事项</p>
+      </div>
+      <button class="admission-close" type="button" aria-label="关闭注意事项">×</button>
+    </header>
+    <div class="admission-reading" tabindex="0" autofocus>
+      <section class="admission-priority">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v7m0 3v1"/></svg>
+        <div><h3>调焦时避免物镜碰到玻璃</h3><p>从侧面观察物镜与样品的间距。通过目镜观察时，缓慢升高镜筒，直到条纹清晰。</p></div>
+      </section>
+      <div class="admission-chapters">
+        <section><h3>开始之前</h3>
+          <h4>安放样品</h4><p>拿住样品边框，避免触碰玻璃。将样品放到物镜下方，收起底镜。</p>
+          <h4>调整光路</h4><p>打开钠光灯，调整半反镜使视场明亮均匀，再转动目镜调清叉丝。</p>
+        </section>
+        <section><h3>实验过程中</h3>
+          <h4 id="measurement-heading"></h4><p id="measurement-note"></p>
+          <h4>保持同向测量</h4><p>转动测微鼓轮，让叉丝依次对准测点。若越过测点，先退回一段距离，再沿原方向逼近。</p>
+        </section>
+      </div>
+      <section class="admission-finish"><h3>结束实验</h3><p>关闭钠光灯，收好样品并整理台面。核对数据后，点击“提交实验记录”或“结束实验”，确认后查看成绩和预习报告。</p></section>
+    </div>
+    <footer><div><strong id="entry-read-state" role="status">正在载入实验室与仪器……</strong><span>阅读期间不计入实验用时</span></div>
+      <button id="enter-laboratory" type="button" disabled>确认已读，开始实验</button>
+    </footer>
+  </section>
+</dialog>
+<dialog id="score-dialog" aria-labelledby="score-title">
+  <header><h2 id="score-title">本次仿真成绩</h2><button id="score-close" aria-label="关闭成绩">×</button></header>
+  <section aria-live="polite">
+    <div id="score-meta"></div>
+    <div class="score-line"><strong id="score-value"></strong><span>/ 100 分</span><b id="score-status"></b></div>
+    <p id="score-note"></p>
+    <pre id="score-report" hidden></pre>
+  </section>
+  <footer><button id="preview" aria-controls="score-report">预习报告</button><button id="download" hidden>下载报告</button>
+    <button id="restart" hidden>重新开始实验</button><button class="primary" id="submit">提交实验记录</button>
+    <button class="primary" id="enter" hidden>进入实验台</button></footer>
+</dialog>
+</div>
+<script>
+const retry=document.querySelector('#reload-lab')
+retry.onclick=()=>location.reload()
+function loadFailed(){
+  document.querySelector('#load-status').textContent=location.protocol==='file:'?'请从完整的 physics-lab 目录打开练习。':'实验室加载失败，请检查网络后重试。'
+  retry.hidden=false
+}
+if(location.protocol==='file:'){
+  const model=document.createElement('script')
+  model.src='offline-'+labMode+'.js'
+  model.onload=()=>{
+    const app=document.createElement('script')
+    app.onerror=loadFailed
+    app.src='offline-runtime.js'
+    document.body.append(app)
+  }
+  model.onerror=loadFailed
+  document.body.append(model)
+}else import('./app.js').catch(error=>{console.error(error);loadFailed()})
+</script>
+</body></html>
