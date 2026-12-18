@@ -273,6 +273,39 @@ async function clickProjected(page,role){
  await sleep(830);
 }
 
+export async function checkGammaStand(page){
+ const {post,tube,tray,drop,knob}=await page.eval(()=>{
+  const {roles,tray}=physicsLab.scene;
+  function center(role,material){
+   const mesh=roles.get(role).find(m=>m.name.includes(material));
+   mesh.geometry.computeBoundingBox();
+   return mesh.localToWorld(mesh.geometry.boundingBox.getCenter(mesh.position.clone())).toArray();
+  }
+  // The chrome batch also contains the console. Only the post foot occupies
+  // the bottom 52 mm of the left stand. Three.js +Z points toward the student.
+  const chrome=roles.get('static').find(m=>m.name.includes('金属_镀铬'));
+  const vertices=chrome.geometry.attributes.position;
+  chrome.geometry.computeBoundingBox();
+  const foot=chrome.geometry.boundingBox.clone().makeEmpty();
+  const p=chrome.position.clone();
+  for(let i=0;i<vertices.count;i++){
+   p.fromBufferAttribute(vertices,i);
+   if(p.x<-.48&&p.y<.052)foot.expandByPoint(p);
+  }
+  if(foot.isEmpty())throw Error('Missing gamma stand foot');
+  return {post:chrome.localToWorld(foot.getCenter(chrome.position.clone())).toArray(),
+   tube:center('inspect_probe','磨砂铝'),knob:center('inspect_probe','塑料'),
+   tray:center('tray','亚克力'),drop:tray.toArray()};
+ });
+ assert.ok(Math.abs(tube[0]-post[0])<.001&&tube[2]>post[2]+.06,'probe reaches forward from the post');
+ assert.ok(knob[0]>post[0]&&Math.abs(knob[2]-post[2])<.001,'upper lock on the right');
+ for(const p of [tray,drop])assert.ok(Math.hypot(p[0]-tube[0],p[2]-tube[2])<.001,'tray and drop target under tube');
+ await page.eval(()=>{physicsLab.windows.closeAll();physicsLab.scene.view('detector');});
+ await sleep(850);
+ await clickProjected(page,'inspect_probe');
+ assert.ok(await page.eval(()=>physicsLab.windows.isOpen('probe-info')),'probe remains clickable');
+}
+
 // Use the rendered probe as the drag target. Check the model and the open
 // ruler window while the mouse is still down, before any release animation.
 export async function checkProbeDrag(page){

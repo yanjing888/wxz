@@ -10,6 +10,8 @@
 
 相对论 V6 的红色箭尖和读数线已与滑台中心、钢尺刻度对齐。标尺窗口用独立正交相机放大同一套模型。模型修订脚本为 [align-probe-v6.py](authoring/align-probe-v6.py)，只需在从原始 V6 重新制作模型时使用。应用前脚本会保存旧版模型和网页资源。
 
+γ 射线 V6 的探头和托盘从立柱向学生一侧伸出，探头、托盘和源位保持同轴。若用旧版底模重新生成 V6 网页资源，在 Blender 后台加载 γ 射线 V6，使用 `--python authoring/face-gamma-probe-v6.py -- --web` 更新独立版模型，再运行 `npm run build:offline` 和 `npm run build:static -- --platform`。
+
 ## 启动
 
 直接双击根目录 `index.html` 选择实验，或分别打开 `gamma/index.html`、`relativity/index.html`。不需要启动独立服务。正式教学由物小智现有网站提供同样的静态文件。旧的独立服务、启动器和共享 lab.html 入口已移除。

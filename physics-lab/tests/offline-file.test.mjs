@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {Browser,sleep} from './helpers/browser.mjs';
-import {enterLaboratory,prepareExperiment,checkProbeDrag,checkSourcePositions} from './helpers/entry.mjs';
+import {enterLaboratory,prepareExperiment,checkGammaStand,checkProbeDrag,checkSourcePositions} from './helpers/entry.mjs';
 const browser=await Browser.launch();
 try{for(const kind of ['gamma','relativity']){
  const p=await browser.newPage({width:1440,height:960}),urls=[];
@@ -12,6 +12,7 @@ try{for(const kind of ['gamma','relativity']){
  assert.equal(await p.eval(()=>document.getElementById('loading').hidden),true);
  await enterLaboratory(p);
  await prepareExperiment(p);
+ if(kind==='gamma')await checkGammaStand(p);
  if(kind==='relativity'){
   await checkProbeDrag(p);
   await checkSourcePositions(p);
