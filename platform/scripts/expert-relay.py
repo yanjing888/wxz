@@ -8,7 +8,7 @@ import socketserver
 import threading
 
 import paramiko
-from expert_history_proxy import start_history_proxy
+from expert_history_proxy import select_expert, start_history_proxy
 
 root = Path(__file__).resolve().parent.parent
 config = json.loads((root / 'config/expert-relay.json').read_text(encoding='utf-8-sig'))
@@ -38,7 +38,7 @@ class Handler(socketserver.BaseRequestHandler):
                                                self.client_address, timeout=10)
             with channel:
                 while True:
-                    readable, _, _ = select.select([self.request, channel], [], [], 180)
+                    readable, _, _ = select.select([self.request, channel], [], [], 320)
                     if not readable:
                         return
                     for source in readable:
@@ -64,13 +64,13 @@ try:
             gateway_config = json.loads(source.read().decode('utf-8-sig'))
     if not gateway_key or '\n' in gateway_key or '\r' in gateway_key:
         raise ValueError('Invalid gateway credential')
+    expert = select_expert(config, gateway_config)
     with Relay(('127.0.0.1', config['localPort']), Handler) as relay:
         history_port = config.get('historyPort', config['localPort'] + 1)
-        history_server = start_history_proxy(transport, gateway_config, gateway_key, history_port,
-                                            config.get('expertId', 'wxz-coding-tutor'))
+        history_server = start_history_proxy(transport, gateway_config, gateway_key, history_port, expert)
         values = {'octop.preview.enabled': 'true',
                   'octop.preview.base-url': f"http://127.0.0.1:{config['localPort']}",
-                  'octop.preview.expert-id': config.get('expertId', 'wxz-coding-tutor'),
+                  'octop.preview.expert-id': expert,
                   'octop.preview.gateway-key': gateway_key,
                   'octop.preview.history-url': f'http://127.0.0.1:{history_port}'}
         destination = root / 'config/expert.env'

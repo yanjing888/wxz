@@ -4,6 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wuxiaozhi.security.AuthSupport;
 import com.wuxiaozhi.service.ExpertHistoryService;
+import com.wuxiaozhi.service.LabSessionService;
+import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.io.UncheckedIOException;
 import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
 import jakarta.validation.Valid;
@@ -19,6 +26,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,6 +57,8 @@ public class OctopPreviewController {
             .version(HttpClient.Version.HTTP_1_1).build();
     private final ObjectMapper json;
     private final ExpertHistoryService history;
+    private final LabSessionService labs;
+    private final long fileLimit;
     private final String baseUrl;
     private final String username;
     private final String password;
@@ -58,7 +68,7 @@ public class OctopPreviewController {
     private Instant renewTokenAt = Instant.EPOCH;
 
     public OctopPreviewController(
-            ObjectMapper json, ExpertHistoryService history,
+            ObjectMapper json, ExpertHistoryService history, LabSessionService labs, MultipartProperties multipart,
             @Value("${octop.preview.base-url}") String baseUrl,
             @Value("${octop.preview.username:}") String username,
             @Value("${octop.preview.password:}") String password,
@@ -66,6 +76,10 @@ public class OctopPreviewController {
             @Value("${octop.preview.gateway-key:}") String gatewayKey) {
         this.json = json;
         this.history = history;
+        this.labs = labs;
+        long file = multipart.getMaxFileSize().toBytes(), request = multipart.getMaxRequestSize().toBytes();
+        this.fileLimit = Math.min(file < 0 ? Long.MAX_VALUE : file,
+                request < 0 ? Long.MAX_VALUE : Math.max(0, request - 32768));
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.username = username;
         this.password = password;
@@ -75,27 +89,111 @@ public class OctopPreviewController {
 
     @GetMapping("/api/ai/octop-preview")
     public Map<String, Boolean> availability() {
-        return Map.of("enabled", true);
+        return Map.of("enabled", true, "labEnabled", !gatewayKey.isBlank());
+    }
+
+    private HttpRequest.Builder gateway(String operation) {
+        if (gatewayKey.isBlank()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "需配置 Octop 专家网关");
+        return HttpRequest.newBuilder(UriComponentsBuilder.fromUriString(baseUrl)
+                .pathSegment("v1", "experts", expertId, operation).build().encode().toUri())
+                .header("Authorization", "Bearer " + gatewayKey).header("X-Octop-App", "wuxiaozhi");
+    }
+
+    private JsonNode gatewayResult(HttpRequest request) {
+        try {
+            var response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            int status = response.statusCode();
+            if (status == 413) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "附件大小超过限制");
+            if (status == 400 || status == 415 || status == 422)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "附件名称、格式或大小不符合要求");
+            if (status != 200) throw upstreamError("无法访问专家网关，请检查专家授权和服务状态");
+            var data = json.readTree(response.body());
+            if (data == null || !data.isObject()) throw upstreamError("专家网关返回格式无效");
+            return data;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw upstreamError("专家网关请求已中断");
+        } catch (IOException | UncheckedIOException ex) {
+            throw upstreamError("专家网关请求失败，请稍后重试");
+        }
+    }
+
+    @GetMapping("/api/ai/octop-preview/capabilities")
+    public JsonNode capabilities(Authentication authentication) {
+        AuthSupport.currentUserId(authentication);
+        JsonNode data = gatewayResult(gateway("capabilities").timeout(Duration.ofSeconds(25)).GET().build());
+        var result = json.createObjectNode();
+        for (String field : List.of("name", "modes", "defaultMode", "maxFiles", "skills", "knowledgeBases", "mcpServers"))
+            result.set(field, data.path(field));
+        result.put("maxFileBytes", Math.min(fileLimit, data.path("maxFileBytes").asLong()));
+        return result;
+    }
+
+    private static String owner(long userId, Long sessionId) {
+        return sessionId == null ? Long.toString(userId) : userId + ".lab." + sessionId;
+    }
+
+    @PostMapping(value = "/api/ai/octop-preview/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public JsonNode upload(@RequestParam MultipartFile file, @RequestParam UUID conversationId,
+                           @RequestParam(required = false) String relativePath,
+                           @RequestParam(required = false) Long labSessionId, Authentication authentication) {
+        long userId = AuthSupport.currentUserId(authentication);
+        if (labSessionId != null) labs.requireExpertSession(labSessionId, userId);
+        history.checkAttachmentTarget(conversationId.toString(), userId, expertId, labSessionId);
+        String name = relativePath == null ? file.getOriginalFilename() : relativePath;
+        if (name == null || name.isBlank() || name.length() > 4096 || name.contains("\\") || name.contains(":")
+                || name.chars().anyMatch(Character::isISOControl)
+                || java.util.Arrays.stream(name.split("/", -1)).anyMatch(part -> part.isBlank() || part.equals(".") || part.equals("..")))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "无效的附件相对路径");
+        if (file.getSize() > fileLimit) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "附件大小超过限制");
+        var body = HttpRequest.BodyPublishers.ofInputStream(() -> {
+            try { return file.getInputStream(); }
+            catch (IOException ex) { throw new UncheckedIOException(ex); }
+        });
+        String mime = file.getContentType();
+        if (mime == null || !mime.matches("[a-zA-Z0-9!#$&^_.+-]+/[a-zA-Z0-9!#$&^_.+-]+")) mime = "application/octet-stream";
+        var data = gatewayResult(gateway("upload").timeout(Duration.ofSeconds(110))
+                .header("X-User-Id", owner(userId, labSessionId))
+                .header("X-Conversation-Id", conversationId.toString())
+                .header("X-Filename", URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20"))
+                .header("Content-Type", mime)
+                .POST(file.isEmpty() ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.fromPublisher(body, file.getSize())).build());
+        if (data.path("id").asText("").isBlank()) throw upstreamError("附件上传未完成");
+        return json.createObjectNode().put("id", data.path("id").asText()).put("name", name)
+                .put("size", file.getSize()).put("mediaType", data.path("mediaType").asText(mime));
     }
 
     @GetMapping("/api/ai/octop-preview/conversations")
-    public List<Map<String, Object>> conversations(Authentication authentication) {
-        return history.list(AuthSupport.currentUserId(authentication), expertId);
+    public List<Map<String, Object>> conversations(@RequestParam(required = false) Long labSessionId,
+                                                   @RequestParam(defaultValue = "false") boolean includeArchived,
+                                                   Authentication authentication) {
+        return history.list(AuthSupport.currentUserId(authentication), expertId, labSessionId, includeArchived);
+    }
+
+    public record ArchiveChange(@NotNull Boolean archived) {}
+
+    @PatchMapping("/api/ai/octop-preview/conversations/{id}/archive")
+    public Map<String, Object> archiveConversation(@PathVariable UUID id, @RequestParam(required = false) Long labSessionId,
+                                                    @Valid @RequestBody ArchiveChange change, Authentication authentication) {
+        return history.setArchived(id.toString(), AuthSupport.currentUserId(authentication), expertId, labSessionId, change.archived());
     }
 
     @GetMapping("/api/ai/octop-preview/conversations/{id}")
-    public Map<String, Object> conversation(@PathVariable UUID id, Authentication authentication) {
-        return history.get(id.toString(), AuthSupport.currentUserId(authentication), expertId);
+    public Map<String, Object> conversation(@PathVariable UUID id, @RequestParam(required = false) Long labSessionId, Authentication authentication) {
+        return history.get(id.toString(), AuthSupport.currentUserId(authentication), expertId, labSessionId);
     }
 
     @PostMapping(value = "/api/ai/octop-preview/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@Valid @RequestBody PreviewQuestion question, Authentication authentication) {
         long userId = AuthSupport.currentUserId(authentication);
-        String sessionKey = "wuxiaozhi-preview:" + expertId + ":" + userId + ":" + question.conversationId();
-        SseEmitter emitter = new SseEmitter(120_000L);
-        String mode = question.conversationMode() == null ? "craft" : question.conversationMode();
-        String upstreamThreadId = history.begin(question.conversationId().toString(), userId, expertId, question.message().strip(), mode);
-        StreamRelay relay = new StreamRelay(emitter, question.message().strip(), sessionKey, mode, userId, question.conversationId(), upstreamThreadId);
+        SseEmitter emitter = new SseEmitter(300_000L);
+        String mode = question.conversationMode();
+        if (mode == null) {
+            mode = gatewayKey.isBlank() ? "ask" : capabilities(authentication).path("defaultMode").asText("ask");
+        }
+        Map<String, Object> turn = prepareTurn(question, userId, mode);
+        StreamRelay relay = new StreamRelay(emitter, turn, mode);
         emitter.onCompletion(relay::close);
         emitter.onTimeout(relay::timeout);
         emitter.onError(error -> relay.close());
@@ -112,6 +210,38 @@ public class OctopPreviewController {
             }
         });
         return emitter;
+    }
+
+    Map<String, Object> prepareTurn(PreviewQuestion q, long userId, String mode) {
+        String id = q.conversationId().toString();
+        String principal = owner(userId, q.labSessionId());
+        boolean readings = Boolean.TRUE.equals(q.includeReadings());
+        if (q.labSessionId() == null && (readings || q.stepId() != null))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请指定实验会话");
+        Map<String, Object> turn = new HashMap<>();
+        turn.put("type", "user_turn");
+        turn.put("text", q.message().strip());
+        turn.put("conversation_mode", mode);
+        turn.put("reasoning_mode", q.reasoningMode() == null ? "enabled" : q.reasoningMode());
+        if (gatewayKey.isBlank()) {
+            if (q.labSessionId() != null || q.attachmentIds() != null || q.skills() != null ||
+                    q.knowledgeBaseIds() != null || q.mcpServers() != null)
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "此功能需配置专家网关");
+            turn.put("session_key", "wuxiaozhi-preview:" + expertId + ":" + principal + ":" + id);
+            turn.put("delivery", "follow_up");
+        } else {
+            turn.put("user_id", principal);
+            turn.put("conversation_id", id);
+            if (q.labSessionId() != null)
+                turn.put("lab_context", labs.expertContext(q.labSessionId(), userId, q.stepId(), readings));
+            if (q.attachmentIds() != null) turn.put("attachment_ids", q.attachmentIds());
+            if (q.skills() != null) turn.put("skills", q.skills());
+            if (q.knowledgeBaseIds() != null) turn.put("knowledge_base_ids", q.knowledgeBaseIds());
+            if (q.mcpServers() != null) turn.put("mcp_servers", q.mcpServers());
+        }
+        String thread = history.begin(id, userId, expertId, q.message().strip(), mode, q.labSessionId());
+        turn.put("thread_id", thread);
+        return Map.copyOf(turn);
     }
 
     private void connect(StreamRelay relay) throws IOException, InterruptedException {
@@ -177,12 +307,8 @@ public class OctopPreviewController {
 
     private final class StreamRelay implements WebSocket.Listener {
         private final SseEmitter emitter;
-        private final String prompt;
-        private final String sessionKey;
+        private final Map<String, Object> turn;
         private final String mode;
-        private final long userId;
-        private final UUID conversationId;
-        private final String upstreamThreadId;
         private final AtomicBoolean closed = new AtomicBoolean();
         private final StringBuilder frame = new StringBuilder();
         private final Map<String, Integer> tools = new HashMap<>();
@@ -194,14 +320,10 @@ public class OctopPreviewController {
         private volatile boolean turnStarted;
         private int reasoningBlock;
 
-        private StreamRelay(SseEmitter emitter, String prompt, String sessionKey, String mode, long userId, UUID conversationId, String upstreamThreadId) {
+        private StreamRelay(SseEmitter emitter, Map<String, Object> turn, String mode) {
             this.emitter = emitter;
-            this.prompt = prompt;
-            this.sessionKey = sessionKey;
+            this.turn = turn;
             this.mode = mode;
-            this.userId = userId;
-            this.conversationId = conversationId;
-            this.upstreamThreadId = upstreamThreadId;
         }
 
         @Override
@@ -212,14 +334,7 @@ public class OctopPreviewController {
                 return;
             }
             try {
-                String body = json.writeValueAsString(!gatewayKey.isBlank()
-                        ? Map.of("type", "user_turn", "text", prompt, "user_id", Long.toString(userId),
-                                "conversation_id", conversationId.toString(), "conversation_mode", mode,
-                                "thread_id", upstreamThreadId)
-                        : Map.of(
-                        "type", "user_turn", "text", prompt,
-                        "session_key", sessionKey, "delivery", "follow_up",
-                        "conversation_mode", mode, "reasoning_mode", "enabled"));
+                String body = json.writeValueAsString(turn);
                 webSocket.sendText(body, true).exceptionally(error -> {
                     finish("无法发送 Octop 问题");
                     return null;
@@ -246,7 +361,11 @@ public class OctopPreviewController {
         }
 
         private synchronized void forward(JsonNode event) throws IOException {
-            String id = event.path("thread_id").asText();
+            String id = event.path("thread_id").asText("");
+            if (!id.isBlank() && !id.equals(turn.get("thread_id"))) {
+                finish("专家会话不匹配，请重新选择对话");
+                return;
+            }
             if (!id.isBlank()) threadId = id;
             String type = event.path("type").asText();
             // Octop can broadcast the preceding turn's remaining frames when
@@ -286,7 +405,14 @@ public class OctopPreviewController {
                     }
                 }
                 case "hitl_required" -> finish("Octop 专家需要审批，请在 Octop 中处理");
-                case "error" -> finish("Octop 专家处理失败");
+                case "error" -> {
+                    String message = event.path("message").asText();
+                    finish(switch (message) {
+                        case "附件凭证无效或已过期，请重新上传", "所选专家资源不可用，请刷新后重试",
+                                "无法获取专家能力", "对话内容或模式无效", "选择列表无效" -> message;
+                        default -> "Octop 专家处理失败";
+                    });
+                }
                 case "turn.ended" -> {
                     if (event.path("hitl_paused").asBoolean()) {
                         finish("Octop 专家需要审批，请在 Octop 中处理");
@@ -416,7 +542,13 @@ public class OctopPreviewController {
     }
 
     public record PreviewQuestion(
-            @NotBlank @Size(max = 1000) String message,
+            @NotBlank @Size(max = 16000) String message,
             @NotNull UUID conversationId,
-            @Pattern(regexp = "ask|plan|craft", message = "无效的 Octop 对话模式") String conversationMode) {}
+            @Pattern(regexp = "ask|plan|craft", message = "无效的 Octop 对话模式") String conversationMode,
+            Long labSessionId, Integer stepId, Boolean includeReadings,
+            @Size(max = 500) List<@NotBlank @Size(max = 128) String> attachmentIds,
+            @Size(max = 500) List<@NotBlank @Size(max = 256) String> skills,
+            @Size(max = 500) List<@NotBlank @Size(max = 256) String> knowledgeBaseIds,
+            @Size(max = 500) List<@NotBlank @Size(max = 256) String> mcpServers,
+            @Pattern(regexp = "auto|enabled|disabled") String reasoningMode) {}
 }

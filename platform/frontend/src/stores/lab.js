@@ -365,6 +365,21 @@ export const useLabStore = defineStore('lab', {
       }
       return { wasCurrent }
     },
+    async restoreToHistory(item) {
+      const { data } = await sessionApi.restore(item.id)
+      if (data?.id !== item.id || data.historyArchived !== false || data.experimentCode !== item.experimentCode) {
+        throw new Error('恢复状态未确认')
+      }
+      if (this.experiment?.code !== data.experimentCode) return
+      if (this.session?.id === data.id) {
+        this.session.historyArchived = false
+        persistStoredSessionId(this.session)
+      }
+      // Update the list without resuming this session or replacing live readings.
+      const restored = { ...data, historyTitle: item.historyTitle }
+      this.sessionHistory = [restored, ...this.sessionHistory.filter(entry => entry.id !== data.id)]
+        .sort((a, b) => (b.startTime || '').localeCompare(a.startTime || ''))
+    },
     async hydrateMissingHistoryTitles() {
       const missing = this.sessionHistory
         .filter((item) => item?.id && !item.historyTitle)
@@ -601,11 +616,14 @@ export const useLabStore = defineStore('lab', {
       this.applyEnvCheckFromSession(session)
       return true
     },
+    async fetchSessionMessages(id) {
+      const { data } = await sessionApi.messages(id)
+      return (data || []).map(mapChatMessage)
+    },
     async loadMessages() {
       if (!this.session?.id) return
       try {
-        const { data } = await sessionApi.messages(this.session.id)
-        this.messages = [welcomeChatMessage(), ...(data || []).map(mapChatMessage)]
+        this.messages = [welcomeChatMessage(), ...await this.fetchSessionMessages(this.session.id)]
       } catch {
         this.messages = [welcomeChatMessage()]
       }
@@ -1089,32 +1107,31 @@ export const useLabStore = defineStore('lab', {
         }
       }
     },
-    async captureCcdImageIntoComposer() {
+    async captureCcdImageIntoComposer({ forExpert = false } = {}) {
       if (!this.session?.id || this.ccdCaptureBusy) return false
 
       this.ccdCaptureBusy = true
       const captureId = ++this.ccdCaptureRunId
-      const seq = ++this.uploadSeq
-      this.uploadingImage = false
       const sessionId = this.session.id
-      this.uploadError = ''
-      this.clearComposerDataAttachment()
-      this.composerImageFile = null
-      this.composerImageUrl = ''
-      this.composerImagePreview = ''
+      // Expert photos belong to their own draft. Leave unsent assistant attachments intact.
+      if (!forExpert) {
+        this.clearComposerImage()
+        this.clearComposerDataAttachment()
+      }
+      const seq = this.uploadSeq
 
       try {
         const { data } = await sessionApi.ccdCapture(sessionId)
         if (seq !== this.uploadSeq || sessionId !== this.session?.id) return false
-        this.composerImageFile = imageDataUrlToFile(data?.previewDataUrl, data?.fileName)
+        const file = imageDataUrlToFile(data?.previewDataUrl, data?.fileName)
+        if (forExpert) return { ...data, file }
+        this.composerImageFile = file
         this.composerImagePreview = data.previewDataUrl
         return data
       } catch (e) {
         if (seq !== this.uploadSeq || sessionId !== this.session?.id) return false
-        this.composerImageUrl = ''
-        this.composerImagePreview = ''
         const msg = e.response?.data?.message || e.message || '电子显微镜未连接或无法成像，请检查 USB 后重试'
-        this.uploadError = msg
+        if (!forExpert) this.uploadError = msg
         emitAppAlert('数据采集失败', msg)
         return false
       } finally {

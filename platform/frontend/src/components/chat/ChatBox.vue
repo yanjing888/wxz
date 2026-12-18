@@ -223,9 +223,7 @@ async function submitFeedback(msg, rating) {
 .feedback-btn:disabled {
   @apply opacity-60 cursor-not-allowed;
 }
-</style>
 
-<style scoped>
 .chat-rich-reply {
   width: auto;
   flex: 1;
@@ -234,9 +232,23 @@ async function submitFeedback(msg, rating) {
   border-radius: 14px;
   background: #f7f8fa;
   box-shadow: none;
-  font-size: 14px;
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 .chat-rich-markdown { overflow-x: auto; }
+.chat-rich-markdown :deep(:is(h1, h2, h3, h4, h5, h6)) {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: .72em 0 .28em;
+}
+.chat-rich-markdown :deep(:is(h4, h5, h6)) { font-size: 13px; }
+.chat-rich-markdown :deep(p) { margin: .32em 0; line-height: 1.6; }
+.chat-rich-markdown :deep(:is(ol, ul)) { margin: .3em 0 .42em; }
+.chat-rich-markdown :deep(li) { margin: .2em 0; line-height: 1.6; }
+.chat-rich-markdown :deep(ol) { list-style-type: decimal; }
+.chat-rich-markdown :deep(ul) { list-style-type: disc; }
+.chat-rich-markdown :deep(> div > :first-child) { margin-top: 0; }
+.chat-rich-markdown :deep(> div > :last-child) { margin-bottom: 0; }
 .chat-rich-markdown :deep(table) {
   display: table;
   min-width: 100%;

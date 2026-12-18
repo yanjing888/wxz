@@ -110,10 +110,12 @@
       <!-- 右：物小智与本次数据 -->
       <section class="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
         <LabWorkbench
+          ref="workbench"
           v-model="workbenchTab"
           :data-count="sessionDataCount"
           :session-data-revision="lab.sessionDataRevision"
           :session-id="lab.session?.id || 0"
+          :step-id="lab.activeStep"
           :experiment-code="lab.experiment?.code || ''"
           :experiment-name="lab.experiment?.name || ''"
           :step-title="lab.stepConfig?.title || ''"
@@ -125,12 +127,12 @@
           :image-preview="lab.composerImagePreview"
           :image-ready="lab.composerImageReady"
           :data-attachment="lab.composerDataAttachment"
-          :suggestions="quickSuggestions"
           :read-only="labQaLocked"
           :qa-locked="labQaLocked"
           :session-history="lab.sessionHistory"
           :current-session-id="lab.session?.id || 0"
           :session-history-loading="lab.sessionHistoryLoading"
+          :history-busy="archivingSession"
           @new-session="startNewSession"
           @select-session="onSelectSession"
           @archive-session="onArchiveSession"
@@ -287,6 +289,7 @@ const DEFAULT_WORKSPACE_LEFT_WIDTH = 400
 const MIN_WORKSPACE_LEFT_WIDTH = 320
 const workspaceLeftWidth = ref(readStoredWorkspaceWidth())
 const workbenchTab = ref('guide')
+const workbench = ref(null)
 const stepPanelCollapsed = ref(false)
 const fileCount = ref(0)
 const dataFormValues = ref({})
@@ -326,16 +329,6 @@ const workspaceColumns = computed(() => ({
 }))
 
 const labQaLocked = computed(() => lab.labQaLocked)
-
-const quickSuggestions = computed(() => {
-  const stepTitle = lab.stepConfig?.title
-  const step = stepTitle ? `「${stepTitle}」` : '这一步'
-  return [
-    `${step}我现在该确认什么？`,
-    '帮我判断装置和连线是否正确',
-    lab.canReadDeviceData ? '这组读数是否可以提交？' : `${step}完成后数据该怎么记？`
-  ]
-})
 
 async function refreshFileCount() {
   const code = lab.experiment?.code || queryExperimentCode.value
@@ -550,15 +543,13 @@ async function onCaptureCcdImage() {
     return
   }
   try {
-    const captured = await lab.captureCcdImageIntoComposer()
-    if (!captured?.url) return
-    await lab.archiveSessionFile({
-      url: captured.url,
-      category: 'photo',
-      fileName: captured.fileName || `ccd-newton-rings-${Date.now()}.jpg`,
-      note: `步骤「${lab.stepConfig?.title || ''}」CCD 成像`
-    })
+    const addToExpert = workbench.value?.expertCaptureTarget()
+    const captured = await lab.captureCcdImageIntoComposer({ forExpert: !!addToExpert })
+    if (!captured) return
     workbenchTab.value = 'guide'
+    if (addToExpert && !addToExpert(captured.file)) {
+      await showAppAlert('未添加 CCD 照片', '请确认专家对话已就绪、附件未超出限制，再重新拍摄。')
+    }
   } catch (e) {
     await showAppAlert('数据采集失败', e.response?.data?.message || e.message || '电子显微镜未连接或无法成像，请检查 USB 后重试')
   }
@@ -567,6 +558,10 @@ async function onCaptureCcdImage() {
 async function onCheckStepData(values) {
   if (labQaLocked.value) {
     await showAppAlert('实验已结束', '结束实验后不能再检查数据，仅可查看历史记录。')
+    return
+  }
+  if (!workbench.value?.showDataCheck()) {
+    await showAppAlert('专家正在回复', '请等待回复完成或停止后，再使用实验助教检查数据。')
     return
   }
   workbenchTab.value = 'guide'
@@ -593,9 +588,29 @@ async function onSelectSession(item) {
   }
 }
 
+const archivingSession = ref(false)
 async function onArchiveSession(item) {
-  if (!item?.id) return
+  if (!item?.id || archivingSession.value) return
+  archivingSession.value = true
+  try {
+    await archiveSession(item)
+  } finally {
+    archivingSession.value = false
+  }
+}
+
+async function archiveSession(item) {
   const isCurrent = item.id === lab.session?.id
+  if (isCurrent && !lab.labQaLocked) {
+    const ok = await openAppDialog({
+      title: '归档当前对话并开始新会话？',
+      message: '现有对话和读数将保留在原实验会话中。',
+      detail: '新会话不会复制这些读数。恢复对话后，可从「最近对话」重新打开原会话。',
+      confirmText: '归档并新建',
+      cancelText: '继续当前会话'
+    })
+    if (!ok || item.id !== lab.session?.id) return
+  }
   try {
     await lab.archiveSession(item)
   } catch (e) {

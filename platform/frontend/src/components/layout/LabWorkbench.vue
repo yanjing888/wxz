@@ -19,32 +19,46 @@
       <div v-show="modelValue === 'guide'" class="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div class="wb-assistant shrink-0">
           <AssistantPicker v-model="provider" :expert-available="octopAvailable" :disabled="loadingAssist || submittingData || uploadingImage || octopSending" />
+          <p v-if="showingDataCheck && !archive.open" role="status" class="mt-1 text-xs text-ink-muted">
+            本次读数由实验助教检查。点击物理专家可返回原对话。
+          </p>
+          <div v-if="!usingOctop && archive.open" class="flex items-center justify-between gap-2 mt-2 text-xs text-ink-muted">
+            <span role="status">已归档 · 仅供查看</span>
+            <button type="button" class="text-brand-700 font-semibold" @click="closeArchive">返回当前对话</button>
+          </div>
+          <p v-if="!usingOctop && archive.error" role="alert" class="mt-1 text-xs text-rose-600">
+            {{ archive.error }}
+            <button v-if="!archive.items.length" type="button" class="underline" @click="browse(true)">重新加载</button>
+          </p>
         </div>
         <RightPanel
           class="flex-1 min-h-0"
           :show-header="false"
-          :messages="messages"
+          :messages="archive.open ? archive.messages : messages"
           :loading-assist="loadingAssist"
           :submitting-data="submittingData"
           :uploading-image="uploadingImage"
           :image-preview="imagePreview"
           :image-ready="imageReady"
           :data-attachment="dataAttachment"
+          :experiment-code="experimentCode"
           :experiment-name="experimentName"
           :step-title="stepTitle"
           :student-name="studentName"
-          :suggestions="suggestions"
-          :read-only="readOnly"
+          :read-only="readOnly || archive.open"
           :qa-locked="qaLocked"
-          :session-history="usingOctop ? expertHistory.items : sessionHistory"
-          :current-session-id="usingOctop ? expertHistory.currentId : currentSessionId"
-          :session-history-loading="usingOctop ? expertHistory.loading : sessionHistoryLoading"
+          :session-history="usingOctop ? expertHistory.items : archive.open ? archive.items : sessionHistory"
+          :current-session-id="usingOctop ? expertHistory.currentId : archive.open ? archive.selectedId : currentSessionId"
+          :session-history-loading="usingOctop ? expertHistory.loading : archive.open ? archive.busy : sessionHistoryLoading"
           :alternative-active="usingOctop"
-          :history-archive-enabled="!usingOctop"
-          :history-busy="usingOctop ? expertHistory.busy : loadingAssist"
-          @new-session="usingOctop ? expertPanel?.startConversation() : $emit('new-session')"
-          @select-session="usingOctop ? expertPanel?.restoreConversation($event.id) : $emit('select-session', $event)"
-          @archive-session="$emit('archive-session', $event)"
+          archive-browse-enabled
+          :show-archived="usingOctop ? expertHistory.showArchived : archive.open"
+          :history-busy="usingOctop ? expertHistory.busy : archive.busy || historyBusy || loadingAssist || submittingData || uploadingImage"
+          @new-session="newConversation"
+          @select-session="selectConversation"
+          @toggle-archived="usingOctop ? expertPanel?.browseArchive($event) : browse($event)"
+          @archive-session="usingOctop ? expertPanel?.setArchived($event, true) : $emit('archive-session', $event)"
+          @restore-archived="usingOctop ? expertPanel?.setArchived($event, false) : selectArchive($event, true)"
           @send="$emit('send', $event)"
           @stop="$emit('stop')"
           @upload-image="$emit('upload-image', $event)"
@@ -54,9 +68,13 @@
         >
           <template #alternative>
             <OctopTutorPanel
-              v-if="octopAvailable"
+              v-if="octopAvailable && sessionId"
+              :key="sessionId"
               ref="expertPanel"
               embedded
+              :lab-session-id="sessionId"
+              :step-id="stepId"
+              :experiment-name="experimentName"
               :read-only="readOnly || qaLocked"
               :student-name="studentName"
               @busy="octopSending = $event"
@@ -84,19 +102,21 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import http from '../../api/http'
 import { useAssistantChoice } from '../../composables/useAssistantChoice'
+import { useLabArchive } from '../../composables/useLabArchive'
 import OctopTutorPanel from '../stage/OctopTutorPanel.vue'
 import AssistantPicker from '../chat/AssistantPicker.vue'
 import RightPanel from './RightPanel.vue'
 import ChatRecordPanel from '../lab/ChatRecordPanel.vue'
 import LabSessionDataPanel from '../lab/LabSessionDataPanel.vue'
 
-defineProps({
+const props = defineProps({
   modelValue: { type: String, default: 'guide' },
   dataCount: { type: Number, default: 0 },
   sessionId: { type: Number, default: 0 },
+  stepId: { type: Number, default: 0 },
   sessionDataRevision: { type: Number, default: 0 },
   experimentCode: { type: String, default: '' },
   experimentName: { type: String, default: '' },
@@ -109,15 +129,15 @@ defineProps({
   imagePreview: { type: String, default: '' },
   imageReady: { type: Boolean, default: false },
   dataAttachment: { type: Object, default: null },
-  suggestions: { type: Array, default: () => [] },
   readOnly: { type: Boolean, default: false },
   qaLocked: { type: Boolean, default: false },
   sessionHistory: { type: Array, default: () => [] },
+  historyBusy: { type: Boolean, default: false },
   currentSessionId: { type: Number, default: 0 },
   sessionHistoryLoading: { type: Boolean, default: false }
 })
 
-defineEmits([
+const emit = defineEmits([
   'update:modelValue',
   'new-session',
   'select-session',
@@ -132,19 +152,54 @@ defineEmits([
 ])
 
 const octopAvailable = ref(false)
-const provider = useAssistantChoice()
+const preferredProvider = useAssistantChoice()
+const showingDataCheck = ref(false)
+watch(() => props.sessionId, () => { showingDataCheck.value = false })
+const provider = computed({
+  get: () => !octopAvailable.value || showingDataCheck.value ? 'dify' : preferredProvider.value,
+  set(value) {
+    showingDataCheck.value = false
+    preferredProvider.value = value
+  }
+})
 const octopSending = ref(false)
 const expertPanel = ref(null)
 const expertHistory = ref({ items: [], currentId: '', loading: true, busy: true })
-const usingOctop = computed(() => octopAvailable.value && provider.value === 'octop')
+const usingOctop = computed(() => props.sessionId > 0 && octopAvailable.value && provider.value === 'octop')
+const { archive, browse, select: selectArchive, close: closeArchive } = useLabArchive(props)
+
+function selectConversation(item) {
+  if (usingOctop.value) return expertPanel.value?.restoreConversation(item.id)
+  if (archive.open) return selectArchive(item)
+  emit('select-session', item)
+}
+
+function newConversation() {
+  if (usingOctop.value) return expertPanel.value?.startConversation()
+  closeArchive()
+  emit('new-session')
+}
+
+defineExpose({
+  expertCaptureTarget() {
+    if (!usingOctop.value) return null
+    const id = expertHistory.value.currentId
+    return file => usingOctop.value && id === expertHistory.value.currentId && expertPanel.value?.addFiles([file])
+  },
+  showDataCheck() {
+    if (octopSending.value) return false
+    closeArchive()
+    showingDataCheck.value = octopAvailable.value && preferredProvider.value === 'octop'
+    return true
+  }
+})
 onMounted(async () => {
   try {
     const { data } = await http.get('/api/ai/octop-preview')
-    octopAvailable.value = data?.enabled === true
+    octopAvailable.value = data?.enabled === true && data.labEnabled !== false
   } catch {
     // The Octop preview endpoint is optional.
   }
-  if (!octopAvailable.value) provider.value = 'dify'
 })
 
 const tabs = [
