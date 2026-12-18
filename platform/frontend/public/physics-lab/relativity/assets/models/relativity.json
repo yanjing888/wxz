@@ -56,8 +56,8 @@
     0.0
   ],
   "plateCenter": [],
-  "objects": 292,
-  "triangles": 470715,
+  "objects": 287,
+  "triangles": 469775,
   "rigs": {
     "probe": {
       "gesture": "rail",
@@ -445,7 +445,7 @@
     ],
     "wholeRangeChecked": true
   },
-  "assetRevision": "8a0351c57052cd61",
+  "assetRevision": "475210a26af7e25b",
   "baseAlignment": {
     "revision": "R10",
     "basis": "Photo estimates; physical travel not measured",
