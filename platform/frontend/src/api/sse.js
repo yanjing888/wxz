@@ -47,7 +47,7 @@ export async function postSse(url, body, handlers = {}, signal) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
+      Accept: 'text/event-stream, application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {})
     },
     body: JSON.stringify(body),

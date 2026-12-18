@@ -60,6 +60,11 @@ public class SessionController {
         return labSessionService.listSessions(currentUserId(authentication), experimentCode, includeEmpty);
     }
 
+    @GetMapping("/archived")
+    public List<LabSession> archived(@RequestParam String experimentCode, Authentication authentication) {
+        return labSessionService.listArchivedSessions(currentUserId(authentication), experimentCode);
+    }
+
     @GetMapping("/latest")
     public LabSession latest(@RequestParam String experimentCode, Authentication authentication) {
         return labSessionService.getLatestActiveSession(currentUserId(authentication), experimentCode);
@@ -214,6 +219,11 @@ public class SessionController {
     @PostMapping("/{sessionId:\\d+}/archive")
     public LabSession archive(@PathVariable Long sessionId, Authentication authentication) {
         return labSessionService.archiveFromHistory(sessionId, currentUserId(authentication));
+    }
+
+    @PostMapping("/{sessionId:\\d+}/restore")
+    public LabSession restore(@PathVariable Long sessionId, Authentication authentication) {
+        return labSessionService.restoreToHistory(sessionId, currentUserId(authentication));
     }
 
     @GetMapping("/{sessionId:\\d+}/report")

@@ -20,5 +20,9 @@ public class ExpertConversation {
     private String title;
     private String mode;
     private String threadId;
+    /** Null for legacy and general conversations. Never infer a lab from the last active tab. */
+    private Long labSessionId;
+    /** Soft archive of this student's thread link. The experiment and Octop messages stay intact. */
+    private LocalDateTime archivedAt;
     private LocalDateTime updatedAt = LocalDateTime.now();
 }

@@ -1,6 +1,6 @@
 <template>
   <div class="ws flex-1 min-h-0 flex flex-col bg-surface-soft/40">
-    <header class="ws-head shrink-0">
+    <header class="ws-head shrink-0" :class="{ 'ask-head': agent?.panel === 'ask' }">
       <div class="ws-head-inner">
         <button type="button" class="back-btn" @click="goHub">← 智能体大厅</button>
         <div class="min-w-0 flex-1">
@@ -10,6 +10,7 @@
           </div>
           <p class="sub">{{ experimentName }} · {{ agent?.blurb }}</p>
         </div>
+        <div v-if="agent?.panel === 'ask'" id="physics-assistant-actions" ref="assistantActions"></div>
         <router-link
           :to="{ name: 'lab', query: { exp: code } }"
           class="btn-ghost px-4 py-2 rounded-xl text-[13px] font-semibold border border-line-soft shrink-0"
@@ -56,6 +57,7 @@
       />
       <AskPanel
         v-else-if="agent.panel === 'ask'"
+        :actions-target="assistantActions"
         class="h-full"
         :experiment-code="code"
         :experiment-name="experimentName"
@@ -85,6 +87,7 @@ const code = computed(() => String(route.params.code || '').trim())
 const agentCode = computed(() => String(route.params.agent || '').trim())
 const agent = computed(() => findStudentAgent(agentCode.value))
 const experimentName = ref('')
+const assistantActions = ref(null)
 const sessionId = ref(null)
 
 onMounted(load)
@@ -132,4 +135,13 @@ function goAgent(nextCode) {
 .sub { @apply text-[12.5px] text-ink-muted mt-1; }
 .ws-body { @apply max-w-6xl w-full mx-auto; }
 .state { @apply flex-1 flex items-center justify-center text-[14px] text-ink-muted py-20; }
+#physics-assistant-actions { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 760px) {
+  .ask-head .ws-head-inner { padding: 9px 14px; gap: 8px; }
+  .ask-head .sub, .ask-head .ai-badge { display: none; }
+  .ask-head .title { font-size: 15px; }
+  .ask-head .btn-ghost { padding: 6px 9px; }
+  #physics-assistant-actions { order: 1; flex-basis: 100%; justify-content: center; }
+  #physics-assistant-actions :deep(.assistant-option) { min-height: 36px; padding-block: 5px; }
+}
 </style>

@@ -30,4 +30,6 @@ public class AiConversation {
 
     @Column(nullable = false)
     private LocalDateTime updatedAt = LocalDateTime.now();
+
+    private LocalDateTime archivedAt;
 }

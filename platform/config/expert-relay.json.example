@@ -6,5 +6,5 @@
   "localPort": 18089,
   "remotePort": 18089,
   "gatewayKeyPath": "/path/to/expert-gateway/application.key",
-  "expertId": "your-expert-id"
+  "expertId": "AI-physics-lab"
 }

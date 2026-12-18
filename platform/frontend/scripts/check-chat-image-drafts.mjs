@@ -75,6 +75,16 @@ assert.equal(requests[0].request.imageUrl, '/uploads/sent.jpg')
 assert.equal(archives.length, 1)
 assert.equal(store.composerImageFile, null)
 
+// The CCD API returns a local preview, without a persisted URL. An expert
+// capture must preserve any pending Dify draft and never upload on its own.
+store = setup()
+await store.uploadImage(image)
+const expertPhoto = await store.captureCcdImageIntoComposer({ forExpert: true })
+assert.equal(expertPhoto.file.type, 'image/jpeg')
+assert.equal(expertPhoto.url, undefined)
+assert.equal(store.composerImageFile, image)
+assert.equal(uploads.length, 0)
+
 store = setup()
 await store.uploadImage(image)
 const gate = deferred()

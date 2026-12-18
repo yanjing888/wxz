@@ -1,6 +1,7 @@
 <template>
   <section class="stage-panel flex flex-col flex-1 min-h-0">
-    <header v-if="title || $slots.actions" class="panel-head shrink-0">
+    <Teleport v-if="actionsTarget" :to="actionsTarget"><slot name="actions" /></Teleport>
+    <header v-else-if="title || $slots.actions" class="panel-head shrink-0">
       <div class="min-w-0">
         <h3 class="panel-title">{{ title }}</h3>
         <p v-if="desc" class="panel-desc">{{ desc }}</p>
@@ -39,6 +40,7 @@
 
 <script setup>
 defineProps({
+  actionsTarget: Object,
   title: { type: String, default: '' },
   desc: { type: String, default: '' },
   layout: { type: String, default: 'split' },

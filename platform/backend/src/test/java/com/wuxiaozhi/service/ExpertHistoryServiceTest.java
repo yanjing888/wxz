@@ -12,6 +12,57 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class ExpertHistoryServiceTest {
+    @Test void archiveIsReversibleScopedAndNeverRemovesOrReplacesTheThread() {
+        var repo = mock(ExpertConversationRepository.class);
+        var service = new ExpertHistoryService(repo, new ObjectMapper(), "", "");
+        String id = UUID.randomUUID().toString();
+        var link = new ExpertConversation();
+        link.setId(id); link.setUserId(7L); link.setExpertId("physics"); link.setLabSessionId(88L);
+        link.setTitle("牛顿环"); link.setThreadId("thr_original");
+        var lastQuestion = link.getUpdatedAt();
+        when(repo.findById(id)).thenReturn(Optional.of(link));
+        when(repo.findByUserIdAndExpertIdAndLabSessionIdOrderByUpdatedAtDesc(7L, "physics", 88L))
+                .thenReturn(List.of(link));
+        assertThrows(ResponseStatusException.class, () -> service.setArchived(id, 8L, "physics", 88L, true));
+        assertThrows(ResponseStatusException.class, () -> service.setArchived(id, 7L, "other", 88L, true));
+        assertThrows(ResponseStatusException.class, () -> service.setArchived(id, 7L, "physics", null, true));
+        assertThrows(ResponseStatusException.class, () -> service.setArchived(id, 7L, "physics", 89L, true));
+        assertNull(link.getArchivedAt());
+        assertEquals(true, service.setArchived(id, 7L, "physics", 88L, true).get("archived"));
+        var firstArchive = link.getArchivedAt();
+        service.setArchived(id, 7L, "physics", 88L, true);
+        verify(repo, times(1)).saveAndFlush(link);
+        assertEquals(firstArchive, link.getArchivedAt());
+        assertTrue(service.list(7L, "physics", 88L).isEmpty());
+        assertEquals(true, service.list(7L, "physics", 88L, true).get(0).get("archived"));
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> service.begin(id, 7L, "physics", "提问", "ask", 88L)).getStatusCode().value());
+        assertThrows(ResponseStatusException.class, () -> service.checkAttachmentTarget(id, 7L, "physics", 88L));
+        assertThrows(ResponseStatusException.class, () -> service.setArchived(id, 8L, "physics", 88L, false));
+        assertEquals(false, service.setArchived(id, 7L, "physics", 88L, false).get("archived"));
+        assertEquals(lastQuestion, link.getUpdatedAt());
+        assertEquals("牛顿环", service.list(7L, "physics", 88L).get(0).get("title"));
+        assertEquals("thr_original", service.begin(id, 7L, "physics", "复测", "ask", 88L));
+        verify(repo, never()).delete(any());
+    }
+    @Test void labConversationCannotBeRestoredReusedOrUploadedIntoFromAnotherScope() {
+        var repository = mock(ExpertConversationRepository.class);
+        var service = new ExpertHistoryService(repository, new ObjectMapper(), "", "");
+        String id = UUID.randomUUID().toString();
+        var link = new ExpertConversation();
+        link.setId(id); link.setUserId(1L); link.setExpertId("physics"); link.setLabSessionId(21L);
+        link.setTitle("first"); link.setThreadId("thr_existing");
+        when(repository.findById(id)).thenReturn(Optional.of(link));
+        when(repository.findByUserIdAndExpertIdAndLabSessionIdOrderByUpdatedAtDesc(1L, "physics", 21L))
+                .thenReturn(List.of(link));
+        assertEquals(1, service.list(1L, "physics", 21L).size());
+        assertTrue(service.list(1L, "physics", null).isEmpty());
+        assertThrows(ResponseStatusException.class, () -> service.get(id, 1L, "physics", null));
+        assertThrows(ResponseStatusException.class, () -> service.begin(id, 1L, "physics", "again", "ask", 22L));
+        assertThrows(ResponseStatusException.class, () -> service.checkAttachmentTarget(id, 1L, "physics", 22L));
+        assertThrows(ResponseStatusException.class, () -> service.checkAttachmentTarget(id, 2L, "physics", 21L));
+        assertDoesNotThrow(() -> service.checkAttachmentTarget(id, 1L, "physics", 21L));
+    }
     @Test void readsActualMessagesFromUpstreamAndChecksOwnerBeforeRequest() throws Exception {
         String id = UUID.randomUUID().toString();
         ExpertConversation link = new ExpertConversation();

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 146" fill="none">
+  <defs>
+    <linearGradient id="shell" x1=".29" y1="0" x2=".62" y2="1">
+      <stop stop-color="#eaf1ff"/>
+      <stop offset=".17" stop-color="#fff"/>
+      <stop offset=".54" stop-color="#f8faff"/>
+      <stop offset=".83" stop-color="#cddaff"/>
+      <stop offset="1" stop-color="#8f9ae7"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".4" y2="1">
+      <stop stop-color="#919fe9"/><stop offset=".52" stop-color="#cbd8ff"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".36" y1="0" x2=".6" y2="1">
+      <stop stop-color="#354679"/><stop offset=".55" stop-color="#141d42"/><stop offset="1" stop-color="#202657"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1=".15" y1="0" x2=".38" y2=".85">
+      <stop stop-color="white" stop-opacity=".27"/><stop offset="1" stop-color="#a4caff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="ear" cx=".28" cy=".28" r=".76">
+      <stop stop-color="#b0b9ff"/><stop offset=".48" stop-color="#788bff"/><stop offset="1" stop-color="#4a51c4"/>
+    </radialGradient>
+    <radialGradient id="dot" cx=".35" cy=".24" r=".81">
+      <stop stop-color="#dff6ff"/><stop offset=".32" stop-color="#80cdff"/><stop offset=".74" stop-color="#7483f8"/><stop offset="1" stop-color="#474dbf"/>
+    </radialGradient>
+    <radialGradient id="base">
+      <stop stop-color="#8b92da" stop-opacity=".36"/><stop offset="1" stop-color="#a9b5ec" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#22cfff" stop-opacity=".75"/><stop offset="1" stop-color="#36bbff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="led" x2="0" y2="1">
+      <stop stop-color="#e1ffff"/><stop offset=".57" stop-color="#77f3ff"/><stop offset="1" stop-color="#56cfff"/>
+    </linearGradient>
+    <g id="eye">
+      <ellipse rx="15" ry="18" fill="url(#glow)"/>
+      <rect x="-5.2" y="-9" width="10.4" height="18" rx="5.2" fill="url(#led)"/>
+      <ellipse cy="-5" rx="3" ry="2" fill="white" opacity=".75"/>
+    </g>
+    <g id="side">
+      <rect x="17" y="56" width="26" height="39" rx="13" fill="url(#ear)"/>
+      <rect x="20" y="64" width="4" height="20" rx="2" fill="#cbd8ff" opacity=".72"/>
+    </g>
+    <path id="hand" d="M39 124c0-9 7-16 16-16 8 0 14 6 14 14 0 8-8 14-19 14-7 0-11-4-11-12Z" fill="url(#shell)" stroke="#c6d3f8" stroke-width="1.2"/>
+  </defs>
+  <ellipse cx="90" cy="135" rx="75" ry="9" fill="url(#base)"/>
+  <path d="M56 128c0-21 12-33 34-33s34 12 34 33c0 7-16 9-34 9s-34-2-34-9Z" fill="url(#shell)" stroke="#b3c0f1"/>
+  <path d="M90 118c-5 0-8 5-6 9s10 4 12 0c2-4-1-9-6-9Z" fill="#818ef8"/>
+  <path d="M87 125h6m-3-3v6" stroke="white" stroke-linecap="round" stroke-width="1.6"/>
+  <g class="expert-head">
+  <use href="#side"/><use href="#side" transform="translate(180) scale(-1 1)"/>
+  <path d="m90 32 5-16" stroke="#7d8ae5" stroke-width="4.4" stroke-linecap="round"/>
+  <circle cx="96" cy="12" r="8" fill="url(#dot)"/>
+  <path d="M28 72c0-32 22-48 62-48s62 16 62 48c0 31-17 44-62 44S28 103 28 72Z" fill="url(#shell)" stroke="#b0bff1" stroke-width="1.6"/>
+  <path d="M44 44c15-18 61-24 87-6" stroke="white" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+  <path d="M38 75c0-24 14-33 52-33s52 9 52 33c0 23-15 30-52 30s-52-7-52-30Z" fill="url(#glass)" stroke="url(#rim)" stroke-width="3.8"/>
+  <path d="M42 76c0-24 16-31 48-31 19 0 32 3 40 9-29-1-58 9-86 29Z" fill="url(#sheen)"/>
+  <path d="M51 56c5-5 15-8 24-8" stroke="#c9dbff" stroke-opacity=".48" stroke-width="1.8" stroke-linecap="round"/>
+  <g class="expert-eyes"><use href="#eye" x="68" y="71"/><use href="#eye" x="112" y="71"/></g>
+  <path d="M83 83q7 8 14 0" stroke="#94eaff" stroke-width="3.1" stroke-linecap="round"/>
+  <path d="M55 84h6m58 0h6" stroke="#f8a7ca" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>
+  </g>
+  <use href="#hand"/><g class="expert-wave"><use href="#hand" transform="translate(180) scale(-1 1)"/></g>
+  <path d="M151 12q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11Z" fill="#8592f7"/>
+  <path d="M165 30q1 5 6 6-5 1-6 6-1-5-6-6 5-1 6-6Z" fill="#94d7f9"/>
+  <path d="M20 33q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8Z" fill="#a8b6fc"/>
+</svg>

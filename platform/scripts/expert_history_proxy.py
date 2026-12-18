@@ -8,6 +8,59 @@ import threading
 from urllib.parse import quote, urlparse
 
 
+def select_expert(config, gateway):
+    allowed = gateway['apps']['wuxiaozhi']['experts']
+    expert = config.get('expertId') or ('AI-physics-lab' if 'AI-physics-lab' in allowed else 'wxz-coding-tutor')
+    if expert not in allowed:
+        raise ValueError('Expert is not enabled for this application')
+    return expert
+
+
+def history_message(message):
+    role = message.get('role')
+    if role not in ('user', 'assistant'):
+        return None
+    content = message.get('content') or []
+    if isinstance(content, str):
+        content = [{'type': 'text', 'text': content}]
+    blocks = [block for block in content if isinstance(block, dict)]
+    text = ''.join(block.get('text') or '' for block in blocks if block.get('type') == 'text')
+    statuses = []
+    attachments = []
+    details = {}
+    if role == 'user':
+        # Octop stores the server-provided context inside the first text block.
+        # Never mirror that envelope or an upstream workspace path in the chat.
+        marker = '[WXZ_LAB_CONTEXT]'
+        if text.startswith(marker):
+            head, _, text = text[len(marker):].partition('\n')
+            try:
+                context = json.loads(head)
+                if isinstance(context, str) and '\n本步正式读数（' in context:
+                    step = re.search(r'\n第 (\d+) 步：', context)
+                    if step:
+                        details.update(stepId=int(step[1]), includeReadings=True)
+            except ValueError:
+                pass
+        items = message.get('inbound_attachments') or [
+            b for b in blocks if b.get('type') in ('image', 'file', 'image_url')]
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            name = item.get('filename') or item.get('name')
+            if isinstance(name, str) and name.strip():
+                attachments.append({'name': name[:4096]})
+    else:
+        for block in blocks:
+            if block.get('type') in ('thinking', 'reasoning'):
+                statuses.append({'kind': 'thinking', 'number': len(statuses) + 1,
+                                 'text': block.get('thinking', block.get('text', ''))})
+    if text or statuses or attachments:
+        return {'role': 'user' if role == 'user' else 'ai', 'text': text, 'attachments': attachments,
+                'statuses': statuses, 'streaming': False, **details}
+    return None
+
+
 def start_history_proxy(transport, gateway, gateway_key, port, expert):
     upstream = urlparse(gateway['upstream'])
     if upstream.scheme != 'http' or upstream.hostname not in ('localhost', '127.0.0.1'):
@@ -83,22 +136,7 @@ def start_history_proxy(transport, gateway, gateway_key, port, expert):
                     if not page.get('has_more') or not batch:
                         break
                     offset += len(batch)
-                result = []
-                for message in messages:
-                    role = message.get('role')
-                    if role not in ('user', 'assistant'):
-                        continue
-                    content = message.get('content', [])
-                    content = [{'type': 'text', 'text': content}] if isinstance(content, str) else content
-                    text = ''.join(block.get('text', '') for block in content if block.get('type') == 'text')
-                    statuses = []
-                    for block in content:
-                        if block.get('type') in ('thinking', 'reasoning'):
-                            statuses.append({'kind': 'thinking', 'number': len(statuses) + 1,
-                                             'text': block.get('thinking', block.get('text', ''))})
-                    if text or statuses:
-                        result.append({'role': 'user' if role == 'user' else 'ai', 'text': text,
-                                       'statuses': statuses, 'streaming': False})
+                result = [row for message in messages if (row := history_message(message))]
                 body = json.dumps({'messages': result}, ensure_ascii=False).encode()
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json; charset=utf-8')
