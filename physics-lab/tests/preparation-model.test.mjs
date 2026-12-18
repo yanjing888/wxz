@@ -31,6 +31,8 @@ for(const kind of ['gamma','relativity']){
   const belongs=(parent,child)=>assert.ok(parent.children.includes(nodes.indexOf(child)));
   const locker=station('ppe'),cabinet=station('cabinet'),meter=station('dose');
   assert.equal(meta.roomEnvironment.preparation,'Blender V6');
+  assert.ok(!nodes.some(n=>['入口墙垛','入口内墙','墙面开关座','开关面板','开关面板.001'].includes(n.name)),kind+' open front');
+  assert.ok(nodes.some(n=>n.extras?.interaction==='room_wall_right')&&nodes.some(n=>n.extras?.interaction==='lecture_board'),kind+' retains the blackboard wall');
   assert.ok(Math.abs(locker.translation[0])<.65&&locker.translation[2]<-3,'in front of workbench');
   assert.deepEqual(locker.rotation||[0,0,0,1],[0,0,0,1],'facing the student');
   assert.ok(cabinet.translation[0]<-3&&cabinet.translation[2]<-3,'rear corner');

@@ -107,8 +107,8 @@
     0.095,
     0.164
   ],
-  "objects": 337,
-  "triangles": 344817,
+  "objects": 332,
+  "triangles": 343877,
   "rigs": {
     "hv": {
       "gesture": "rotate",
@@ -1006,7 +1006,7 @@
     "sourceUpdated": true
   },
   "computerDesktopRevision": "R3-symbol-only",
-  "assetRevision": "71ae5ea8c76eb145",
+  "assetRevision": "522d711f16e29fec",
   "sampleCounts": {
     "Fe": 10,
     "Al": 7,

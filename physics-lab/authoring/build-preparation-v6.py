@@ -186,14 +186,6 @@ def gloves(p,kind):
     p.scale=(1.46,1.58,2.4)
 
 def wardrobe(kind):
-    # Return wall at the edge of the open entry bay. Leave the central aisle open.
-    corner=obj('入口墙垛',None,None,(0,0,0),'environment')
-    wall=material('墙面','d4d6d3')
-    box(corner,'入口内墙',wall,(2.745,-3.345,.965),(2.91,.09,3.57))
-    box(corner,'踢脚线',slate,(2.745,-3.288,-.774),(2.91,.02,.092))
-    box(corner,'墙面开关座',white,(3.426,-3.284,.521),(.168,.033,.088))
-    for k in (-1,1):
-        box(corner,'开关面板',lining,(3.426+k*.04,-3.264,.521),(.069,.013,.066))
     # Keep all three bays visible from the workbench, clear of the monitor.
     x=-.51 if kind=='gamma' else .26
     p=obj('正面 · 防护用品柜',None,None,(x,3.68,-.82),'environment')
