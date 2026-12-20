@@ -2,9 +2,11 @@
   <div class="assistant-empty">
     <div class="welcome-content">
       <div class="lab-mascot" aria-hidden="true">
-        <img src="./lab-assistant.webp" width="1312" height="1199" alt="" draggable="false" />
-        <i class="lens"></i>
-        <i class="fringe"></i>
+        <img src="./lab-assistant.webp" width="1536" height="1024" alt="" draggable="false" />
+        <svg class="orbit" viewBox="0 0 1536 1024" fill="none">
+          <path pathLength="1" d="M327 542C154 654 118 768 292 802C460 844 844 765 1157 611C1407 490 1484 340 1325 291" />
+        </svg>
+        <i class="electron"></i>
         <i class="glint"></i>
       </div>
       <h2>你好，我是<span>实验助教</span></h2>
@@ -55,7 +57,7 @@ const questions = computed(() => {
 }
 .lab-mascot {
   position: relative;
-  width: min(226px, 60cqw, 39cqh);
+  width: min(294px, 60cqw, 51cqh);
   margin: 0 auto clamp(14px, 3cqh, 24px);
 }
 .lab-mascot img {
@@ -64,40 +66,40 @@ const questions = computed(() => {
   height: auto;
   filter: drop-shadow(0 8px 12px #3957a315);
 }
-.lab-mascot i { position: absolute; pointer-events: none; opacity: 0; }
+.orbit, .lab-mascot i { position: absolute; pointer-events: none; opacity: 0; }
+.orbit { inset: 0; width: 100%; height: 100%; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  /* Positions follow the lens and the interference plate in the original 1312 × 1199 illustration. */
-  .lens {
-    left: 58%; top: 43.5%; width: 21.4%; height: 11%;
-    transform: rotate(-49deg);
-    border-radius: 50%;
-    background: linear-gradient(110deg, transparent 42%, #d1ffff99 46%, white 50%, transparent 57%);
-    background-size: 340% 100%;
+  .orbit path {
+    stroke: #fff;
+    stroke-width: 18;
+    stroke-linecap: round;
+    stroke-dasharray: .085 1.1;
+    filter: drop-shadow(0 0 14px #6bfaff);
   }
-  .fringe {
-    left: 70.2%; top: 51%; width: 15.6%; height: 13%;
+  .electron {
+    left: 84.6%; top: 27.9%; width: 8.5%; aspect-ratio: 1;
     border-radius: 50%;
-    border: 1.5px solid #fff;
-    box-shadow: inset 0 0 4px #31d2ff, 0 0 4px #66d1ff, 0 0 0 3px #fff9, 0 0 9px #598eff;
+    border: 1.5px solid #ffcb57;
+    box-shadow: 0 0 6px #ffcf65;
   }
   .glint {
-    left: 71%; top: 29%; width: 13%; aspect-ratio: 1;
-    background: radial-gradient(circle, white 10%, #60dfff 24%, #598bff 60%);
+    left: 80.4%; top: 16.8%; width: 9%; aspect-ratio: 1;
+    background: radial-gradient(circle, white 15%, #ffe99e 44%, #ffb431 68%);
     clip-path: polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%);
   }
-  .lab-mascot:hover .lens { animation: lens-shine .63s ease-in-out; }
-  .lab-mascot:hover .fringe { animation: interference .78s .32s ease-out; }
-  .lab-mascot:hover .glint { animation: twinkle .7s .16s ease-in-out; }
+  .lab-mascot:hover .orbit { animation: orbit-light .88s ease-in-out; }
+  .lab-mascot:hover .electron { animation: electron-pulse .55s .72s ease-out; }
+  .lab-mascot:hover .glint { animation: twinkle .6s .61s ease-in-out; }
 }
-@keyframes lens-shine {
-  0% { opacity: 0; background-position: 100% 0; }
-  30%, 70% { opacity: 1; }
-  100% { opacity: 0; background-position: 0 0; }
+@keyframes orbit-light {
+  0% { opacity: 0; stroke-dashoffset: .09; }
+  14%, 84% { opacity: 1; }
+  100% { opacity: 0; stroke-dashoffset: -1; }
 }
-@keyframes interference {
-  0% { opacity: 0; transform: rotate(-34deg) scale(.22); }
-  35% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(-34deg) scale(1.24); }
+@keyframes electron-pulse {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.8); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); }
 }
 @keyframes twinkle {
   0%, 100% { opacity: 0; transform: scale(.15) rotate(-25deg); }
@@ -131,10 +133,10 @@ button {
   line-height: 1.5;
   transition: background .15s, border-color .15s, color .15s;
 }
-svg { width: 13px; height: 13px; color: #7686c5; }
+.questions svg { width: 13px; height: 13px; color: #7686c5; }
 button:hover, button:focus-visible { color: #364bc0; background: #f1f5ff; border-color: #bcc9fb; }
 @container assistant (max-height: 390px) {
-  .lab-mascot { width: min(55cqw, 36cqh); }
+  .lab-mascot { width: min(55cqw, 47cqh); }
   h2 { font-size: 22px; }
   p { margin-top: 5px; font-size: 13px; }
   .welcome-content { padding-bottom: 16px; }
