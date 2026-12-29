@@ -15,7 +15,10 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -183,9 +186,64 @@ class AcquisitionClientTest {
     }
 
     @Test
+    void unmappedBlankAndNullExperimentCodesNeverUseTheDiagnosticDefault() {
+        for (String code : new String[]{"hall_effect", "", null}) {
+            assertThatThrownBy(() -> client().capturePreview(code)).hasMessageContaining("未配置");
+        }
+        assertThat(calls.get()).isZero();
+    }
+
+    @Test
     void missingMappedDeviceDoesNotSilentlyUseDefaultDevice() {
         properties.getAcquisition().getExperiments().put("newton_rings", "missing");
         assertThatThrownBy(() -> client().capturePreview("newton_rings")).hasMessageContaining("未配置");
+        assertThat(calls.get()).isZero();
+    }
+
+    @Test
+    void stationCaptureUsesFreshJpegAndServerRequestIdWithoutExposingMetadata() {
+        var id = UUID.randomUUID();
+        properties.getAcquisition().getStationDevices().put("newton_rings", Map.of(10L, "microscope"));
+        var now = Instant.now();
+        mutate = body -> {
+            if (!id.toString().equals(body.path("requestId").asText())) body.put("requestId", "wrong-id");
+            body.put("capturedAt", now.toString());
+        };
+        var result = client().captureOnce("newton_rings", 10L, id);
+        assertThat(result.jpeg()).startsWith((byte) 0xff, (byte) 0xd8);
+        assertThat(result.fileName()).isEqualTo("capture-" + id + ".jpg");
+        assertThat(result.capturedAt()).isEqualTo(now);
+        assertThat(result.preview()).isEmpty();
+        assertThat(authorization).isEqualTo("Bearer unit-test-token");
+        assertThat(calls.get()).isOne();
+    }
+
+    @Test
+    void staleAndFuturePicturesCannotBeServedAsLive() {
+        properties.getAcquisition().getStationDevices().put("newton_rings", Map.of(10L, "microscope"));
+        for (int seconds : new int[] {-90, 90}) {
+            mutate = body -> body.put("capturedAt", Instant.now().plusSeconds(seconds).toString());
+            assertThatThrownBy(() -> client().captureOnce("newton_rings", 10L, UUID.randomUUID()))
+                    .hasMessageContaining("图像时间异常");
+        }
+        assertThat(calls.get()).isEqualTo(2);
+    }
+
+    @Test
+    void stationRouteCannotBeBorrowedFromAnotherStationOrSharedManualProfile() {
+        var config = properties.getAcquisition();
+        config.getStationDevices().put("newton_rings", Map.of(10L, "microscope"));
+        config.getExperiments().put("newton_rings", "microscope");
+        config.getExperiments().put("other", "microscope");
+        assertThat(AcquisitionClient.configuredFor(config, "newton_rings")).isTrue();
+        assertThat(AcquisitionClient.configuredFor(config, "other")).isFalse();
+        assertThatThrownBy(() -> client().capturePreview("newton_rings")).hasMessageContaining("工位");
+        assertThatThrownBy(() -> client().capturePreview("other")).hasMessageContaining("冲突");
+        assertThatThrownBy(() -> client().captureOnce("newton_rings", 12L, UUID.randomUUID()))
+                .hasMessageContaining("未配置");
+        config.getStationDevices().put("other", Map.of(11L, "microscope"));
+        assertThat(AcquisitionClient.configuredFor(config, "newton_rings")).isFalse();
+        assertThatThrownBy(() -> client().captureStationPreview("newton_rings", 10L)).hasMessageContaining("冲突");
         assertThat(calls.get()).isZero();
     }
 

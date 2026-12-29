@@ -68,7 +68,8 @@ const questions = computed(() => {
 }
 .orbit, .lab-mascot i { position: absolute; pointer-events: none; opacity: 0; }
 .orbit { inset: 0; width: 100%; height: 100%; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+/* A remote mouse can trigger :hover even when the primary input reports hover: none. */
+@media (prefers-reduced-motion: no-preference) {
   .orbit path {
     stroke: #fff;
     stroke-width: 18;

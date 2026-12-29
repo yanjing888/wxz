@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport :to="target">
     <div
       v-if="visible"
       class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/65 px-4 py-5 backdrop-blur-sm"
@@ -106,7 +106,8 @@
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 const props = defineProps({
-  visible: { type: Boolean, default: false }
+  visible: { type: Boolean, default: false },
+  target: { type: [String, Object], default: 'body' }
 })
 
 const emit = defineEmits(['close', 'captured'])

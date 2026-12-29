@@ -145,11 +145,15 @@
         </div>
       </div>
     </div>
+    <AiContentNotice v-if="(logsOpen && envLogs.some(log => log.level && log.level !== 'NA')) ||
+      (envCheckEnabled && envCheckAvailable && envLevel !== 'NA' && envHint && envHint !== '暂无异常')"
+      text="巡检提示由 AI 生成，请以现场检查为准。" />
   </div>
 </template>
 
 <script setup>
 import flvjs from 'flv.js'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { benchCameraStreamCandidates, resolveBenchStreamUrl } from '../../utils/benchCamera'
 

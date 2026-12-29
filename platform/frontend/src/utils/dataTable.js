@@ -11,6 +11,7 @@ export function normalizeTable(table) {
   if (!table?.headers?.length) return emptyTable()
   const width = table.headers.length
   return {
+    ...(table.aiRecognized === true ? { aiRecognized: true } : {}),
     headers: table.headers.map((h, i) => String(h || `列${i + 1}`)),
     rows: (table.rows || []).map((row) =>
       Array.from({ length: width }, (_, i) => (row?.[i] == null ? '' : String(row[i])))

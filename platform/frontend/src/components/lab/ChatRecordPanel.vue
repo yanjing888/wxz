@@ -66,12 +66,14 @@
         </div>
       </div>
     </div>
+    <AiContentNotice v-if="selectedPair ? selectedPair.answer : !loading && currentList.some(pair => pair.answer)" />
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { sessionApi } from '../../api'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 
 const props = defineProps({
   sessionId: { type: Number, default: 0 }

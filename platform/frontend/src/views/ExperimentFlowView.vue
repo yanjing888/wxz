@@ -46,6 +46,7 @@
               </button>
             </div>
             <div v-if="preLabResult" class="result-box mt-5" v-html="renderMd(preLabResult)" />
+            <AiContentNotice v-if="preLabChecklist.length || preLabQuestions.length || (preLabResult && generated.preLab)" />
           </template>
 
           <!-- 实验 -->
@@ -78,6 +79,7 @@
                 {{ dataLoading ? '分析中…' : '分析数据' }}
               </button>
               <div v-if="dataResult" class="result-box mt-5" v-html="renderMd(dataResult)" />
+              <AiContentNotice v-if="dataResult && generated.data" />
             </template>
           </template>
 
@@ -98,6 +100,7 @@
               <button type="button" class="btn-ghost px-4 py-2 rounded-xl text-sm font-semibold" @click="enterLab(false)">去实验工作台</button>
             </div>
             <div v-if="reportResult" class="result-box mt-5" v-html="renderMd(reportResult)" />
+            <AiContentNotice v-if="reportResult && generated.report" />
           </template>
 
           <!-- 复盘 -->
@@ -108,6 +111,7 @@
               {{ recapLoading ? '生成中…' : '生成复盘' }}
             </button>
             <div v-if="recapResult" class="result-box mt-5" v-html="renderMd(recapResult)" />
+            <AiContentNotice v-if="recapResult && generated.recap" />
           </template>
         </section>
       </div>
@@ -119,6 +123,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import StudentShellHeader from '../components/layout/StudentShellHeader.vue'
+import AiContentNotice from '../components/ai/AiContentNotice.vue'
 import ExperimentStepper from '../components/experiment/ExperimentStepper.vue'
 import { aiToolApi, studentExperimentApi } from '../api'
 import { extractChecklist, extractQuestions, parseStructuredData } from '../utils/aiTool'
@@ -140,6 +145,7 @@ const preLabChecklist = ref([])
 const preLabQuestions = ref([])
 const preLabAnswers = ref({})
 const preLabResult = ref('')
+const generated = reactive({})
 
 const analysisType = ref('error')
 const dataText = ref('')
@@ -210,6 +216,7 @@ async function generatePreLab() {
       }
     })
     const structured = parseStructuredData(data)
+    generated.preLab = data.fromDify !== false
     preLabChecklist.value = extractChecklist(structured)
     preLabQuestions.value = extractQuestions(structured)
     if (!preLabChecklist.value.length && !preLabQuestions.value.length) {
@@ -260,6 +267,7 @@ async function analyzeData() {
       }
     })
     dataResult.value = data.text || ''
+    generated.data = data.fromDify !== false
   } finally {
     dataLoading.value = false
   }
@@ -273,6 +281,7 @@ async function reviewReport() {
       inputs: { ...reportForm, experimentCode: experimentCode.value }
     })
     reportResult.value = data.text || ''
+    generated.report = data.fromDify !== false
   } finally {
     reportLoading.value = false
   }
@@ -289,6 +298,7 @@ async function generateRecap() {
       }
     })
     recapResult.value = data.text || ''
+    generated.recap = data.fromDify !== false
     await studentExperimentApi.completeRecap(experimentCode.value)
     await loadProgress()
   } finally {

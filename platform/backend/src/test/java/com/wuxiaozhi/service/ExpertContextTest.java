@@ -47,8 +47,43 @@ class ExpertContextTest {
         diameter.setLabel("直径");
         diameter.setUnit("mm");
         step.setDataFields(List.of(diameter));
-        exp.setSteps(Map.of("3", step));
+        StepConfig focus = new StepConfig();
+        focus.setTitle("调焦");
+        exp.setSteps(Map.of("2", focus, "3", step));
         when(config.getByCode("newton_rings")).thenReturn(exp);
+    }
+
+    @Test void allCourseCardsRespectScenarioAndTransportBudget() throws Exception {
+        var catalog = new ExperimentConfigService(new ObjectMapper());
+        catalog.loadAll();
+        var cards = new ExpertTeachingContext(catalog);
+        int standalone = 0;
+        for (var exp : catalog.listAll()) {
+            var card = cards.study(exp, "原理及关键参数");
+            assertTrue(card.contains(exp.getName()) && card.contains("指导书节选"), exp.getCode());
+            assertFalse(card.contains("本步正式读数（"));
+            if (exp.simulationOnly()) {
+                standalone++;
+                assertTrue(card.contains("场景：独立仿真"));
+                continue;
+            }
+            for (var item : exp.getSteps().entrySet()) {
+                var step = item.getValue();
+                var content = cards.lab(exp, Integer.parseInt(item.getKey()), step, "调节".repeat(3000), "操作",
+                        ExperimentCollectionPolicy.fields(exp, step), List.of(), "");
+                assertTrue(content.length() <= 6000 && content.contains("采集条件："), exp.getCode());
+            }
+        }
+        assertTrue(standalone >= 2);
+        assertTrue(catalog.listAll().size() >= 47);
+    }
+
+    @Test void standaloneDoesNotGuessStepOrQueryRecords() {
+        var ctx = service.expertStudyContext(7L, "newton_rings", "下一步？");
+        assertTrue(ctx.contains("场景：原理答疑"));
+        assertFalse(ctx.contains("第 3 步"));
+        verify(access).requireAssignedIfStudent(7L, "newton_rings");
+        verifyNoInteractions(logs, sessions, process);
     }
 
     @Test void defaultsToOnSiteGuidanceWithoutReadingsOrIdentity() {
@@ -74,6 +109,34 @@ class ExpertContextTest {
         assertTrue(prompt.contains("直径 (mm)") && prompt.contains("\"10\""));
         assertFalse(prompt.contains("\"0\"") || prompt.contains("\"11\"") || prompt.contains("private"));
         assertTrue(prompt.contains("10 条") && prompt.length() <= 6000);
+        String next = service.expertContext(15L, 7L, 3, false);
+        assertFalse(next.contains("本步正式读数") || next.contains("直径 (mm)"));
+        verify(logs, times(1)).findOfficialBySessionIdOrderByCreatedAtAsc(15L);
+    }
+
+    @Test void ignoresNeitherStaleTabsNorStepChangesBetweenTurns() {
+        for (boolean includeReadings : List.of(true, false)) {
+            assertEquals(409, assertThrows(ResponseStatusException.class,
+                    () -> service.expertContext(15L, 7L, 2, includeReadings)).getStatusCode().value());
+        }
+        assertEquals(400, assertThrows(ResponseStatusException.class,
+                () -> service.expertContext(15L, 7L, null, true)).getStatusCode().value());
+        assertEquals(3, session.getActiveStep());
+        assertTrue(service.expertContext(15L, 7L, 3, false).contains("第 3 步：测量直径"));
+        session.setActiveStep(2);
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> service.expertContext(15L, 7L, 3, true)).getStatusCode().value());
+        String next = service.expertContext(15L, 7L, 2, false);
+        assertTrue(next.contains("第 2 步：调焦"));
+        assertFalse(next.contains("第 3 步") || next.contains("测量直径"));
+        verifyNoInteractions(logs);
+    }
+
+    @Test void archivedLabCannotSendOrAttachEvenWhenStillActive() {
+        session.setHistoryArchived(true);
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> service.expertContext(15L, 7L, 3, true)).getStatusCode().value());
+        verifyNoInteractions(logs);
     }
 
     @Test void validatesOwnershipSessionAndCheckpointBeforeReadingData() {

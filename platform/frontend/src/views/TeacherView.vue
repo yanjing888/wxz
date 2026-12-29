@@ -292,6 +292,7 @@
               </span>
             </div>
           </div>
+          <AiContentNotice v-if="feedbackItems.some(item => replyPreview(item.aiReply))" text="回复内容由 AI 生成，请结合实验记录核实。" />
           <ListPagination v-model:page="feedbackPage" v-model:page-size="feedbackSize" :total="feedbackTotal" />
         </template>
 
@@ -329,6 +330,7 @@
               <span class="fb-detail-role">AI 回复</span>
               <p>{{ plainText(selectedFeedbackDetail.aiReply) || '（暂无 AI 回复内容）' }}</p>
             </div>
+            <AiContentNotice v-if="plainText(selectedFeedbackDetail.aiReply)" text="回复内容由 AI 生成，请结合实验记录核实。" />
 
             <div class="fb-detail-footer">
               <p class="fb-review-hint">请审核这条问答，判定应进入有帮助还是无帮助。</p>
@@ -461,6 +463,7 @@
             @ai-review="runAiReviewInPlace" @finish="finishGrade" />
           <aside v-else class="report-grade-empty empty-state">选择报告后开始批改</aside>
         </div>
+        <AiContentNotice v-if="hasVisibleAiReview" text="报告预评由 AI 生成，仅供参考，最终评分由教师确认。" />
       </div>
     </div>
 
@@ -493,6 +496,7 @@ import { experimentApi, teacherApi } from '../api'
 import { REPORT_SECTION_DEFS } from '../utils/sessionReport'
 import { useAuthStore } from '../stores/auth'
 import ReportModal from '../components/modals/ReportModal.vue'
+import AiContentNotice from '../components/ai/AiContentNotice.vue'
 import ExperimentSelect from '../components/layout/ExperimentSelect.vue'
 import StudentReportDocument from '../components/teacher/StudentReportDocument.vue'
 import ReportGradingPanel from '../components/teacher/ReportGradingPanel.vue'
@@ -1134,7 +1138,7 @@ function applyGradeFromReport(data) {
   gradingCompleted.value = !!data.gradingCompleted
   reviewText.value = aiReviewComment.value
   reviewError.value = ''
-  reviewFromDify.value = data.aiReviewScore != null || !!aiReviewComment.value
+  reviewFromDify.value = aiReviewScore.value != null || !!aiReviewComment.value
 }
 
 async function openReport(sessionId) {
@@ -1319,6 +1323,13 @@ const { page: reviewPage, pageSize: reviewSize, total: reviewTotal, items: revie
 const reviewGroups = computed(() => {
   const keys = new Set(reviewItems.value.map(s => `${s.studentClass}|${s.userId}`))
   return filteredReportsByClass.value.map(group => ({ ...group, totalStudents: group.students.length, students: group.students.filter(s => keys.has(`${s.studentClass}|${s.userId}`)) })).filter(group => group.students.length)
+})
+const hasVisibleAiReview = computed(() => {
+  // The roster and the grading panel share one notice in batch review.
+  if (selectedReportItem.value && !reviewingReport.value && reviewFromDify.value
+      && (aiReviewScore.value != null || aiReviewComment.value)) return true
+  return reviewStudentId.value == null && !reportCompactList.value && reviewGroups.value.some(group =>
+    expandedClasses.value[group.className] !== false && group.students.some(row => row.report?.aiReviewScore != null))
 })
 watch(selectedReportId, id => {
   const index = reviewRows.value.findIndex(row => row.report?.sessionId === id)

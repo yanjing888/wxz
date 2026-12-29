@@ -25,7 +25,10 @@ config/lab.yaml
 backups/
 .expert-relay-venv/
 !config/dify.env
-!config/expert.env
+config/.expert-secrets/
+expert-gateway/config.json
+expert-gateway/*.sqlite3*
+expert-gateway/*.key
 __pycache__/
 *.py[cod]
 .DS_Store

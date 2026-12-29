@@ -174,6 +174,8 @@
         </tbody>
       </table>
     </div>
+    <AiContentNotice v-if="reportItems.some(row => row.report?.aiReviewScore != null)"
+      text="报告预评由 AI 生成，仅供参考，最终评分由教师确认。" />
     <div class="table-footer">
       <span class="class-count">{{ visibleClassCount }} 个教学班</span>
       <ListPagination v-model:page="reportPage" v-model:page-size="reportSize" :total="reportTotal" />
@@ -183,6 +185,7 @@
   </section>
 </template>
 <script setup>
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import ProcessRecordDownload from '../experiment/ProcessRecordDownload.vue'
 import ListPagination from '../common/ListPagination.vue'
 import { usePagination } from '../../composables/usePagination'

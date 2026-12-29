@@ -30,11 +30,14 @@
         />
       </article>
     </div>
-<ListPagination v-model:page="logPage" v-model:page-size="logSize" :total="logTotal" />
+    <AiContentNotice v-if="!loading && logItems.some(log => log.level !== 'NA' && (log.summary || log.suggestion))"
+      text="巡检提示由 AI 生成，请到现场核实。" />
+    <ListPagination v-model:page="logPage" v-model:page-size="logSize" :total="logTotal" />
   </aside>
 </template>
 
 <script setup>
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import ListPagination from '../common/ListPagination.vue'
 import { usePagination } from '../../composables/usePagination'
 import { computed } from 'vue'

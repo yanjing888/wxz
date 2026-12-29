@@ -13,6 +13,7 @@
 
       <section v-if="resultText" class="panel mt-5 result-panel">
         <div class="chat-md" v-html="renderMd(resultText)" />
+        <AiContentNotice v-if="fromDify" text="该预评由 AI 生成，仅供参考，最终评分由教师确认。" />
       </section>
     </div>
   </AiToolShell>
@@ -21,6 +22,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import AiToolShell from '../../components/ai/AiToolShell.vue'
+import AiContentNotice from '../../components/ai/AiContentNotice.vue'
 import { aiToolApi } from '../../api'
 import { renderChatMarkdown } from '../../utils/markdown'
 
@@ -44,6 +46,7 @@ const form = reactive({
 
 const loading = ref(false)
 const resultText = ref('')
+const fromDify = ref(false)
 
 const hasContent = computed(() => Object.values(form).some((value) => String(value || '').trim()))
 
@@ -55,6 +58,7 @@ async function review() {
       inputs: { ...form }
     })
     resultText.value = data.text || ''
+    fromDify.value = data.fromDify !== false
   } finally {
     loading.value = false
   }

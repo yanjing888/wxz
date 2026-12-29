@@ -9,13 +9,13 @@
 import { computed, ref } from 'vue'
 import { renderExpertMarkdown } from '../../utils/expertMarkdown'
 
-const props = defineProps({ text: String })
+const props = defineProps({ text: String, reply: Boolean })
 const copyStatus = ref('')
 const copyIcon = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>'
 
 const html = computed(() => {
   const template = document.createElement('template')
-  template.innerHTML = renderExpertMarkdown(props.text)
+  template.innerHTML = renderExpertMarkdown(props.text, { reply: props.reply })
   for (const code of template.content.querySelectorAll('pre > code')) {
     const pre = code.parentElement
     const block = document.createElement('div')
@@ -82,14 +82,8 @@ async function copyText(text) {
 </script>
 
 <style scoped>
-.octop-markdown :deep(.katex-display) {
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 0.35em 0;
-}
 .octop-markdown :deep(.octop-code) {
-  margin: 0.75em 0;
+  margin: 0.6em 0;
   overflow: hidden;
   border: 1px solid #e8eaee;
   border-radius: 8px;
@@ -123,18 +117,11 @@ async function copyText(text) {
 }
 .octop-markdown :deep(.octop-code pre) {
   margin: 0;
-  padding: 12px 16px;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: #343b46;
   overflow-x: auto;
   white-space: pre;
-  font: 13px/1.6 Consolas, "Liberation Mono", monospace;
-}
-.octop-markdown :deep(.octop-code pre code) {
-  background: transparent;
-  color: inherit;
-  font: inherit;
 }
 </style>

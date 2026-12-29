@@ -39,6 +39,7 @@ def load_config(path):
     if not isinstance(config.get("port", 8765), int) or not 1 <= config.get("port", 8765) <= 65535:
         raise ValueError("port 必须为 1–65535")
     ids = set()
+    keywords = set()
     for device in config.get("devices", []):
         device_id = device.get("id", "")
         if not DEVICE_ID.fullmatch(device_id) or device_id in ids:
@@ -51,6 +52,10 @@ def load_config(path):
             raise ValueError("设备 backend 必须为 dshow、msmf 或 any")
         if not isinstance(device.get("nameKeyword", "UVC"), str) or not device.get("nameKeyword", "UVC").strip():
             raise ValueError("设备 nameKeyword 不能为空")
+        keyword = device.get("nameKeyword", "UVC").strip().casefold()
+        if keyword in keywords:
+            raise ValueError("同一服务的各台显微镜必须配置不同的 nameKeyword")
+        keywords.add(keyword)
         for key, default, maximum in (("width", 1920, 8192), ("height", 1080, 8192),
                                       ("fps", 30, 120), ("warmup", 5, 60)):
             value = device.get(key, default)
@@ -66,7 +71,11 @@ class AcquisitionService:
         self.devices = {device["id"]: device for device in config.get("devices", [])}
         if adapters is None:
             from acquisition.adapters.uvc import UvcAdapter
-            adapters = {key: UvcAdapter(device) for key, device in self.devices.items()}
+            adapters = {
+                key: UvcAdapter(device, (peer.get("nameKeyword", "UVC")
+                                         for other, peer in self.devices.items() if other != key))
+                for key, device in self.devices.items()
+            }
         self.adapters = adapters
         # UVC drivers can share a USB bus; avoid opening devices concurrently.
         self.capture_lock = threading.Lock()

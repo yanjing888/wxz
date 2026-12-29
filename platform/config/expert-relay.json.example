@@ -1,10 +1,11 @@
 {
   "host": "expert-server.example.com",
   "username": "service-user",
-  "password": "replace-with-ssh-password",
+  "privateKeyPath": ".expert-secrets/tunnel_ed25519",
   "hostKey": "replace-with-base64-ed25519-host-key",
-  "localPort": 18089,
+  "sshPort": 22,
   "remotePort": 18089,
-  "gatewayKeyPath": "/path/to/expert-gateway/application.key",
+  "gatewayKeyFile": ".expert-secrets/gateway.key",
+  "appId": "wuxiaozhi",
   "expertId": "AI-physics-lab"
 }

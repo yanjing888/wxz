@@ -107,6 +107,7 @@
         </div>
         <p class="text-[13px] text-ink-muted mb-3">在上方问题清单基础上，AI 帮你整理学习要点与练习建议。</p>
         <div v-if="aiText" class="chat-md" v-html="renderMd(aiText)" />
+        <AiContentNotice v-if="aiText && fromDify" />
       </section>
     </template>
   </AgentWorkspace>
@@ -115,6 +116,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import AgentWorkspace from '../../components/ai/AgentWorkspace.vue'
+import AiContentNotice from '../../components/ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { aiToolApi, sessionApi } from '../../api'
 import { formatSessionTime } from '../../utils/studentFlow'
@@ -134,6 +136,7 @@ const report = ref(null)
 const loadingReport = ref(false)
 const aiLoading = ref(false)
 const aiText = ref('')
+const fromDify = ref(false)
 
 const issues = computed(() => extractRecapIssues(report.value))
 const dataEntryCount = computed(() => report.value?.dataLogEntries?.length ?? 0)
@@ -220,6 +223,7 @@ async function runAiRecap() {
       }
     })
     aiText.value = data.text || ''
+    fromDify.value = data.fromDify !== false
   } finally {
     aiLoading.value = false
   }

@@ -19,6 +19,10 @@
           <p v-if="reviewError" class="text-sm text-rose-600 mb-2">{{ reviewError }}</p>
           <p v-else-if="reviewing" class="text-sm text-ink-muted">正在生成预评…</p>
           <div v-else-if="reviewComment || reviewText" class="chat-md surface-card rounded-2xl p-5" v-html="renderMd(reviewComment || reviewText)" />
+          <AiContentNotice
+            v-if="reviewFromDify && !reviewing && !reviewError && (reviewText || reviewComment || reviewScore != null)"
+            text="该预评由 AI 生成，仅供参考，最终评分由教师确认。"
+          />
         </section>
       </div>
       <div class="p-4 border-t border-line-soft bg-surface-soft flex justify-end gap-3 shrink-0">
@@ -46,6 +50,7 @@
 
 <script setup>
 import { renderChatMarkdown } from '../../utils/markdown'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import StudentReportDocument from '../teacher/StudentReportDocument.vue'
 
 defineProps({

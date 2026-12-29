@@ -18,7 +18,8 @@
     <div class="wb-body flex-1 min-h-0 flex flex-col overflow-hidden">
       <div v-show="modelValue === 'guide'" class="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div class="wb-assistant shrink-0">
-          <AssistantPicker v-model="provider" :expert-available="octopAvailable" :disabled="loadingAssist || submittingData || uploadingImage || octopSending" />
+          <AssistantPicker v-model="provider" :expert-available="octopAvailable" :expert-unavailable-reason="octopUnavailableReason"
+            :disabled="loadingAssist || submittingData || uploadingImage || octopSending" />
           <p v-if="showingDataCheck && !archive.open" role="status" class="mt-1 text-xs text-ink-muted">
             本次读数由实验助教检查。点击物理专家可返回原对话。
           </p>
@@ -33,8 +34,10 @@
         </div>
         <RightPanel
           class="flex-1 min-h-0"
+          :inert="contextPending && !usingOctop"
           :show-header="false"
           :messages="archive.open ? archive.messages : messages"
+          :assistant-session-id="archive.open ? archive.selectedId : currentSessionId"
           :loading-assist="loadingAssist"
           :submitting-data="submittingData"
           :uploading-image="uploadingImage"
@@ -53,7 +56,7 @@
           :alternative-active="usingOctop"
           archive-browse-enabled
           :show-archived="usingOctop ? expertHistory.showArchived : archive.open"
-          :history-busy="usingOctop ? expertHistory.busy : archive.busy || historyBusy || loadingAssist || submittingData || uploadingImage"
+          :history-busy="contextPending || (usingOctop ? expertHistory.busy : archive.busy || historyBusy || loadingAssist || submittingData || uploadingImage)"
           @new-session="newConversation"
           @select-session="selectConversation"
           @toggle-archived="usingOctop ? expertPanel?.browseArchive($event) : browse($event)"
@@ -72,12 +75,17 @@
               :key="sessionId"
               ref="expertPanel"
               embedded
+              :active="usingOctop && modelValue === 'guide'"
               :lab-session-id="sessionId"
+              :collection="collection" :step-title="stepTitle"
+              :experiment-code="experimentCode"
               :step-id="stepId"
+              :context-pending="contextPending || historyBusy || submittingData"
               :experiment-name="experimentName"
               :read-only="readOnly || qaLocked"
               :student-name="studentName"
               @busy="octopSending = $event"
+              @resume-lab-session="$emit('select-session', $event)"
               @history-state="expertHistory = $event"
             />
           </template>
@@ -117,6 +125,8 @@ const props = defineProps({
   dataCount: { type: Number, default: 0 },
   sessionId: { type: Number, default: 0 },
   stepId: { type: Number, default: 0 },
+  contextPending: Boolean,
+  collection: Object,
   sessionDataRevision: { type: Number, default: 0 },
   experimentCode: { type: String, default: '' },
   experimentName: { type: String, default: '' },
@@ -152,6 +162,7 @@ const emit = defineEmits([
 ])
 
 const octopAvailable = ref(false)
+const octopUnavailableReason = ref('')
 const preferredProvider = useAssistantChoice()
 const showingDataCheck = ref(false)
 watch(() => props.sessionId, () => { showingDataCheck.value = false })
@@ -184,7 +195,9 @@ defineExpose({
   expertCaptureTarget() {
     if (!usingOctop.value) return null
     const id = expertHistory.value.currentId
-    return file => usingOctop.value && id === expertHistory.value.currentId && expertPanel.value?.addFiles([file])
+    const { sessionId, stepId } = props
+    return file => usingOctop.value && !props.contextPending && props.sessionId === sessionId && props.stepId === stepId &&
+      id === expertHistory.value.currentId && expertPanel.value?.addFiles([file])
   },
   showDataCheck() {
     if (octopSending.value) return false
@@ -197,6 +210,7 @@ onMounted(async () => {
   try {
     const { data } = await http.get('/api/ai/octop-preview')
     octopAvailable.value = data?.enabled === true && data.labEnabled !== false
+    octopUnavailableReason.value = data?.message || ''
   } catch {
     // The Octop preview endpoint is optional.
   }

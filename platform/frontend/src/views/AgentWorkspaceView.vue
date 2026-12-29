@@ -134,6 +134,7 @@ function goAgent(nextCode) {
 .title { @apply text-[18px] font-bold text-ink-strong; }
 .sub { @apply text-[12.5px] text-ink-muted mt-1; }
 .ws-body { @apply max-w-6xl w-full mx-auto; }
+.ask-head .ws-head-inner, .ask-head + .ws-body { max-width: none; }
 .state { @apply flex-1 flex items-center justify-center text-[14px] text-ink-muted py-20; }
 #physics-assistant-actions { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 760px) {

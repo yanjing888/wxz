@@ -93,7 +93,8 @@
           记录
         </button>
       </div>
-      <p class="field-hint">读数以你自己的判断为准，AI 识别仅作参考。记录后可一并送去数据体检。</p>
+      <p class="field-hint">记录后可一并送去数据体检。</p>
+      <AiContentNotice v-if="fromDify" text="读数和说明由 AI 生成，仅供参考，请对照仪器示值核实。" />
     </template>
   </AgentWorkspace>
 </template>
@@ -102,6 +103,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AgentWorkspace from '../../components/ai/AgentWorkspace.vue'
+import AiContentNotice from '../../components/ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { uploadApi } from '../../api'
 import { renderChatMarkdown } from '../../utils/markdown'

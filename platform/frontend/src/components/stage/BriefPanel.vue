@@ -36,6 +36,7 @@
         <summary>查看 AI 原始输出</summary>
         <div class="chat-md mt-3" v-html="renderMd(rawText)" />
       </details>
+      <AiContentNotice v-if="aiResult?.fromDify !== false" />
 
       <section class="next-card">
         <div class="min-w-0">
@@ -58,6 +59,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { studentExperimentApi } from '../../api'
 import { extractBriefSections, parseStructuredData } from '../../utils/aiTool'
@@ -70,7 +72,7 @@ const props = defineProps({
 })
 defineEmits(['next'])
 
-const { loading, error, invoke } = useAgentTool('pre-lab', () => props.experimentCode)
+const { loading, error, invoke, result: aiResult } = useAgentTool('pre-lab', () => props.experimentCode)
 
 const brief = ref(null)
 const rawText = ref('')

@@ -14,6 +14,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -33,24 +34,100 @@ public class AcquisitionClient {
         this.json = json;
     }
 
+    /** An explicit experiment route is mandatory, even when a default device exists. */
+    static boolean configuredFor(AppProperties.Acquisition config, String experimentCode) {
+        if (config == null || !config.isEnabled()) return false;
+        if (requiresStation(config, experimentCode)) {
+            return stations(config, experimentCode).keySet().stream()
+                    .anyMatch(id -> id != null && id > 0 && configuredFor(config, experimentCode, id));
+        }
+        return configuredFor(config, experimentCode, null);
+    }
+
+    static boolean configuredFor(AppProperties.Acquisition config, String code, Long stationId) {
+        try {
+            route(config, code, stationId);
+            return true;
+        } catch (ResponseStatusException invalidConfiguration) {
+            return false;
+        }
+    }
+
+    static boolean requiresStation(AppProperties.Acquisition config, String code) {
+        return config.getStationDevices() != null && code != null && config.getStationDevices().containsKey(code);
+    }
+
+    static Map<Long, String> stations(AppProperties.Acquisition config, String code) {
+        var routes = requiresStation(config, code) ? config.getStationDevices().get(code) : null;
+        return routes == null ? Map.of() : routes;
+    }
+
+    static boolean authenticated(AppProperties.Acquisition config, String code, Long stationId) {
+        String token = route(config, code, stationId).device().getApiToken();
+        return token != null && !token.isBlank();
+    }
+
+    // A classroom instrument cannot be shared across stations or borrowed via a legacy route.
+    private static Target route(AppProperties.Acquisition config, String code, Long stationId) {
+        boolean scoped = requiresStation(config, code);
+        if (scoped != (stationId != null) || stationId != null && stationId < 1)
+            throw unavailable("请先确认本次实验的工位");
+        var profile = scoped ? stations(config, code).get(stationId)
+                : config.getExperiments() == null || code == null ? null : config.getExperiments().get(code);
+        Target selected = target(config, profile);
+        if (config.getStationDevices() != null) {
+            for (var group : config.getStationDevices().values()) {
+                if (group == null) continue;
+                for (var entry : group.entrySet()) {
+                    if (stationId != null && stationId.equals(entry.getKey())) continue;
+                    var other = config.getDevices().get(entry.getValue());
+                    if (other == null || !other.isEnabled()) continue;
+                    if (selected.device().getDeviceId().equals(other.getDeviceId()))
+                        throw unavailable("采集设备的工位映射冲突，请联系教师");
+                    Target mapped;
+                    try { mapped = target(config, entry.getValue()); }
+                    catch (ResponseStatusException invalidRoute) { continue; }
+                    if (selected.uri().normalize().equals(mapped.uri().normalize()))
+                        throw unavailable("采集接口的工位映射冲突，请联系教师");
+                }
+            }
+        }
+        return selected;
+    }
+
+    /** Diagnostic client use only. Session requests always use the experiment overload. */
     public Map<String, Object> capturePreview() {
-        return capturePreview(null);
+        return capture(target(config, config.getDefaultDevice()), UUID.randomUUID(), false).preview();
     }
 
     public Map<String, Object> capturePreview(String experimentCode) {
+        return capture(route(config, experimentCode, null), UUID.randomUUID(), false).preview();
+    }
+
+    Map<String, Object> captureStationPreview(String code, long stationId) {
+        return capture(route(config, code, stationId), UUID.randomUUID(), false).preview();
+    }
+
+    CapturedImage captureOnce(String code, long stationId, UUID requestId) {
+        return capture(route(config, code, stationId), requestId, true);
+    }
+
+    record CapturedImage(byte[] jpeg, String fileName, Instant capturedAt, Map<String, Object> preview) {}
+
+    private record Target(AppProperties.AcquisitionDevice device, URI uri) {}
+
+    private static Target target(AppProperties.Acquisition config, String profile) {
         if (!config.isEnabled()) {
             throw unavailable("仪器采集服务未启用");
         }
-        String profile = experimentCode == null ? config.getDefaultDevice()
-                : config.getExperiments().getOrDefault(experimentCode, config.getDefaultDevice());
-        AppProperties.AcquisitionDevice device = config.getDevices().get(profile);
+        AppProperties.AcquisitionDevice device = profile == null || profile.isBlank() || config.getDevices() == null
+                ? null : config.getDevices().get(profile);
         if (device == null) throw unavailable("未配置该实验使用的采集设备，请检查 application.yml 中的设备配置");
         if (!device.isEnabled()) throw unavailable("该采集设备未启用");
         String deviceId = device.getDeviceId();
         if (deviceId == null || !deviceId.matches("[A-Za-z0-9_-]{1,64}")) {
             throw unavailable("未正确配置采集设备编号");
         }
-        String requestId = UUID.randomUUID().toString();
         try {
             String base = device.getBaseUrl() == null ? "" : device.getBaseUrl().trim().replaceAll("/+$", "");
             URI origin = URI.create(base);
@@ -64,7 +141,19 @@ public class AcquisitionClient {
             }
             URI uri = URI.create(base + path.replace("{deviceId}", deviceId));
             if (uri.getRawFragment() != null) throw unavailable("采集接口路径不能包含片段标识 #");
-            HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
+            return new Target(device, uri);
+        } catch (IllegalArgumentException e) {
+            throw unavailable("采集服务地址或路径无效");
+        }
+    }
+
+    private CapturedImage capture(Target target, UUID id, boolean automatic) {
+        var device = target.device();
+        String deviceId = device.getDeviceId();
+        String requestId = id.toString();
+        Instant startedAt = Instant.now();
+        try {
+            HttpRequest.Builder builder = HttpRequest.newBuilder(target.uri())
                     .timeout(Duration.ofMillis(Math.max(1, device.getCaptureTimeoutMs())))
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
@@ -98,7 +187,11 @@ public class AcquisitionClient {
                     || !"image/jpeg".equals(result.path("contentType").asText())) {
                 throw unavailable("采集服务返回的数据与本次请求不匹配");
             }
-            OffsetDateTime.parse(result.path("capturedAt").asText());
+            Instant capturedAt = OffsetDateTime.parse(result.path("capturedAt").asText()).toInstant();
+            if (automatic && (capturedAt.isBefore(startedAt.minusSeconds(5))
+                    || capturedAt.isAfter(Instant.now().plusSeconds(5)))) {
+                throw unavailable("采集端返回的图像时间异常");
+            }
             String encoded = result.path("dataBase64").asText();
             if (encoded.length() > 16 * 1024 * 1024) throw unavailable("采集图像超过 12MB");
             byte[] image = Base64.getDecoder().decode(encoded);
@@ -110,11 +203,13 @@ public class AcquisitionClient {
                     || decoded.getHeight() != result.path("height").asInt()) {
                 throw unavailable("采集图像尺寸与结果不一致");
             }
+            String name = "capture-" + requestId + ".jpg";
+            if (automatic) return new CapturedImage(image, name, capturedAt, Map.of());
             Map<String, Object> body = new LinkedHashMap<>();
             // Preview is held by the browser only. Persisting the image is a
             // separate action performed when the student sends the question.
             body.put("previewDataUrl", "data:image/jpeg;base64," + encoded);
-            body.put("fileName", "capture-" + requestId + ".jpg");
+            body.put("fileName", name);
             body.put("label", device.getLabel());
             body.put("width", decoded.getWidth());
             body.put("height", decoded.getHeight());
@@ -122,7 +217,7 @@ public class AcquisitionClient {
             body.put("deviceId", deviceId);
             body.put("requestId", requestId);
             body.put("capturedAt", result.path("capturedAt").asText());
-            return body;
+            return new CapturedImage(image, name, capturedAt, body);
         } catch (ResponseStatusException e) {
             throw e;
         } catch (InterruptedException e) {

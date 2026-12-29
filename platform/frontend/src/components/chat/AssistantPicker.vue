@@ -7,6 +7,7 @@
       class="assistant-option"
       :class="{ 'assistant-option--active': modelValue === assistant.value }"
       :aria-pressed="modelValue === assistant.value"
+      :title="assistant.value === 'octop' && !expertAvailable ? expertUnavailableReason : undefined"
       :disabled="disabled || (assistant.value === 'octop' && !expertAvailable)"
       @click="$emit('update:modelValue', assistant.value)"
     >
@@ -24,7 +25,13 @@
 </template>
 
 <script setup>
-defineProps({ modelValue: { type: String, default: 'dify' }, disabled: Boolean, expanded: Boolean, expertAvailable: { type: Boolean, default: true } })
+defineProps({
+  modelValue: { type: String, default: 'dify' },
+  disabled: Boolean,
+  expanded: Boolean,
+  expertAvailable: { type: Boolean, default: true },
+  expertUnavailableReason: String
+})
 defineEmits(['update:modelValue'])
 const assistants = [
   { value: 'dify', name: '实验助教', description: '实验步骤与操作答疑' },
