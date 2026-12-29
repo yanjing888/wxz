@@ -53,6 +53,7 @@
     <template v-if="answer" #result>
       <h3 class="result-title">解题思路</h3>
       <div class="chat-md" v-html="renderMd(answer)" />
+      <AiContentNotice v-if="generated" />
       <div class="answer-box">
         <label class="field-label">我的作答</label>
         <textarea
@@ -72,6 +73,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { renderChatMarkdown } from '../../utils/markdown'
 
@@ -87,6 +89,7 @@ const question = ref('')
 const myThought = ref('')
 const myAnswer = ref('')
 const answer = ref('')
+const generated = ref(false)
 const historyItems = ref([])
 
 const storageKey = computed(() => (props.experimentCode ? `wxz_think_${props.experimentCode}` : ''))
@@ -120,7 +123,8 @@ async function ask() {
       studentThought: myThought.value.trim()
     })
     answer.value = data.text || ''
-    const entry = { question: question.value.trim(), answer: answer.value, myAnswer: myAnswer.value }
+    generated.value = data.fromDify !== false
+    const entry = { question: question.value.trim(), answer: answer.value, myAnswer: myAnswer.value, generated: generated.value }
     historyItems.value = [entry, ...historyItems.value.filter((i) => i.question !== entry.question)]
     persistHistory()
   } catch {
@@ -131,6 +135,7 @@ async function ask() {
 function restore(item) {
   question.value = item.question
   answer.value = item.answer
+  generated.value = item.generated !== false
   myAnswer.value = item.myAnswer || ''
 }
 

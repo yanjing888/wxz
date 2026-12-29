@@ -6,16 +6,18 @@ import com.wuxiaozhi.entity.EnvCheckLog;
 import com.wuxiaozhi.entity.LabSession;
 import com.wuxiaozhi.dto.device.DeviceStatusDto;
 import com.wuxiaozhi.service.DeviceAcquisitionService;
+import com.wuxiaozhi.service.ExpertCaptureService;
 import com.wuxiaozhi.service.LabSessionService;
 import com.wuxiaozhi.service.ReportService;
 import com.wuxiaozhi.service.StudentExperimentService;
-import com.wuxiaozhi.service.AcquisitionClient;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.net.URLEncoder;
@@ -30,20 +32,20 @@ public class SessionController {
     private final LabSessionService labSessionService;
     private final DeviceAcquisitionService deviceAcquisitionService;
     private final ReportService reportService;
-    private final AcquisitionClient acquisitionClient;
+    private final ExpertCaptureService captures;
     private final StudentExperimentService studentExperimentService;
     private final com.wuxiaozhi.service.WorkstationService workstations;
 
     public SessionController(LabSessionService labSessionService,
                              DeviceAcquisitionService deviceAcquisitionService,
                              ReportService reportService,
-                             AcquisitionClient acquisitionClient,
+                             ExpertCaptureService captures,
                              StudentExperimentService studentExperimentService,
                              com.wuxiaozhi.service.WorkstationService workstations) {
         this.labSessionService = labSessionService;
         this.deviceAcquisitionService = deviceAcquisitionService;
         this.reportService = reportService;
-        this.acquisitionClient = acquisitionClient;
+        this.captures = captures;
         this.studentExperimentService = studentExperimentService;
         this.workstations = workstations;
     }
@@ -176,10 +178,22 @@ public class SessionController {
         return deviceAcquisitionService.snapshot(sessionId, stepId);
     }
 
+    @GetMapping("/{sessionId:\\d+}/collection")
+    public ResponseEntity<ExpertCaptureService.CollectionView> collection(@PathVariable Long sessionId,
+            @RequestParam(required = false) Integer stepId, Authentication authentication) {
+        if (stepId == null || stepId < 1)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请提供当前实验步骤 stepId");
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(captures.collection(sessionId, currentUserId(authentication), stepId));
+    }
+
     @PostMapping("/{sessionId:\\d+}/ccd-capture")
-    public Map<String, Object> ccdCapture(@PathVariable Long sessionId, Authentication authentication) {
-        var session = labSessionService.getSession(sessionId, currentUserId(authentication));
-        return acquisitionClient.capturePreview(session.getExperimentCode());
+    public Map<String, Object> ccdCapture(@PathVariable Long sessionId, @RequestParam(required = false) Integer stepId,
+                                          Authentication authentication) {
+        if (stepId == null || stepId < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请提供当前实验步骤 stepId");
+        }
+        return captures.manualPreview(sessionId, currentUserId(authentication), stepId);
     }
 
     @PostMapping("/{sessionId:\\d+}/assist")

@@ -1,14 +1,15 @@
 <template>
   <StagePanel layout="chat" :title="title" :desc="usingOctop ? '' : desc" :actions-target="actionsTarget">
     <template #actions>
-      <AssistantPicker v-if="explore" v-model="provider" class="ask-picker" :expert-available="octopAvailable" :disabled="historyBusy || octopSending" />
+      <AssistantPicker v-if="explore" v-model="provider" class="ask-picker" :expert-available="octopAvailable"
+        :expert-unavailable-reason="octopUnavailableReason" :disabled="historyBusy || octopSending" />
       <button v-if="!usingOctop" :disabled="historyBusy" type="button" class="btn-ghost shrink-0 px-3 py-1.5 rounded-lg text-[13px] font-semibold" @click="startNewConversation">
         新对话
       </button>
     </template>
 
     <OctopTutorPanel v-show="usingOctop" v-if="explore && octopAvailable" :student-name="auth.displayName || auth.username"
-      :experiment-name="experimentName"
+      :key="experimentCode" :experiment-code="experimentCode" :experiment-name="experimentName"
       @busy="octopSending = $event" />
     <div v-if="!usingOctop && bootError" class="flex-1 flex items-center justify-center px-6">
       <p class="text-sm text-rose-600">{{ bootError }} <button type="button" class="underline" @click="bootstrap">重试</button></p>
@@ -61,12 +62,14 @@
         @stop="stopGeneration"
       />
     </div>
+    <AiContentNotice />
   </StagePanel>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import AssistantPicker from '../chat/AssistantPicker.vue'
 import OctopTutorPanel from './OctopTutorPanel.vue'
 import AssistantWelcome from '../chat/AssistantWelcome.vue'
@@ -99,6 +102,7 @@ const sending = ref(false)
 const bootError = ref('')
 const assistAbort = ref(null)
 const octopAvailable = ref(false)
+const octopUnavailableReason = ref('')
 const provider = useAssistantChoice()
 const octopSending = ref(false)
 const explore = computed(() => props.toolCode === 'explore')
@@ -134,6 +138,7 @@ onMounted(async () => {
   try {
     const { data } = await http.get('/api/ai/octop-preview')
     octopAvailable.value = data?.enabled === true
+    octopUnavailableReason.value = data?.message || ''
   } catch { /* The assistant still works without a configured expert. */ }
   if (!octopAvailable.value && provider.value === 'octop') provider.value = 'dify'
 })

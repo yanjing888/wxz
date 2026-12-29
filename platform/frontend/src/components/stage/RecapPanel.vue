@@ -38,6 +38,8 @@
           <span class="success-icon">✓</span>
           <p>本次实验未发现明显操作或数据校验问题，表现良好。</p>
         </div>
+        <AiContentNotice v-if="report.corrections?.length"
+          text="纠错记录可能包含 AI 生成的建议，请结合实验实际核实。" />
       </section>
 
       <section v-if="report.dataLogEntries?.length" class="panel">
@@ -76,6 +78,7 @@
           基于本次纠错与数据记录，分析薄弱点与改进建议。
         </p>
         <div v-if="aiText" class="chat-md" v-html="renderMd(aiText)" />
+        <AiContentNotice v-if="aiText && generated" text="复盘建议由 AI 生成，仅供参考，请对照实验记录核实。" />
       </section>
     </template>
   </StagePanel>
@@ -84,6 +87,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { aiToolApi, sessionApi } from '../../api'
 import { renderChatMarkdown } from '../../utils/markdown'
 import { extractRecapIssues } from '../../utils/sessionReport'
@@ -98,6 +102,7 @@ const report = ref(null)
 const loadingReport = ref(false)
 const aiLoading = ref(false)
 const aiText = ref('')
+const generated = ref(false)
 
 const issues = computed(() => extractRecapIssues(report.value))
 const dataEntryCount = computed(() => report.value?.dataLogEntries?.length ?? 0)
@@ -162,6 +167,7 @@ async function runAiRecap() {
       }
     })
     aiText.value = data.text || ''
+    generated.value = data.fromDify !== false
   } finally {
     aiLoading.value = false
   }

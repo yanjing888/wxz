@@ -34,7 +34,7 @@
         :style="workspaceColumns"
       >
       <!-- 左：连续工作区 -->
-      <aside class="min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
+      <aside class="min-w-0 min-h-0 h-full flex flex-col overflow-hidden" :inert="labContextPending || labSessionMismatch">
         <!-- 收起状态：窄条 -->
         <div v-if="stepPanelCollapsed" class="step-collapsed-bar flex flex-col items-center gap-3 py-4 px-2 h-full">
           <button
@@ -66,16 +66,25 @@
             @collapse="stepPanelCollapsed = true"
           />
           <div class="workzone-divider" />
+          <div v-if="currentCollection?.requiresStation" class="flex items-center gap-2 px-5 py-2 text-xs text-ink-muted">
+            <span class="flex-1" role="status">{{ currentCollection.autoCaptureReason }}</span>
+            <button type="button" class="shrink-0 text-blue-700 hover:underline"
+                    :disabled="checkingCollection" @click="refreshCollection()">
+              {{ checkingCollection ? '核对中…' : '刷新工位' }}
+            </button>
+          </div>
           <DeviceReadBar
+            v-if="lab.canCaptureCcdImage && currentCollection?.ccdCapture"
             :busy="lab.deviceReadBusy || lab.ccdCaptureBusy"
-            :disabled="labQaLocked"
-            :data-ready="lab.composerDataReady"
+            :disabled="labQaLocked || labContextPending || labSessionMismatch"
             @ccd-capture="onCaptureCcdImage"
           />
+          <p v-if="lab.useDeviceData" class="px-5 py-2 text-xs text-ink-muted">
+            本步为仪器模拟演示，模拟值不能保存为实测数据。
+          </p>
           <DataCollectionSection
             v-if="lab.hasDataPanel"
             :open="lab.dataPanelOpen"
-            :mode="lab.useDeviceData ? 'device' : 'manual'"
             @toggle="lab.toggleDataPanel()"
           >
             <DataCollectionPanel
@@ -109,13 +118,19 @@
 
       <!-- 右：物小智与本次数据 -->
       <section class="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
+        <p v-if="labSessionMismatch" role="status" class="m-auto text-sm text-ink-muted">
+          {{ lab.switchingExperiment ? '正在切换实验…' : '当前会话与所选实验不一致，请刷新实验台。' }}
+        </p>
         <LabWorkbench
+          v-else
           ref="workbench"
           v-model="workbenchTab"
           :data-count="sessionDataCount"
           :session-data-revision="lab.sessionDataRevision"
           :session-id="lab.session?.id || 0"
           :step-id="lab.activeStep"
+          :collection="currentCollection"
+          :context-pending="labContextPending"
           :experiment-code="lab.experiment?.code || ''"
           :experiment-name="lab.experiment?.name || ''"
           :step-title="lab.stepConfig?.title || ''"
@@ -217,6 +232,7 @@ import AppConfirmDialog from '../components/modals/AppConfirmDialog.vue'
 import { rememberVisit } from '../utils/experimentFlow'
 import { labEntryBlockedRoute } from '../utils/prepSimulation'
 import { studentFileApi, studentExperimentApi } from '../api'
+import http from '../api/http'
 
 const processState = ref(null)
 const finishHint = computed(() => {
@@ -246,6 +262,7 @@ const router = useRouter()
 const queryExperimentCode = computed(() => String(route.query.exp || '').trim())
 
 const currentExperimentCode = computed(() => lab.experiment?.code || queryExperimentCode.value)
+const fileCount = ref(0)
 
 watch(currentExperimentCode, (code) => {
   if (code) rememberVisit(code, 'lab')
@@ -291,12 +308,11 @@ const workspaceLeftWidth = ref(readStoredWorkspaceWidth())
 const workbenchTab = ref('guide')
 const workbench = ref(null)
 const stepPanelCollapsed = ref(false)
-const fileCount = ref(0)
 const dataFormValues = ref({})
 let viewActive = true
 
 watch(
-  () => lab.activeStep,
+  [() => lab.session?.id, () => lab.activeStep],
   () => {
     dataFormValues.value = {}
     lab.dataSubmitErrors = []
@@ -329,6 +345,70 @@ const workspaceColumns = computed(() => ({
 }))
 
 const labQaLocked = computed(() => lab.labQaLocked)
+const switchingSession = ref(false)
+const labContextPending = computed(() => lab.switchingStep || lab.switchingExperiment || switchingSession.value)
+const labSessionMismatch = computed(() => !!lab.session?.id && lab.session.experimentCode !== lab.experiment?.code)
+
+// The experiment catalog only tells us whether this step can use an instrument in principle.
+// Always obtain the current teacher binding from this student's active session before offering capture.
+const collectionKey = computed(() => !booting.value && !labQaLocked.value && !labContextPending.value
+  && !labSessionMismatch.value && lab.session?.status === 'ACTIVE' && lab.canCaptureCcdImage
+  ? [lab.session.id, lab.experiment.code, lab.activeStep].join('/') : '')
+const sessionCollection = ref(null)
+const checkingCollection = ref(false)
+const currentCollection = computed(() => {
+  const step = lab.stepConfig?.collection
+  if (!step) return null
+  const live = collectionKey.value ? sessionCollection.value : null
+  return {
+    ...step,
+    ccdCapture: live?.ccdCapture === true,
+    requiresStation: live?.requiresStation === true,
+    autoCapture: live?.autoCapture === true && live.ccdCapture === true && !!live.stationRevision,
+    autoCaptureReason: live?.autoCaptureReason || '',
+    stationRevision: live?.stationRevision || ''
+  }
+})
+let collectionRequest = null
+let collectionTimer = null
+
+function stopCollectionCheck() {
+  clearTimeout(collectionTimer)
+  collectionRequest?.abort()
+  collectionRequest = null
+  checkingCollection.value = false
+  sessionCollection.value = null
+}
+
+async function refreshCollection() {
+  const key = collectionKey.value
+  if (!key || !viewActive || document.hidden || checkingCollection.value) return
+  clearTimeout(collectionTimer)
+  const request = new AbortController()
+  collectionRequest = request
+  checkingCollection.value = true
+  try {
+    const { data } = await http.get(`/api/sessions/${lab.session.id}/collection`, {
+      params: { stepId: lab.activeStep }, signal: request.signal
+    })
+    if (collectionRequest === request && collectionKey.value === key) sessionCollection.value = data
+  } catch {
+    if (collectionRequest === request && collectionKey.value === key) {
+      sessionCollection.value = { requiresStation: true, autoCaptureReason: '暂时无法核对仪器，请刷新后重试' }
+    }
+  } finally {
+    if (collectionRequest === request) {
+      checkingCollection.value = false
+      collectionRequest = null
+      if (sessionCollection.value?.requiresStation) collectionTimer = setTimeout(refreshCollection, 30000)
+    }
+  }
+}
+
+watch(collectionKey, () => {
+  stopCollectionCheck()
+  refreshCollection()
+}, { flush: 'sync' })
 
 async function refreshFileCount() {
   const code = lab.experiment?.code || queryExperimentCode.value
@@ -448,9 +528,11 @@ function onGlobalAppAlert(event) {
 
 async function onVisibilityChange() {
   if (document.hidden) {
+    stopCollectionCheck()
     lab.stopDifyStatusTimer()
     return
   }
+  refreshCollection()
   await lab.loadDifyStatus({ silent: true })
   lab.startDifyStatusTimer()
 }
@@ -500,6 +582,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   viewActive = false
+  stopCollectionCheck()
   lab.stopAssist()
   lab.clearComposerImage()
   window.removeEventListener('wxz-app-alert', onGlobalAppAlert)
@@ -551,7 +634,7 @@ async function onCaptureCcdImage() {
       await showAppAlert('未添加 CCD 照片', '请确认专家对话已就绪、附件未超出限制，再重新拍摄。')
     }
   } catch (e) {
-    await showAppAlert('数据采集失败', e.response?.data?.message || e.message || '电子显微镜未连接或无法成像，请检查 USB 后重试')
+    await showAppAlert('仪器拍照失败', e.response?.data?.message || e.message || '请检查相机连接，也可手动添加照片。')
   }
 }
 
@@ -573,18 +656,25 @@ async function onSaveOfficialData(values) {
     await showAppAlert('实验已结束', '结束实验后不能再保存数据，仅可查看历史记录。')
     return
   }
+  const { activeStep, session } = lab
   const ok = await lab.submitStepData(values, { officialData: true, runCorrection: false, fromDevice: false })
-  if (ok) {
+  if (ok && lab.activeStep === activeStep && lab.session?.id === session?.id) {
     dataFormValues.value = {}
   }
 }
 
 async function onSelectSession(item) {
-  await lab.resumeSession(item)
-  if (item.status === 'ACTIVE' && !lab.labQaLocked) {
-    lab.startEnvTimer()
-  } else {
-    lab.stopEnvTimer()
+  if (!item?.id || labContextPending.value) return
+  switchingSession.value = true
+  try {
+    // The history list may predate the last step change.
+    if (!await lab.resumeSession(item.id)) throw new Error('该实验会话已归档，请先恢复。')
+    if (lab.session?.status === 'ACTIVE' && !lab.labQaLocked) lab.startEnvTimer()
+    else lab.stopEnvTimer()
+  } catch (e) {
+    await showAppAlert('无法切换实验会话', e.response?.data?.message || e.message || '请稍后重试')
+  } finally {
+    switchingSession.value = false
   }
 }
 

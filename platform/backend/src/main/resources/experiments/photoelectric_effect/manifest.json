@@ -111,6 +111,16 @@
           "type": "text",
           "required": true,
           "photoAssist": false
+        },
+        {
+          "key": "cutoff_wavelength_nm",
+          "label": "本行截止电压对应的波长",
+          "type": "number",
+          "unit": "nm",
+          "required": false,
+          "photoAssist": false,
+          "placeholder": "选填。如需拟合，请逐行记录对应的波长",
+          "min": 1e-06
         }
       ]
     },

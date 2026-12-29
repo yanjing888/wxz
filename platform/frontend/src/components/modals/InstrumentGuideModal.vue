@@ -50,7 +50,10 @@
           {{ error }}
           <button type="button" class="block mt-3 text-brand-600 font-semibold hover:underline" @click="loadGuide">重试</button>
         </div>
-        <div v-else class="chat-md guide-content" v-html="renderMd(content)" />
+        <template v-else>
+          <div class="chat-md guide-content" v-html="renderMd(content)" />
+          <AiContentNotice v-if="fromDify" />
+        </template>
       </div>
 
       <div class="p-4 border-t border-line-soft bg-surface-soft flex justify-end shrink-0">
@@ -65,6 +68,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { aiToolApi } from '../../api'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { renderChatMarkdown } from '../../utils/markdown'
 
 const DEVICE_LABELS = {
@@ -91,6 +95,7 @@ defineEmits(['close'])
 const loading = ref(false)
 const error = ref('')
 const content = ref('')
+const fromDify = ref(false)
 
 const deviceLabel = computed(() => DEVICE_LABELS[props.deviceType] || (props.deviceType ? props.deviceType : ''))
 
@@ -126,6 +131,7 @@ async function loadGuide() {
       }
     })
     content.value = data?.text || '暂无仪器要点，请参考本步骤教程或询问右侧 AI 助手。'
+    fromDify.value = !!data?.text && data.fromDify !== false
   } catch (e) {
     error.value = e.response?.data?.message || e.message || '加载失败，请稍后重试'
   } finally {

@@ -312,6 +312,9 @@ Windows 启动脚本在 Node 22 及以上使用 `--no-maglev`，规避本机 Win
 
 ## 维护文档
 
+- [物理专家、实验步骤与读数隔离](docs/expert-assistant.md)
+- [多平台专家网关接入与迁移](expert-gateway/README.md)
+
 - [教学班、实验任务与报告流程](docs/teaching-workflow.md)
 - [实验室部署与工位巡视](docs/lab-deployment.md)
 - [学生学习与教师统计](docs/learning.md)

@@ -43,6 +43,18 @@ public class PhysicsLabService {
     public record Detail(@JsonUnwrapped Summary summary, JsonNode result) {}
     public record History(List<Summary> attempts, Detail active) {}
 
+    /** Resolve the active attempt on the server. Never send raw event logs, spectra, grades or identifiers. */
+    public String mentorProgress(Long userId, String code, String attemptId, boolean includeProgress) {
+        var current = attempts.findTopByAssignmentIdOrderByAttemptNoDesc(assignment(userId, code).getId())
+                .filter(row -> userId.equals(row.userId()) && code.equals(row.experimentCode()) && attemptId.equals(row.id())
+                        && row.status() != Status.SUBMITTED)
+                .orElseThrow(() -> new ResponseStatusException(CONFLICT, "当前仿真轮次已变化，请刷新后重试"));
+        if (!includeProgress) return "";
+        var saved = summary(current);
+        return "\n本轮仿真摘要（仅本轮已同步的计数，不能据此推测步号或结果）\n必做项完成 "
+                + saved.completedSteps() + "/" + saved.totalSteps() + "，记录数 " + saved.recordCount() + "。";
+    }
+
     /** The task list only needs the most recent header, never a student's raw spectra. */
     java.util.Optional<Summary> latest(Long assignmentId) {
         return attempts.findTopByAssignmentIdOrderByAttemptNoDesc(assignmentId).map(this::summary);

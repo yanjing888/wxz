@@ -7,7 +7,8 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 try {
   const { default: Picker } = await server.ssrLoadModule('/src/components/chat/AssistantPicker.vue')
   const render = props => renderToString(createSSRApp({ render: () => h(Picker, props) }))
-  const offline = await render({ modelValue: 'dify', expertAvailable: false })
+  const offline = await render({ modelValue: 'dify', expertAvailable: false, expertUnavailableReason: '未配置 expertId' })
+  assert.equal(offline.match(/title="未配置 expertId"/g)?.length, 1)
   assert(offline.includes('实验助教') && offline.includes('物理专家'), 'Both assistants remain visible without expert configuration')
   assert.equal((offline.match(/<button/g) || []).length, 2, 'Rename the existing expert without creating another entry')
   assert(offline.includes('暂不可用'))

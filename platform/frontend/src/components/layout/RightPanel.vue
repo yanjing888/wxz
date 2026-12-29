@@ -162,6 +162,7 @@
       </p>
       <ChatBox
         v-else
+        :key="assistantSessionId"
         :messages="chatMessages"
         :enable-feedback="!viewingArchive"
         :loading="loadingAssist || submittingData"
@@ -189,6 +190,7 @@
       <div v-show="alternativeActive" class="flex-1 min-h-0 flex flex-col overflow-hidden">
         <slot name="alternative" />
       </div>
+      <AiContentNotice />
     </div>
   </section>
 </template>
@@ -198,6 +200,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import ChatBox from '../chat/ChatBox.vue'
 import Composer from '../chat/Composer.vue'
 import AssistantWelcome from '../chat/AssistantWelcome.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 
 const HISTORY_WIDTH_KEY = 'wxz_history_panel_width'
 const MIN_HISTORY_WIDTH = 150
@@ -230,6 +233,7 @@ const props = defineProps({
   qaLocked: { type: Boolean, default: false },
   sessionHistory: { type: Array, default: () => [] },
   currentSessionId: { type: [Number, String], default: 0 },
+  assistantSessionId: [Number, String],
   historyBusy: { type: Boolean, default: false },
   historyArchiveEnabled: { type: Boolean, default: true },
   archiveBrowseEnabled: { type: Boolean, default: false },

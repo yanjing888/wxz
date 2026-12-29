@@ -83,6 +83,7 @@
           本地体检只看数据本身。点击后 AI 会结合本实验的典型量级与常见错误，判断这组数据在物理上是否说得通。
         </p>
         <div v-if="aiText" class="chat-md" v-html="renderMd(aiText)" />
+        <AiContentNotice v-if="aiText && aiResult?.fromDify !== false" />
       </div>
 
       <div v-if="showNextActions" class="next-row">
@@ -100,6 +101,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { checkDataHealth, parseNumbers } from '../../utils/physicsCalc'
 import { numericColumns } from '../../utils/dataTable'
@@ -113,7 +115,7 @@ const props = defineProps({
 })
 defineEmits(['go'])
 
-const { loading, error, invoke } = useAgentTool('data-doctor', () => props.experimentCode)
+const { loading, error, invoke, result: aiResult } = useAgentTool('data-doctor', () => props.experimentCode)
 
 const dataText = ref('')
 const precision = ref('')

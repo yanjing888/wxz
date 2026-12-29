@@ -103,6 +103,10 @@
           </div>
         </aside>
       </div>
+      <AiContentNotice
+        v-if="sessionId"
+        text="AI 生成或润色的段落和检查建议仅供参考，请对照原始实验记录核实。"
+      />
     </div>
   </AiToolShell>
 </template>
@@ -111,6 +115,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AiToolShell from '../../components/ai/AiToolShell.vue'
+import AiContentNotice from '../../components/ai/AiContentNotice.vue'
 import { aiToolApi, sessionApi } from '../../api'
 import { formatSessionTime } from '../../utils/studentFlow'
 import { renderChatMarkdown } from '../../utils/markdown'

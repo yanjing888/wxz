@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport :to="anchor.closest?.('dialog[open]') || 'body'">
     <div ref="popup" class="expert-popup" :class="{ below }" :style="position" role="dialog" :aria-label="label">
       <div class="popup-body"><slot /></div>
     </div>
@@ -12,6 +12,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 const props = defineProps({
   anchor: { type: Object, required: true },
   label: { type: String, required: true },
+  alignEnd: Boolean,
   width: { type: Number, default: 284 }
 })
 const emit = defineEmits(['close'])
@@ -31,7 +32,7 @@ function align() {
   const available = (view?.width || document.documentElement.clientWidth) - 20
   const width = Math.min(available, props.width)
   const center = rect.left + rect.width / 2
-  const left = Math.max(x, Math.min(center - 22, x + available - width))
+  const left = Math.max(x, Math.min(center - (props.alignEnd ? width - 22 : 22), x + available - width))
   const aboveSpace = rect.top - top - 12
   const belowSpace = bottom - rect.bottom - 12
   below.value = aboveSpace < 220 && belowSpace > aboveSpace

@@ -78,8 +78,9 @@ def dshow_camera_names():
     try:
         from pygrabber.dshow_graph import FilterGraph
 
-        names = [name.strip() for name in FilterGraph().get_input_devices() if str(name).strip()]
-        if not names:
+        # Keep unnamed entries: removing one would shift every subsequent DirectShow index.
+        names = [str(name or "").strip() for name in FilterGraph().get_input_devices()]
+        if not any(names):
             raise RuntimeError("未检测到任何 DirectShow 视频输入设备")
         return names
     except RuntimeError:
@@ -98,27 +99,26 @@ def is_builtin_camera(name):
     return any(hint in lower for hint in BUILTIN_NAME_HINTS)
 
 
+def _select_microscope(config, params, names):
+    keyword = str_param(params, "name_keyword", config.name_keyword).strip().casefold()
+    matches = [(i, name) for i, name in enumerate(names)
+               if keyword and not is_builtin_camera(name) and keyword in name.casefold()]
+    if not matches:
+        raise RuntimeError("未检测到对应的电子显微镜，请检查 USB 连接和设备名称设置")
+    if len(matches) > 1:
+        raise RuntimeError("匹配到多台显微镜，无法确认工位，请为各仪器设置唯一名称关键字或分机部署")
+    index, name = matches[0]
+    if any(other in name.casefold() for other in getattr(config, "other_keywords", ())):
+        raise RuntimeError("同一台显微镜匹配多个设备配置，请核对各工位名称关键字")
+    # Device ordering for other OpenCV backends may differ from DirectShow enumeration.
+    if len(names) > 1 and str_param(params, "backend", getattr(config, "backend", "dshow")) != "dshow":
+        raise RuntimeError("检测到多个视频设备，请使用 dshow 后端以核对仪器编号")
+    return index, name
+
+
 def find_microscope(config, params):
-    """
-    严格模式：只认电子显微镜（设备名包含关键字，如 UVC Camera）。
-    没有显微镜就报错，绝不回退到内置/FHD 摄像头。
-    """
-    keyword = str_param(params, "name_keyword", config.name_keyword) or "UVC"
-    keyword_lower = keyword.lower()
-    names = dshow_camera_names()
-
-    for index, name in enumerate(names):
-        if is_builtin_camera(name):
-            continue
-        if keyword_lower in name.lower():
-            return index, name
-
-    detected = "、".join(names)
-    raise RuntimeError(
-        f"未检测到电子显微镜（设备名需包含「{keyword}」）。"
-        f"当前仅有：{detected}。"
-        f"请连接显微镜 USB，并关闭占用相机的其他软件。"
-    )
+    """Only a unique, unambiguous external camera may be selected."""
+    return _select_microscope(config, params, dshow_camera_names())
 
 
 def describe_cameras(config, params):
@@ -126,14 +126,13 @@ def describe_cameras(config, params):
     keyword_lower = keyword.lower()
     names = dshow_camera_names()
     cameras = []
-    microscope_index = None
-    microscope_name = None
+    try:
+        microscope_index, microscope_name = _select_microscope(config, params, names)
+    except RuntimeError:
+        microscope_index, microscope_name = None, None
     for index, name in enumerate(names):
         builtin = is_builtin_camera(name)
         is_microscope = (not builtin) and keyword_lower in name.lower()
-        if is_microscope:
-            microscope_index = index
-            microscope_name = name
         cameras.append(
             {
                 "index": index,
@@ -164,12 +163,11 @@ def capture_frame(config, params):
     backend = BACKENDS.get(backend_name, BACKENDS["dshow"])
 
     cap = cv2.VideoCapture(index, backend)
-    if not cap.isOpened():
-        raise RuntimeError(
-            f"电子显微镜「{camera_name}」无法打开，可能被其他软件占用（index={index}）"
-        )
-
     try:
+        if not cap.isOpened():
+            raise RuntimeError("电子显微镜无法打开，可能被其他软件占用")
+        if find_microscope(config, params) != (index, camera_name):
+            raise RuntimeError("相机连接发生变化，请重新核对工位后拍摄")
         if width:
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         if height:
@@ -201,11 +199,12 @@ def capture_frame(config, params):
 
 
 class UvcAdapter:
-    def __init__(self, device):
+    def __init__(self, device, other_keywords=()):
         self.config = SimpleNamespace(
             backend=device.get("backend", "dshow"), width=int(device.get("width", 1920)),
             height=int(device.get("height", 1080)), fps=int(device.get("fps", 30)),
-            warmup=int(device.get("warmup", 5)), name_keyword=device.get("nameKeyword", "UVC"))
+            warmup=int(device.get("warmup", 5)), name_keyword=device.get("nameKeyword", "UVC"),
+            other_keywords=tuple(k.strip().casefold() for k in other_keywords))
 
     def status(self):
         try:

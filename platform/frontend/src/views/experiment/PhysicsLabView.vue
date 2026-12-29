@@ -11,6 +11,7 @@
       <div class="actions">
         <span v-if="active && active.totalSteps" class="steps">必做项 {{ active.completedSteps }}/{{ active.totalSteps }}</span>
         <span v-if="active" class="sync-state" role="status">{{ syncText }}</span>
+        <button v-if="active && mentorAvailable" type="button" @click="openMentor">物理专家</button>
         <button v-if="active && attempts.length" class="history" type="button" @click="history.showModal()">历史成绩</button>
         <span class="user">{{ auth.displayName || auth.username }}</span>
       </div>
@@ -26,6 +27,14 @@
     <iframe v-if="active" ref="frame" :key="active.id" :src="source" :title="title"
       :inert="blocked" :class="{ blocked }" allow="fullscreen" />
     <PhysicsLabResults v-else-if="attempts.length" :attempts="attempts" :busy="starting" @start="start" />
+    <dialog v-if="active && mentorAvailable" ref="mentor" class="mentor" aria-label="仿真实验导师"
+      @click.self="mentor.close()" @close="mentorOpen = false">
+      <div class="mentor-body">
+        <div class="mentor-heading"><strong>仿真实验导师</strong><button type="button" @click="mentor.close()">返回仿真</button></div>
+        <OctopTutorPanel :key="active.id" :active="mentorOpen" :experiment-code="code" :experiment-name="title"
+          :attempt-id="active.id" :student-name="auth.displayName || auth.username" />
+      </div>
+    </dialog>
     <dialog ref="history" aria-label="历史成绩" @click.self="history.close()">
       <PhysicsLabResults v-if="active && attempts.length" :attempts="attempts" reviewing @close="history.close()" />
     </dialog>
@@ -41,6 +50,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useTaskStore } from '../../stores/tasks'
 import { createPhysicsLabSync } from '../../utils/physicsLabSync'
 import PhysicsLabResults from './PhysicsLabResults.vue'
+import OctopTutorPanel from '../../components/stage/OctopTutorPanel.vue'
 
 const props = defineProps({ code: { type: String, required: true } })
 // StudentLayout keys this view by experiment. Never reuse an attempt across routes.
@@ -50,6 +60,12 @@ const userId = String(auth.userId)
 const endpoint = '/api/student/experiments/' + encodeURIComponent(code) + '/physics-lab'
 const title = ref('仿真实验'), source = ref('')
 const frame = ref(null), history = ref(null)
+const mentor = ref(null), mentorAvailable = ref(false)
+const mentorOpen = ref(false)
+function openMentor() {
+  mentor.value.showModal()
+  mentorOpen.value = true
+}
 const loading = ref(true), starting = ref(false), error = ref(''), status = ref('')
 const active = shallowRef(null), attempts = shallowRef([])
 const conflict = shallowRef(null)
@@ -178,6 +194,7 @@ async function leave() {
 onBeforeRouteLeave(leave)
 onBeforeRouteUpdate(to => to.params.code === code || leave())
 onMounted(() => {
+  http.get('/api/ai/octop-preview').then(({ data }) => { mentorAvailable.value = !!data?.enabled }).catch(() => {})
   window.addEventListener('message', receive)
   window.addEventListener('online', retry)
   window.addEventListener('storage', changedAccount)
@@ -197,6 +214,9 @@ onBeforeUnmount(() => {
 <style scoped>
 :global(#app:has(.physics-lab)) { background:var(--bg-soft); }
 .physics-lab { min-width:0; background:var(--bg-soft); color:var(--text-base); font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif; font-size:14px; font-variant-numeric:tabular-nums; }
+.mentor { width:min(680px, 96vw); height:min(820px, 94dvh); padding:0; border:0; border-radius:16px; }
+.mentor-body { display:flex; flex-direction:column; height:100%; min-height:0; background:white; }
+.mentor-heading { display:flex; align-items:center; justify-content:space-between; padding:10px 16px; border-bottom:1px solid var(--border-soft); }
 .lab-bar,.actions,.back,.notice { display:flex; align-items:center; gap:16px; }
 .lab-bar { flex:none; min-height:48px; background:white; padding:0 20px; border-bottom:1px solid var(--border-soft); }
 .lab-bar img { height:26px; }

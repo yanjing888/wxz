@@ -54,7 +54,7 @@ export const sessionApi = {
   deviceAcquire: (id, stepId) => http.post(`/api/sessions/${id}/device/acquire?stepId=${stepId}`),
   deviceStop: (id, stepId) => http.post(`/api/sessions/${id}/device/stop?stepId=${stepId}`),
   deviceSnapshot: (id, stepId) => http.get(`/api/sessions/${id}/device/snapshot?stepId=${stepId}`),
-  ccdCapture: (id) => http.post(`/api/sessions/${id}/ccd-capture`),
+  ccdCapture: (id, stepId) => http.post(`/api/sessions/${id}/ccd-capture?stepId=${stepId}`, null, { timeout: 30000 }),
   finish: (id) => http.post(`/api/sessions/${id}/finish`),
   archive: (id) => http.post(`/api/sessions/${id}/archive`),
   restore: (id) => http.post(`/api/sessions/${id}/restore`),

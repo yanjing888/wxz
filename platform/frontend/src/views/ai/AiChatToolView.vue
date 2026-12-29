@@ -23,6 +23,7 @@
         :loading="sending"
         @send="sendMessage"
       />
+      <AiContentNotice />
     </div>
   </AiToolShell>
 </template>
@@ -30,6 +31,7 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
 import AiToolShell from '../../components/ai/AiToolShell.vue'
+import AiContentNotice from '../../components/ai/AiContentNotice.vue'
 import ChatBox from '../../components/chat/ChatBox.vue'
 import Composer from '../../components/chat/Composer.vue'
 import { aiToolApi } from '../../api'

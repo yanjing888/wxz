@@ -1,7 +1,9 @@
 package com.wuxiaozhi.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wuxiaozhi.config.AppProperties;
 import com.wuxiaozhi.dto.experiment.ExperimentConfig;
+import com.wuxiaozhi.dto.experiment.StepCollectionCapabilities;
 import com.wuxiaozhi.dto.experiment.StepConfig;
 import jakarta.annotation.PostConstruct;
 import org.springframework.core.io.Resource;
@@ -24,12 +26,23 @@ public class ExperimentConfigService {
     );
 
     private final ObjectMapper objectMapper;
+    private final AppProperties.Acquisition acquisition;
     private final Map<String, ExperimentConfig> byCode = new LinkedHashMap<>();
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.wuxiaozhi.repository.ExperimentDefinitionRepository definitions;
 
     public ExperimentConfigService(ObjectMapper objectMapper) {
+        this(objectMapper, new AppProperties());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ExperimentConfigService(ObjectMapper objectMapper, AppProperties properties) {
         this.objectMapper = objectMapper;
+        this.acquisition = properties.getAcquisition();
+    }
+
+    public StepCollectionCapabilities collectionFor(ExperimentConfig exp, StepConfig step) {
+        return ExperimentCollectionPolicy.describe(exp, step, acquisition);
     }
 
     @PostConstruct

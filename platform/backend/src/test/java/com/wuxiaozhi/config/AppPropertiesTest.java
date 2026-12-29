@@ -36,6 +36,12 @@ class AppPropertiesTest {
                     default-device: microscope
                     experiments:
                       other_experiment: camera-two
+                    automatic-enabled: true
+                    binding-validity-minutes: 120
+                    station-devices:
+                      "[newton_rings]":
+                        "101": microscope
+                        "102": camera-two
                     devices:
                       microscope:
                         base-url: http://127.0.0.1:8765
@@ -52,6 +58,10 @@ class AppPropertiesTest {
         }
         var acquisition = Binder.get(environment).bind("wuxiaozhi.acquisition", AppProperties.Acquisition.class).get();
         assertThat(acquisition.getExperiments()).containsEntry("other_experiment", "camera-two");
+        assertThat(acquisition.isAutomaticEnabled()).isTrue();
+        assertThat(acquisition.getBindingValidityMinutes()).isEqualTo(120);
+        assertThat(acquisition.getStationDevices().get("newton_rings"))
+                .containsEntry(101L, "microscope").containsEntry(102L, "camera-two");
         assertThat(acquisition.getDevices()).containsKeys("microscope", "camera-two");
         assertThat(acquisition.getDevices().get("camera-two").getBaseUrl()).isEqualTo("http://192.168.1.102:9000");
         assertThat(acquisition.getDevices().get("camera-two").getCapturePath()).isEqualTo("/custom/{deviceId}/image");

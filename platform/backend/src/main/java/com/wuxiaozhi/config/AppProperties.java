@@ -49,6 +49,10 @@ public class AppProperties {
         private boolean enabled = true;
         private String defaultDevice = "microscope";
         private Map<String, String> experiments = new LinkedHashMap<>();
+        private boolean automaticEnabled = false;
+        private int bindingValidityMinutes = 180;
+        /** Experiment code -> lab_workstations.id -> acquisition profile. Never a monitoring camera. */
+        private Map<String, Map<Long, String>> stationDevices = new LinkedHashMap<>();
         private Map<String, AcquisitionDevice> devices = new LinkedHashMap<>(Map.of("microscope", new AcquisitionDevice()));
     }
 

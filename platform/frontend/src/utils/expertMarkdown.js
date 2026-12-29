@@ -1,13 +1,17 @@
 import { Marked } from 'marked'
 import DOMPurify from 'dompurify'
 import katex from 'katex'
+import { normalizeAiMarkdown } from './markdown'
 
 const delimiters = [
   ['$$', '$$', true], ['\\[', '\\]', true],
   ['\\(', '\\)', false], ['$', '$', false]
 ]
 
-export function renderExpertMarkdown(text) {
+// Keep formulas, code blocks, tables and HTML out of the short-title heuristic.
+const structuredMarkdown = /[`$|<>\\]|^\s*(?:~~~|---|___|\*\*\*)|^(?: {4}|\t)/m
+
+export function renderExpertMarkdown(text, { reply = false } = {}) {
   const formulas = []
   const extension = (name, level) => ({
     name, level,
@@ -30,10 +34,12 @@ export function renderExpertMarkdown(text) {
       return `<span data-expert-math="${index}"></span>`
     }
   })
-  const parser = new Marked({ gfm: true, breaks: false,
+  const parser = new Marked({ gfm: true, breaks: reply,
     extensions: [extension('expertMathBlock', 'block'), extension('expertMath', 'inline')] })
   const container = document.createElement('div')
-  container.innerHTML = DOMPurify.sanitize(parser.parse(text || ''), {
+  const raw = text || ''
+  const source = reply && !structuredMarkdown.test(raw) ? normalizeAiMarkdown(raw) : raw
+  container.innerHTML = DOMPurify.sanitize(parser.parse(source), {
     FORBID_TAGS: ['img', 'video', 'audio', 'form', 'button'],
     FORBID_ATTR: ['style']
   })

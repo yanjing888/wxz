@@ -36,7 +36,7 @@ function effectiveDataFields(experiment, step) {
   const source = stepFields.length ? stepFields : common
   const seen = new Set()
   return source.filter((field) => {
-    if (!field?.key || seen.has(field.key)) return false
+    if (!field?.key?.trim() || seen.has(field.key)) return false
     seen.add(field.key)
     return true
   })
@@ -140,6 +140,7 @@ export const useLabStore = defineStore('lab', {
     labCompleted: false,
     finishedSessionId: null,
     activeStep: 1,
+    switchingStep: false,
     composerImageUrl: '',
     composerImagePreview: '',
     composerImageFile: null,
@@ -202,17 +203,16 @@ export const useLabStore = defineStore('lab', {
     },
     useDeviceData(state) {
       const step = state.experiment?.steps?.[String(state.activeStep)]
-      return step?.dataSource === 'device'
+      return step?.collection?.simulatedDevice ?? (step?.dataSource === 'device')
     },
     /** 当前步骤是否可以采集数据（用于折叠态默认值与开关可见性） */
     hasDataPanel(state) {
       if (!state.experiment?.dataCollection?.enabled) return false
       const step = state.experiment?.steps?.[String(state.activeStep)]
-      if (!step) return false
-      if (step.dataSource === 'device') return true
-      if (effectiveDataFields(state.experiment, step).length > 0) return true
-      if (step.correctionMode === 'data') return true
-      return false
+      if (!step || this.useDeviceData) return false
+      if (step.collection) return step.collection.manualEntry === true
+      // Legacy servers can still display editable forms. Hardware always requires an explicit grant.
+      return effectiveDataFields(state.experiment, step).some(field => !field.readOnly && !field.computed?.trim())
     },
     /** 数据采集区是否展开：用户手动覆盖优先，否则按步骤配置自动决定 */
     dataPanelOpen(state) {
@@ -237,15 +237,14 @@ export const useLabStore = defineStore('lab', {
         return v != null && String(v).trim() !== ''
       })
     },
-    /** 当前步骤是否支持从仪器读取数据到对话框 */
+    /** Legacy simulated readings only. The image service never supplies a numeric reading. */
     canReadDeviceData(state) {
-      if (!state.experiment?.dataCollection?.enabled) return false
-      const step = state.experiment?.steps?.[String(state.activeStep)]
-      return step?.dataSource === 'device'
+      return state.experiment?.dataCollection?.enabled === true && this.useDeviceData
     },
     canCaptureCcdImage(state) {
-      return ['newton_rings', 'air_wedge_thickness', 'microscope_length_measurement']
-        .includes(state.experiment?.code)
+      return this.stepConfig?.collection?.ccdCapture === true && this.hasDataPanel
+        && state.session?.experimentCode === state.experiment?.code
+        && state.session?.activeStep === state.activeStep
     },
     composerDataReady(state) {
       return !!state.composerDataAttachment?.values
@@ -621,16 +620,17 @@ export const useLabStore = defineStore('lab', {
       return (data || []).map(mapChatMessage)
     },
     async loadMessages() {
-      if (!this.session?.id) return
+      const id = this.session?.id
+      if (!id) return
       try {
-        this.messages = [welcomeChatMessage(), ...await this.fetchSessionMessages(this.session.id)]
+        const messages = await this.fetchSessionMessages(id)
+        if (this.session?.id === id) this.messages = [welcomeChatMessage(), ...messages]
       } catch {
-        this.messages = [welcomeChatMessage()]
+        if (this.session?.id === id) this.messages = [welcomeChatMessage()]
       }
     },
     resetLabUi() {
       this.clearComposerImage()
-      this.ccdCaptureRunId++
       this.composerDataAttachment = null
       this.composerDataLoading = false
       this.messages = []
@@ -654,6 +654,7 @@ export const useLabStore = defineStore('lab', {
       this.dataPanelOverride = { ...this.dataPanelOverride, [key]: next }
     },
     teardownDevice() {
+      this.ccdCaptureRunId++
       this.cancelDeviceAcquirePlayback()
       if (this.session?.id && this.deviceState === 'acquiring') {
         sessionApi.deviceStop(this.session.id, this.activeStep).catch(() => {})
@@ -739,27 +740,37 @@ export const useLabStore = defineStore('lab', {
       return true
     },
     async loadSessionData() {
-      if (!this.session?.id) return
+      const id = this.session?.id
+      if (!id) return
       try {
-        const { data } = await sessionApi.getData(this.session.id)
+        const { data } = await sessionApi.getData(id)
+        if (this.session?.id !== id) return
         this.sessionDataByStep = normalizeSessionDataByStep(data || {})
         this.sessionDataRevision += 1
       } catch {
-        this.sessionDataByStep = {}
+        if (this.session?.id === id) this.sessionDataByStep = {}
       }
     },
     async selectStep(stepId) {
-      if (!this.session?.id) return
+      const id = this.session?.id
+      if (!id || this.switchingStep || this.switchingExperiment) return
       if (this.labQaLocked) {
         if (this.experiment?.steps?.[String(stepId)]) this.activeStep = stepId
         return
       }
-      const { data } = await sessionApi.updateStep(this.session.id, stepId)
-      this.teardownDevice()
-      this.clearComposerDataAttachment()
-      this.session = data
-      this.activeStep = data.activeStep
-      this.dataSubmitErrors = []
+      this.switchingStep = true
+      try {
+        const { data } = await sessionApi.updateStep(id, stepId)
+        if (this.session?.id !== id || this.labQaLocked || this.session.historyArchived) return
+        if (data?.id !== id || data.activeStep !== stepId) throw new Error('实验步骤未同步，请刷新实验台后重试')
+        this.teardownDevice()
+        this.clearComposerDataAttachment()
+        this.session = data
+        this.activeStep = data.activeStep
+        this.dataSubmitErrors = []
+      } finally {
+        this.switchingStep = false
+      }
       if (this.useDeviceData) {
         await this.prepareDeviceStep()
       }
@@ -989,15 +1000,20 @@ export const useLabStore = defineStore('lab', {
         this.dataSubmitErrors = ['暂无采集数据，请先完成仪器采集或读取测量值']
         return false
       }
-      return this.submitStepData(values, { fromDevice: true, officialData: true, runCorrection: true })
+      return this.submitStepData(values, { fromDevice: true, officialData: false, runCorrection: true })
     },
     async submitStepData(values, options = {}) {
-      if (!this.session?.id || this.submittingData || this.labQaLocked) return false
+      const sessionId = this.session?.id
+      if (!sessionId || this.submittingData || this.switchingStep || this.labQaLocked) return false
       const normalized = typeof options === 'boolean'
         ? { fromDevice: options }
         : { ...(options || {}) }
       const fromDevice = normalized.fromDevice === true
       const officialData = normalized.officialData !== false
+      if (officialData && this.useDeviceData) {
+        this.dataSubmitErrors = ['模拟值不能作为正式实验数据保存']
+        return false
+      }
       const runCorrection = normalized.runCorrection !== false
       const extraMessage = normalized.extraMessage || ''
       this.submittingData = true
@@ -1020,6 +1036,7 @@ export const useLabStore = defineStore('lab', {
           officialData,
           extraMessage
         })
+        if (this.useDeviceData) displayText = '【模拟演示，非实测】' + displayText
         const userMsg = { role: 'user', text: displayText, ts: Date.now() }
         const aiMsg = { role: 'ai', text: '', streaming: true, ts: Date.now() }
         this.messages = [...this.messages, userMsg, aiMsg]
@@ -1028,13 +1045,14 @@ export const useLabStore = defineStore('lab', {
       }
 
       try {
-        const { data } = await sessionApi.submitData(this.session.id, {
+        const { data } = await sessionApi.submitData(sessionId, {
           stepId,
           values,
           officialData,
           runCorrection,
           displayMessage: runCorrection ? displayText : undefined
         })
+        if (this.session?.id !== sessionId) return false
         const feedback = data.assist?.feedback || ''
         if (runCorrection && aiIndex >= 0) {
           this.messages[aiIndex].text = feedback
@@ -1052,10 +1070,14 @@ export const useLabStore = defineStore('lab', {
         }
 
         await this.loadSessionData()
-        this.session = (await sessionApi.get(this.session.id)).data
+        if (this.session?.id !== sessionId) return false
+        const refreshed = await sessionApi.get(sessionId)
+        if (this.session?.id !== sessionId) return false
+        this.session = refreshed.data
         this.loadSessionHistory(this.experiment?.code || '').catch(() => {})
         return true
       } catch (e) {
+        if (this.session?.id !== sessionId) return false
         const msg = e.response?.data?.message || e.message || '数据提交失败'
         this.dataSubmitErrors = [msg]
         if (runCorrection && aiIndex >= 0) {
@@ -1108,31 +1130,35 @@ export const useLabStore = defineStore('lab', {
       }
     },
     async captureCcdImageIntoComposer({ forExpert = false } = {}) {
-      if (!this.session?.id || this.ccdCaptureBusy) return false
+      if (!this.session?.id || !this.canCaptureCcdImage || this.session.status !== 'ACTIVE'
+          || this.session.historyArchived || this.labQaLocked || this.switchingStep
+          || this.switchingExperiment || this.ccdCaptureBusy) return false
 
       this.ccdCaptureBusy = true
       const captureId = ++this.ccdCaptureRunId
       const sessionId = this.session.id
-      // Expert photos belong to their own draft. Leave unsent assistant attachments intact.
-      if (!forExpert) {
-        this.clearComposerImage()
-        this.clearComposerDataAttachment()
-      }
+      const stepId = this.activeStep
       const seq = this.uploadSeq
+      const current = () => captureId === this.ccdCaptureRunId && seq === this.uploadSeq
+        && sessionId === this.session?.id && stepId === this.activeStep && this.canCaptureCcdImage
+        && !this.labQaLocked && !this.session.historyArchived && !this.switchingStep && !this.switchingExperiment
 
       try {
-        const { data } = await sessionApi.ccdCapture(sessionId)
-        if (seq !== this.uploadSeq || sessionId !== this.session?.id) return false
+        const { data } = await sessionApi.ccdCapture(sessionId, stepId)
+        if (!current()) return false
         const file = imageDataUrlToFile(data?.previewDataUrl, data?.fileName)
         if (forExpert) return { ...data, file }
+        // Replace the assistant draft only on success. Expert photos have a separate draft.
+        this.clearComposerImage()
+        this.clearComposerDataAttachment()
         this.composerImageFile = file
         this.composerImagePreview = data.previewDataUrl
         return data
       } catch (e) {
-        if (seq !== this.uploadSeq || sessionId !== this.session?.id) return false
-        const msg = e.response?.data?.message || e.message || '电子显微镜未连接或无法成像，请检查 USB 后重试'
+        if (!current()) return false
+        const msg = e.response?.data?.message || e.message || '请检查相机连接，也可手动添加照片。'
         if (!forExpert) this.uploadError = msg
-        emitAppAlert('数据采集失败', msg)
+        emitAppAlert('仪器拍照失败', msg)
         return false
       } finally {
         if (captureId === this.ccdCaptureRunId) this.ccdCaptureBusy = false
@@ -1216,7 +1242,7 @@ export const useLabStore = defineStore('lab', {
       if (!this.canReadDeviceData) {
         emitAppAlert(
           '当前步骤无需仪器读数',
-          '请切换到需要采集数据的实验步骤（如暗环直径测量）后再读取；也可直接在右侧对话框提问。'
+          '本步不支持读取模拟值，实测读数请手动填写。'
         )
         return false
       }
@@ -1245,7 +1271,7 @@ export const useLabStore = defineStore('lab', {
 
         this.composerDataAttachment = buildComposerDataAttachment({
           stepId: this.activeStep,
-          stepTitle: this.stepConfig?.title || '',
+          stepTitle: '【模拟演示，非实测】' + (this.stepConfig?.title || ''),
           fields: this.currentDataFields,
           values,
           fromDevice: true
@@ -1523,8 +1549,10 @@ export const useLabStore = defineStore('lab', {
       return data?.url || ''
     },
     async runEnvCheck(snapshotUrlOrBlob = '') {
-      if (!this.session?.id || this.envCheckRunning) return
+      const id = this.session?.id
+      if (!id || this.envCheckRunning) return
       await this.refreshDifyStatusIfStale()
+      if (this.session?.id !== id) return
       if (!this.envCheckAvailable) {
         this.applyEnvDifyStatus()
         return
@@ -1540,7 +1568,9 @@ export const useLabStore = defineStore('lab', {
           }
         }
         const payload = snapshotUrl ? { snapshotUrl } : {}
-        const { data } = await sessionApi.envCheck(this.session.id, payload)
+        if (this.session?.id !== id) return
+        const { data } = await sessionApi.envCheck(id, payload)
+        if (this.session?.id !== id) return
         this.envLevel = data.level
         this.envHint = briefEnvSummary(data.summary)
         this.envSuggestion = data.suggestion || ''
@@ -1556,8 +1586,10 @@ export const useLabStore = defineStore('lab', {
           snapshotUrl: data.snapshotUrl || snapshotUrl || ''
         })
         if (this.envLogs.length > 18) this.envLogs.pop()
-        this.session = (await sessionApi.get(this.session.id)).data
+        const refreshed = await sessionApi.get(id)
+        if (this.session?.id === id) this.session = refreshed.data
       } catch (e) {
+        if (this.session?.id !== id) return
         const now = new Date()
         const time = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
         const createdAt = now.toISOString()
@@ -1659,6 +1691,7 @@ export const useLabStore = defineStore('lab', {
     async openTutorial() {
       if (this.session?.id) {
         const { data } = await sessionApi.tutorialView(this.session.id)
+        if (data?.id !== this.session?.id) return
         this.session = data
         this.tutViewCount = data.tutViewCount
       }

@@ -24,7 +24,7 @@ try {
         $release = [IO.Path]::GetFullPath($StagingDirectory)
         if (Test-Path -LiteralPath $release) { throw 'Staging directory must not already exist.' }
     } else {
-        $temporaryRoot = Join-Path $ProjectRoot ('.codex-tmp/platform-release-' + [Guid]::NewGuid().ToString('N'))
+        $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ('wxz-platform-release-' + [Guid]::NewGuid().ToString('N'))
         $release = Join-Path $temporaryRoot 'platform'
     }
     New-Item -ItemType Directory -Path $release -Force | Out-Null
@@ -32,22 +32,17 @@ try {
     # Code updates must never replace the server's database credentials or JWT key.
     # Configuration templates are included only for explicitly requested fresh installs.
     if ($IncludeConfiguration) {
-    New-Item -ItemType Directory -Path (Join-Path $release 'config') -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $ProjectRoot 'config/application.yml.example') -Destination (Join-Path $release 'config/application.yml')
-    if (Test-Path -LiteralPath (Join-Path $ProjectRoot 'config/dify.env')) {
-        Copy-Item -LiteralPath (Join-Path $ProjectRoot 'config/dify.env') -Destination (Join-Path $release 'config/dify.env')
+        New-Item -ItemType Directory -Path (Join-Path $release 'config') -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $ProjectRoot 'config/application.yml.example') -Destination (Join-Path $release 'config/application.yml')
+        Copy-Item -LiteralPath (Join-Path $ProjectRoot 'config/expert-relay.json.example') -Destination (Join-Path $release 'config/expert-relay.json.example')
+        if (Test-Path -LiteralPath (Join-Path $ProjectRoot 'config/dify.env')) {
+            Copy-Item -LiteralPath (Join-Path $ProjectRoot 'config/dify.env') -Destination (Join-Path $release 'config/dify.env')
+        }
+        Copy-Item -LiteralPath (Join-Path $ProjectRoot 'config/lab-schema-migration.sql') -Destination (Join-Path $release 'config/lab-schema-migration.sql')
+        Copy-Item -LiteralPath (Join-Path $ProjectRoot 'scripts/start-lab-release.bat') -Destination (Join-Path $release 'start.bat')
+        Copy-Item -LiteralPath (Join-Path $ProjectRoot 'scripts/start-lab-release.sh') -Destination (Join-Path $release 'start.sh')
+        Copy-Item -LiteralPath (Join-Path $ProjectRoot 'scripts/stop-lab-release.ps1') -Destination (Join-Path $release 'stop.ps1')
     }
-    Copy-Item -LiteralPath (Join-Path $ProjectRoot 'config/lab-schema-migration.sql') -Destination (Join-Path $release 'config/lab-schema-migration.sql')
-    }
-    New-Item -ItemType Directory -Path (Join-Path $release 'scripts') -Force | Out-Null
-    foreach ($name in @('start-expert-relay.ps1','stop-expert-relay.ps1','expert-relay.py','expert_history_proxy.py','expert-relay-requirements.txt')) {
-        Copy-Item -LiteralPath (Join-Path $ProjectRoot ('scripts/' + $name)) -Destination (Join-Path $release ('scripts/' + $name))
-    }
-    New-Item -ItemType Directory -Path (Join-Path $release 'docs') -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $ProjectRoot 'docs/expert-assistant.md') -Destination (Join-Path $release 'docs/expert-assistant.md')
-    Copy-Item -LiteralPath (Join-Path $ProjectRoot 'scripts/start-lab-release.bat') -Destination (Join-Path $release 'start.bat')
-    Copy-Item -LiteralPath (Join-Path $ProjectRoot 'scripts/start-lab-release.sh') -Destination (Join-Path $release 'start.sh')
-    Copy-Item -LiteralPath (Join-Path $ProjectRoot 'scripts/stop-lab-release.ps1') -Destination (Join-Path $release 'stop.ps1')
     if (-not $StagingDirectory) {
         $outputDirectory = Join-Path (Split-Path -Parent $ProjectRoot) 'dist'
         New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
@@ -58,15 +53,18 @@ try {
         $pendingZip = Join-Path $temporaryRoot 'package.zip'
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [IO.Compression.ZipFile]::CreateFromDirectory($release, $pendingZip, [IO.Compression.CompressionLevel]::Optimal, $true)
-        [IO.File]::Move($pendingZip, $zip)
+        [IO.File]::Copy($pendingZip, $zip, $false)
         Write-Host "Archive: $zip"
     }
 } finally {
     Pop-Location
     if ($temporaryRoot -and (Test-Path -LiteralPath $temporaryRoot)) {
-        $allowedParent = [IO.Path]::GetFullPath((Join-Path $ProjectRoot '.codex-tmp')) + [IO.Path]::DirectorySeparatorChar
+        $allowedParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)
         $resolvedTemporary = (Resolve-Path -LiteralPath $temporaryRoot).Path
-        if (-not $resolvedTemporary.StartsWith($allowedParent, [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid temporary build directory.' }
+        if ((Split-Path -Parent $resolvedTemporary) -ne $allowedParent -or
+            (Split-Path -Leaf $resolvedTemporary) -notmatch '^wxz-platform-release-[0-9a-f]{32}$') {
+            throw 'Invalid temporary build directory.'
+        }
         Remove-Item -LiteralPath $resolvedTemporary -Recurse -Force
     }
 }
