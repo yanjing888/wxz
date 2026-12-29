@@ -52,6 +52,7 @@
         <summary>查看 AI 原始输出</summary>
         <div class="chat-md mt-3" v-html="renderMd(rawText)" />
       </details>
+      <AiContentNotice />
     </template>
   </StagePanel>
 </template>
@@ -59,6 +60,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { extractEquipment, parseStructuredData } from '../../utils/aiTool'
 import { renderChatMarkdown } from '../../utils/markdown'

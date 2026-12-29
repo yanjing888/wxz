@@ -55,6 +55,23 @@ assertNotContains(
   'AI bubbles should not shrink independently because welcome and reply bubbles need matching widths.'
 )
 
+const expertBubble = chatBox.match(/\.chat-rich-reply\s*\{([^}]+)\}/)?.[1] || ''
+assertContains(expertBubble, 'width: fit-content', 'Short expert replies should size to their text.')
+assertContains(expertBubble, 'max-width: min(78%, 680px)', 'Long expert replies should leave space on the right.')
+assertNotContains(expertBubble, 'flex: 1', 'The expert bubble should not fill the whole row.')
+assertContains(chatBox, '.chat-rich-markdown { overflow-x: auto; }', 'Wide formulas should scroll inside the expert bubble.')
+
+// Both tutors use the same AI bubble and .chat-md typography. Expert-specific
+// colors and width may vary, but must not compact the text or table cells.
+assertContains(chatBox, 'leading-relaxed border chat-md', 'Both assistants should inherit the shared Markdown rules.')
+const expertRules = chatBox.slice(chatBox.indexOf('.chat-rich-reply {'), chatBox.lastIndexOf('</style>'))
+if (/(?:font(?:-size)?|line-height|letter-spacing|margin(?:-\w+)?|padding(?:-\w+)?)\s*:/.test(expertRules)) {
+  throw new Error('Expert replies should use the assistant typography and spacing without local overrides.')
+}
+const expertMarkdown = read('src/utils/expertMarkdown.js')
+assertContains(expertMarkdown, 'breaks: reply', 'Expert replies should honor Markdown line breaks like the assistant.')
+assertContains(expertMarkdown, 'normalizeAiMarkdown(raw)', 'Plain text titles should use the shared AI title convention.')
+
 assertContains(
   chatBox,
   'max-w-[88%] brand-gradient-soft',

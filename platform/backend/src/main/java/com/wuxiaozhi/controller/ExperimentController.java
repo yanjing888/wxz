@@ -43,6 +43,11 @@ public class ExperimentController {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "该实验未分配给您，请联系教师");
             }
         }
+        if (config.getSteps() != null) {
+            for (var step : config.getSteps().values()) {
+                if (step != null) step.setCollection(experimentConfigService.collectionFor(config, step));
+            }
+        }
         return config;
     }
 }

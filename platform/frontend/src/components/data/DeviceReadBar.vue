@@ -8,7 +8,7 @@
           ? 'border-brand-200 bg-brand-50 text-brand-700'
           : 'border-line-soft bg-white text-ink-strong hover:border-brand-200 hover:bg-brand-50/50 hover:text-brand-700 shadow-card'"
         :disabled="disabled || busy"
-        title="采集当前实验设备的数据"
+        title="从当前实验的相机拍摄一张照片，确认后再发送"
         @click="$emit('ccd-capture')"
       >
         <svg v-if="busy" class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
@@ -18,11 +18,11 @@
         <svg v-else class="w-4 h-4 shrink-0 text-brand-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v11m-4-4 4 4 4-4M5 12l-2 5v4h18v-4l-2-5M3 17h5l2 2h4l2-2h5" />
         </svg>
-        <span>{{ busy ? '采集中…' : '数据采集' }}</span>
+        <span>{{ busy ? '拍摄中…' : '仪器拍照' }}</span>
       </button>
     </div>
-    <p v-if="dataReady" class="mt-1.5 text-[10px] text-emerald-700 text-center leading-snug">
-      读数已带入右侧对话框，确认后发送
+    <p class="mt-1.5 text-[11px] text-ink-muted text-center leading-snug">
+      照片将放入对话草稿，读数请手动填写。
     </p>
   </div>
 </template>
@@ -30,10 +30,7 @@
 <script setup>
 defineProps({
   busy: { type: Boolean, default: false },
-  disabled: { type: Boolean, default: false },
-  dataReady: { type: Boolean, default: false },
-  canReadDevice: { type: Boolean, default: false },
-  canCaptureCcd: { type: Boolean, default: false }
+  disabled: { type: Boolean, default: false }
 })
 
 defineEmits(['ccd-capture'])

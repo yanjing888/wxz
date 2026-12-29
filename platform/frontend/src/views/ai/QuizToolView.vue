@@ -45,6 +45,7 @@
       <section v-if="resultText" class="panel mt-5 result-panel">
         <div class="chat-md" v-html="renderMd(resultText)" />
       </section>
+      <AiContentNotice v-if="generated || graded" />
     </div>
   </AiToolShell>
 </template>
@@ -52,6 +53,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import AiToolShell from '../../components/ai/AiToolShell.vue'
+import AiContentNotice from '../../components/ai/AiContentNotice.vue'
 import { aiToolApi, experimentApi } from '../../api'
 import { extractQuestions, parseStructuredData } from '../../utils/aiTool'
 import { renderChatMarkdown } from '../../utils/markdown'
@@ -66,6 +68,8 @@ const answers = ref({})
 const loading = ref(false)
 const grading = ref(false)
 const resultText = ref('')
+const generated = ref(false)
+const graded = ref(false)
 
 onMounted(async () => {
   const { data } = await experimentApi.list()
@@ -76,6 +80,8 @@ async function generate() {
   loading.value = true
   resultText.value = ''
   questions.value = []
+  generated.value = false
+  graded.value = false
   answers.value = {}
   try {
     const exp = experiments.value.find((item) => item.code === experimentCode.value)
@@ -86,6 +92,7 @@ async function generate() {
     const structured = parseStructuredData(data)
     questions.value = extractQuestions(structured)
     if (!questions.value.length) resultText.value = data.text || ''
+    generated.value = data.fromDify !== false && !!(questions.value.length || resultText.value)
   } finally {
     loading.value = false
   }
@@ -105,6 +112,7 @@ async function grade() {
       }
     })
     resultText.value = data.text || ''
+    graded.value = data.fromDify !== false && !!resultText.value
   } finally {
     grading.value = false
   }

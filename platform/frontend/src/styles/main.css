@@ -108,7 +108,10 @@ body, html, #app {
   #app {
     overflow-y: auto;
   }
+}
 
+/* Desktop workspaces scroll each pane separately. A fixed minimum here clips the composer. */
+@media (max-height: 820px) and (max-width: 1023px) {
   .lab-page {
     --app-min-height: 820px;
   }

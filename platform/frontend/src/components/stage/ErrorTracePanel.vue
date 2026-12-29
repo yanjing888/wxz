@@ -93,10 +93,13 @@
           <span v-if="!fromDify" class="warn-tag">AI 服务未接入</span>
         </div>
         <div class="chat-md" v-html="renderMd(aiText)" />
+        <AiContentNotice v-if="fromDify" />
       </section>
       <p v-else-if="!loading" class="field-hint mt-4">
         填写左侧的问题描述后点击「开始溯源」，AI 会结合上述线索给出 2-3 个嫌疑步骤与验证方法。
       </p>
+      <AiContentNotice v-if="(!aiText || !fromDify) && (report?.corrections?.length || report?.envLogs?.some(log => log.level && !['NA', 'L0'].includes(log.level)))"
+        text="历史纠错或巡检记录可能包含 AI 生成的建议，请结合实验实际核实。" />
     </template>
   </StagePanel>
 </template>
@@ -104,6 +107,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { sessionApi } from '../../api'
 import { formatSessionTime } from '../../utils/studentFlow'

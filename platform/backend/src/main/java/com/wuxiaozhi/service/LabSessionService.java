@@ -48,6 +48,7 @@ public class LabSessionService {
     private final CorrectionLogRepository correctionLogRepository;
     private final EnvCheckLogRepository envCheckLogRepository;
     private final ExperimentConfigService experimentConfigService;
+    private final ExpertTeachingContext teachingContext;
     private final DifyService difyService;
     private final DifyRetrieveService difyRetrieveService;
     private final KnowledgeMapService knowledgeMapService;
@@ -79,6 +80,7 @@ public class LabSessionService {
         this.envCheckLogRepository = envCheckLogRepository;
         this.sessionDataLogRepository = sessionDataLogRepository;
         this.experimentConfigService = experimentConfigService;
+        this.teachingContext = new ExpertTeachingContext(experimentConfigService);
         this.difyService = difyService;
         this.difyRetrieveService = difyRetrieveService;
         this.knowledgeMapService = knowledgeMapService;
@@ -135,6 +137,17 @@ public class LabSessionService {
                     ? sessionRepository.findByUserIdAndHistoryArchivedFalseOrderByStartTimeDesc(userId)
                     : sessionRepository.findConversationSessionsByUserId(userId);
         }
+        sessions.forEach(this::attachHistoryTitle);
+        return sessions;
+    }
+
+    @Transactional(readOnly = true)
+    public List<LabSession> listArchivedSessions(Long userId, String experimentCode) {
+        if (experimentCode == null || experimentCode.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择实验");
+        }
+        List<LabSession> sessions = sessionRepository
+                .findByUserIdAndExperimentCodeAndHistoryArchivedTrueOrderByStartTimeDesc(userId, experimentCode.trim());
         sessions.forEach(this::attachHistoryTitle);
         return sessions;
     }
@@ -196,6 +209,94 @@ public class LabSessionService {
     public LabSession getSession(Long sessionId, Long userId) {
         return sessionRepository.findByIdAndUserId(sessionId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "会话不存在"));
+    }
+
+    public LabSession requireExpertSession(Long sessionId, Long userId) {
+        LabSession session = getSession(sessionId, userId);
+        assertLabChatOpen(session);
+        if (!"ACTIVE".equals(session.getStatus()) || session.isHistoryArchived()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "当前实验会话不可提问");
+        }
+        accessService.requireCurrentIfStudent(userId, session.getExperimentCode());
+        return session;
+    }
+
+    public String expertStudyContext(Long userId, String code, String question) {
+        accessService.requireAssignedIfStudent(userId, code);
+        ExperimentConfig exp = experimentConfigService.getByCode(code);
+        if (Boolean.FALSE.equals(exp.getEnabled()))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "实验未启用");
+        return teachingContext.study(exp, question);
+    }
+
+    /** Only the server can supply step context. No names, grades, drafts or cross-step readings. */
+    public String expertContext(Long sessionId, Long userId, Integer requestedStep, boolean includeReadings) {
+        return expertContext(sessionId, userId, requestedStep, includeReadings, "");
+    }
+
+    public String expertContext(Long sessionId, Long userId, Integer requestedStep, boolean includeReadings, String question) {
+        return expertContext(sessionId, userId, requestedStep, includeReadings, question, false);
+    }
+
+    public String expertReadings(Long sessionId, Long userId, int stepId, String question) {
+        return expertContext(sessionId, userId, stepId, true, question, true);
+    }
+
+    private String expertContext(Long sessionId, Long userId, Integer requestedStep, boolean includeReadings,
+                                 String question, boolean evidenceOnly) {
+        LabSession session = requireExpertSession(sessionId, userId);
+        int stepId = session.getActiveStep();
+        // A browser can be stale after a tab switch. Never substitute another step's readings.
+        if (requestedStep != null && requestedStep != stepId) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "实验步骤已变化，请刷新实验台并核对当前步骤后重新发送");
+        }
+        if (includeReadings && requestedStep == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请确认当前步骤后再附带正式读数");
+        }
+        ExperimentConfig exp = experimentConfigService.getByCode(session.getExperimentCode());
+        StepConfig step = resolveStep(exp, stepId);
+        if (step == null || exp.simulationOnly()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "无效的现场实验步骤");
+        }
+        processAssessment.requireAccessible(session, stepId);
+        List<DataFieldConfig> fields = effectiveDataFields(exp, step);
+        Deque<Map<String, String>> selected = new ArrayDeque<>();
+        StringBuilder context = new StringBuilder();
+        if (includeReadings && "device".equalsIgnoreCase(step.getDataSource()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "模拟采集不能作为正式读数发送");
+        if (includeReadings) {
+            var rows = sessionDataLogRepository.findOfficialBySessionIdOrderByCreatedAtAsc(sessionId)
+                    .stream().filter(row -> row.getStepId() == stepId).toList();
+            Deque<String> readings = new ArrayDeque<>();
+            int total = 0;
+            for (int i = rows.size() - 1; i >= 0 && readings.size() < 10; i--) {
+                var values = readJsonMap(rows.get(i).getValuesJson());
+                var row = objectMapper.createObjectNode();
+                Map<String, String> input = new LinkedHashMap<>();
+                for (DataFieldConfig field : fields) {
+                    Object value = values.get(field.getKey());
+                    if (!(value instanceof Number || value instanceof String s && !s.isBlank() && s.length() <= 120)) continue;
+                    String unit = Objects.toString(field.getUnit(), "");
+                    String label = Objects.toString(field.getLabel(), field.getKey());
+                    input.put(field.getKey(), value.toString());
+                    row.put(label + (unit.isBlank() ? "" : " (" + unit + ")"), value.toString());
+                }
+                if (row.isEmpty()) continue;
+                String line = row.toString();
+                total += line.length() + 1;
+                if (total > 2800) break;
+                readings.addFirst(line);
+                selected.addFirst(input);
+            }
+            if (readings.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "本步暂无可附带的正式读数，请取消勾选或先保存数据");
+            context.append("\n本步正式读数（共 ").append(rows.size()).append(" 条，以下为最近可附带的 ")
+                    .append(readings.size()).append(" 条，按时间升序）：\n").append(String.join("\n", readings));
+        }
+        if (evidenceOnly)
+            return teachingContext.evidence(exp, stepId, fields, List.copyOf(selected), context.toString(), question);
+        return teachingContext.lab(exp, stepId, step, formatStepGuide(step), question,
+                fields, List.copyOf(selected), context.toString());
     }
 
     @Transactional
@@ -514,6 +615,8 @@ public class LabSessionService {
         DataValidationResult validation = dataValidationService.validate(exp, validationStep, values);
         boolean officialData = req.getOfficialData() == null || Boolean.TRUE.equals(req.getOfficialData());
         boolean runCorrection = req.getRunCorrection() == null || Boolean.TRUE.equals(req.getRunCorrection());
+        if (officialData && "device".equalsIgnoreCase(step.getDataSource()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "模拟采集仅供过程检查，不能记为正式实验数据");
         if (officialData && !validation.getErrors().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "正式实验数据未通过预检：" + String.join("；", validation.getErrors()));
@@ -600,29 +703,7 @@ public class LabSessionService {
     }
 
     private static List<DataFieldConfig> effectiveDataFields(ExperimentConfig exp, StepConfig step) {
-        List<DataFieldConfig> fields = new ArrayList<>();
-        Set<String> seen = new LinkedHashSet<>();
-        List<DataFieldConfig> stepFields = step != null ? step.getDataFields() : null;
-        if (stepFields != null && !stepFields.isEmpty()) {
-            appendDataFields(fields, seen, stepFields);
-        } else {
-            appendDataFields(fields, seen, exp != null ? exp.getCommonDataFields() : null);
-        }
-        return fields;
-    }
-
-    private static void appendDataFields(List<DataFieldConfig> target, Set<String> seen, List<DataFieldConfig> source) {
-        if (source == null || source.isEmpty()) {
-            return;
-        }
-        for (DataFieldConfig field : source) {
-            if (field == null || field.getKey() == null || field.getKey().isBlank()) {
-                continue;
-            }
-            if (seen.add(field.getKey())) {
-                target.add(field);
-            }
-        }
+        return ExperimentCollectionPolicy.fields(exp, step);
     }
 
     private StepConfig withDataFields(StepConfig source, List<DataFieldConfig> fields) {
@@ -1163,6 +1244,15 @@ public class LabSessionService {
         session.setHistoryArchived(true);
         session.setCameraActive(false);
         session.setCameraActiveAt(null);
+        return sessionRepository.save(session);
+    }
+
+    @Transactional
+    public LabSession restoreToHistory(Long sessionId, Long userId) {
+        LabSession session = getSession(sessionId, userId);
+        if (!session.isHistoryArchived()) return session;
+        // Restoring visibility must not restart a finished experiment or change the active step.
+        session.setHistoryArchived(false);
         return sessionRepository.save(session);
     }
 

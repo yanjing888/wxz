@@ -1,9 +1,11 @@
 {
+  "expertId": "AI-physics-lab",
   "host": "188.18.66.215",
   "username": "mhw",
-  "password": "muh0ngwei",
   "hostKey": "AAAAC3NzaC1lZDI1NTE5AAAAIB14CM6G/9jFaRCFVxyDsNvlYi5oedeSfDCRFXbRW1Au",
-  "localPort": 18089,
   "remotePort": 18089,
-  "gatewayKeyPath": "/home/mhw/octop-expert-gateway/wuxiaozhi.key"
+  "appId": "wuxiaozhi",
+  "sshPort": 22,
+  "privateKeyPath": ".expert-secrets/tunnel_ed25519",
+  "gatewayKeyFile": ".expert-secrets/gateway.key"
 }

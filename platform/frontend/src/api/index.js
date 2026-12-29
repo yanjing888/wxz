@@ -22,6 +22,7 @@ export const experimentApi = {
 export const sessionApi = {
   start: (data) => http.post('/api/sessions', data),
   list: (params = {}) => http.get('/api/sessions', { params }),
+  archived: (experimentCode) => http.get('/api/sessions/archived', { params: { experimentCode } }),
   latest: (experimentCode) => http.get('/api/sessions/latest', { params: { experimentCode } }),
   resume: (experimentCode) => http.get('/api/sessions/resume', { params: { experimentCode } }),
   get: (id) => http.get(`/api/sessions/${id}`),
@@ -53,9 +54,10 @@ export const sessionApi = {
   deviceAcquire: (id, stepId) => http.post(`/api/sessions/${id}/device/acquire?stepId=${stepId}`),
   deviceStop: (id, stepId) => http.post(`/api/sessions/${id}/device/stop?stepId=${stepId}`),
   deviceSnapshot: (id, stepId) => http.get(`/api/sessions/${id}/device/snapshot?stepId=${stepId}`),
-  ccdCapture: (id) => http.post(`/api/sessions/${id}/ccd-capture`),
+  ccdCapture: (id, stepId) => http.post(`/api/sessions/${id}/ccd-capture?stepId=${stepId}`, null, { timeout: 30000 }),
   finish: (id) => http.post(`/api/sessions/${id}/finish`),
   archive: (id) => http.post(`/api/sessions/${id}/archive`),
+  restore: (id) => http.post(`/api/sessions/${id}/restore`),
   report: (id) => http.get(`/api/sessions/${id}/report`),
   processRecordDocx: (id) => http.get(`/api/sessions/${id}/process-record/docx`, { responseType: 'blob' }),
   reportDocx: (id) => http.get(`/api/sessions/${id}/report/docx`, { responseType: 'blob' }),
@@ -202,7 +204,9 @@ export const aiToolApi = {
   tools: () => http.get('/api/ai/tools'),
   invoke: (toolCode, data) => http.post(`/api/ai/tools/${toolCode}/invoke`, data),
   recapSessions: () => http.get('/api/ai/recap/sessions'),
-  conversations: (toolCode) => http.get(`/api/ai/tools/${toolCode}/conversations`),
+  conversations: (toolCode, includeArchived = false) => http.get(`/api/ai/tools/${toolCode}/conversations`,
+    includeArchived ? { params: { includeArchived: true } } : undefined),
+  archiveConversation: (id, archived) => http.patch(`/api/ai/conversations/${id}/archive`, { archived }),
   createConversation: (toolCode) => http.post(`/api/ai/tools/${toolCode}/conversations`),
   messages: (conversationId) => http.get(`/api/ai/conversations/${conversationId}/messages`)
 }

@@ -74,13 +74,15 @@ IP 展开后的完整地址保存在该工位的数据库配置中。修改模�
 powershell -ExecutionPolicy Bypass -File scripts/build-lab-release.ps1
 ```
 
-日常更新按服务分别打包：只有平台改动时，运行上述平台脚本，只新增 `platform/dist/wuxiaozhi-yyyyMMddHHmm.zip`（从 platform 目录看为 `dist/wuxiaozhi-yyyyMMddHHmm.zip`），不重打采集服务；只有采集服务改动时，运行 `acquisition-service/build-release.ps1`，只新增该服务 dist 下的时间戳 ZIP。平台包名使用北京时间，依次为年月日时分，例如 `wuxiaozhi-202610230905.zip`；同一分钟已有同名包时停止并提示下一分钟重试，不覆盖已有包。均保留已有 ZIP，不留解压目录或说明文件。
+日常更新按服务分别打包。上述平台脚本在工程根目录的 `dist` 中生成 `wuxiaozhi-yyyyMMddHHmm.zip`，仅含 `platform/app.jar`。包名使用北京时间，同一分钟已有同名包时停止，保留已有 ZIP。仅更新采集服务时运行 `acquisition-service/build-release.ps1`。
+
+更新平台前备份原程序、数据库和配置。物理专家首次升级到学校独立授权版本时，需要先关闭专家共享记忆、安装课堂插件、迁移旧对话映射，再更新网关和教学平台。SSH 方式使用受限私钥和独立网关密钥，旧密码配置不兼容。详见[物理专家升级说明](expert-assistant.md#正式发布包更新)和[网关迁移说明](../expert-gateway/README.md)。
 
 仅首次完整部署或两边都需要发布时，才使用工程根目录的本地 `deployment/build-windows-release.ps1`，在根目录 dist 新增一个 `wuxiaozhi-yyyyMMddHHmm.zip`，同样使用北京时间精确到分钟，中间目录自动清理。包内保留完整程序、运行脚本、必要配置及离线依赖，不附带 README、测试报告、构建信息或校验说明文件。
 
-解压平台包到学校服务器固定目录。服务器只需安装 JDK 17+，编辑随包的 `config/application.yml`，填写管理员初始化账号密码、随机 JWT 密钥和数据库连接，Windows 运行 `start.bat`，Linux 运行 `bash start.sh`。页面、API 和视频统一由 JAR 提供，默认访问 `http://服务器地址:8082/`。
+首次单独安装平台时，构建命令增加 `-IncludeConfiguration` 以包含配置模板和启动器。解压到学校服务器固定目录。服务器安装 JDK 17+，编辑 `config/application.yml`，填写管理员初始化账号密码、随机 JWT 密钥和数据库连接，Windows 运行 `start.bat`，Linux 运行 `bash start.sh`。页面、API 和视频统一由 JAR 提供，默认访问 `http://服务器地址:8082/`。
 
-正式包携带外部 `config/application.yml` 模板，不携带开发机数据库。Dify 配置按项目现有内容保留。首次初始化管理员后可以移除配置中的初始化密码。所有环境均使用 MySQL，按模板修改 `spring.datasource`，无需额外启用 profile。源码启动与正式 JAR 使用同一配置格式，数据库不可用时启动报错。
+首次安装包携带外部 `config/application.yml` 模板，不携带开发机数据库。Dify 配置按项目现有内容保留。首次初始化管理员后可以移除配置中的初始化密码。所有环境均使用 MySQL，按模板修改 `spring.datasource`，无需额外启用 profile。源码启动与正式 JAR 使用同一配置格式，数据库不可用时启动报错。
 
 应用服务器需要能访问摄像头，教师终端需要能访问应用服务器。若前面使用 Nginx，视频路径 `/api/workstations/` 关闭响应缓冲、保留 Authorization 头，并设置足够长的读超时。
 
@@ -115,7 +117,9 @@ wuxiaozhi:
 
 采集服务的 `config/service.json` 配置它自己的监听端口、相同密钥和实际设备成像参数。真实配置均不进入 Git，两个服务可分别升级与重启。
 
-其他设备在 `devices` 中增加同级配置，在 `experiments` 中指定实验代码对应的配置名；未指定的实验使用 `default-device`。每台设备可配置不同的服务地址、密钥和超时。当前真实采集接口支持 JPEG 图像；新增数值和连续曲线采集时还需要对应的接口实现与数据格式，单纯增加配置不会自动接入未知仪器协议。
+上例是单机手动拍照。多工位采集或导师按需拍照还要配置 `station-devices`，通过教师在“课堂巡视”保存的学生绑定选择对应仪器，详见[按工位采集的启用与验收](experiment-collection.md#按工位采集的启用与验收)。导师按需拍照默认关闭，必须经过学生授权。巡视摄像头不作为导师采集设备。
+
+其他设备在 `devices` 中增加同级配置，在 `experiments` 中显式指定实验代码对应的配置名。未映射的实验不开放仪器拍照。`default-device` 只供无实验参数的诊断调用使用。升级前请逐项核对旧部署依赖默认设备的实验，并同步更新前后端。每台设备可配置不同的服务地址、密钥和超时。真实采集接口目前仅支持 JPEG 图像，数值和连续曲线需要单独开发接口及驱动。各实验开放的步骤和部署检查见[实验采集能力表](experiment-collection.md)。
 
 旧的 `lab.yml`、`mysql.env`、`ports.env`、`admin.env` 已迁入外部 `config/application.yml`，不再读取。现有配置迁移前备份在 `backups/config-before-application-*`，数据库连接、摄像头及访问密钥保持原值。新部署只填写 `application.yml`，Dify 仍使用 `dify.env`。已有文件请合并到同一个根节点，避免重复节点。
 

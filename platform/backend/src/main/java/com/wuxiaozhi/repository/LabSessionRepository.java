@@ -59,6 +59,7 @@ public interface LabSessionRepository extends JpaRepository<LabSession, Long> {
             Long userId, String experimentCode);
     List<LabSession> findByUserIdAndHistoryArchivedFalseOrderByStartTimeDesc(Long userId);
     List<LabSession> findByUserIdAndExperimentCodeAndHistoryArchivedFalseOrderByStartTimeDesc(Long userId, String experimentCode);
+    List<LabSession> findByUserIdAndExperimentCodeAndHistoryArchivedTrueOrderByStartTimeDesc(Long userId, String experimentCode);
     Optional<LabSession> findByIdAndUserId(Long id, Long userId);
 
     boolean existsByUserIdAndExperimentCodeAndStatus(Long userId, String experimentCode, String status);

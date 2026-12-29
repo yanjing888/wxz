@@ -8,5 +8,7 @@ import java.util.List;
 public interface AiMessageRepository extends JpaRepository<AiMessage, Long> {
     List<AiMessage> findByConversationIdOrderByCreatedAtAsc(Long conversationId);
 
+    boolean existsByConversationId(Long conversationId);
+
     void deleteByConversationId(Long conversationId);
 }

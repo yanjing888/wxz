@@ -81,12 +81,15 @@
       <p v-if="submitted && readyMarked" class="ready-tip">已写入进门就绪，可以进入实验台。</p>
       <p v-else-if="submitted && readyFailed" class="ready-warn">{{ readyFailed }}</p>
     </template>
+    <AiContentNotice v-if="(questions.length || fallbackText) && aiResult?.fromDify !== false"
+      text="题目和解析由 AI 生成，仅供参考，请结合实验讲义核实。" />
   </StagePanel>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { studentExperimentApi } from '../../api'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { extractQuestions, parseStructuredData } from '../../utils/aiTool'
@@ -98,7 +101,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['ready'])
 
-const { loading, error, invoke } = useAgentTool('practice-quiz', () => props.experimentCode)
+const { loading, error, invoke, result: aiResult } = useAgentTool('practice-quiz', () => props.experimentCode)
 
 const questions = ref([])
 const answers = ref([])

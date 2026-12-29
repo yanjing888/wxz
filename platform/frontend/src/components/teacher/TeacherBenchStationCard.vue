@@ -55,12 +55,15 @@
           <span class="log-text">{{ brief(log.summary) }}</span>
         </li>
       </ul>
+      <AiContentNotice v-if="visibleLogs.some(log => log.level !== 'NA' && log.summary)"
+        text="巡检提示由 AI 生成，请到现场核实。" />
     </div>
   </article>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import TeacherCameraCardPreview from '../monitor/TeacherCameraCardPreview.vue'
 
 const props = defineProps({

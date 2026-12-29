@@ -17,7 +17,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -42,6 +44,7 @@ public class AiToolService {
     private final DifyRetrieveService difyRetrieveService;
     private final StudentExperimentService studentExperimentService;
     private final ObjectMapper objectMapper;
+    private final TransactionTemplate transactions;
 
     public AiToolService(AiToolCatalogService catalogService,
                          AiConversationRepository conversationRepository,
@@ -52,7 +55,8 @@ public class AiToolService {
                          DifyService difyService,
                          DifyRetrieveService difyRetrieveService,
                          StudentExperimentService studentExperimentService,
-                         ObjectMapper objectMapper) {
+                         ObjectMapper objectMapper,
+                         PlatformTransactionManager transactionManager) {
         this.catalogService = catalogService;
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
@@ -63,13 +67,35 @@ public class AiToolService {
         this.difyRetrieveService = difyRetrieveService;
         this.studentExperimentService = studentExperimentService;
         this.objectMapper = objectMapper;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     public List<AiConversationItemDto> listConversations(Long userId, String toolCode) {
+        return listConversations(userId, toolCode, false);
+    }
+
+    public List<AiConversationItemDto> listConversations(Long userId, String toolCode, boolean includeArchived) {
         catalogService.requireTool(toolCode);
         return conversationRepository.findByUserIdAndToolCodeOrderByUpdatedAtDesc(userId, toolCode).stream()
+                .filter(c -> includeArchived || c.getArchivedAt() == null)
                 .map(this::toConversationItem)
                 .toList();
+    }
+
+    @Transactional
+    public AiConversationItemDto setArchived(Long userId, Long conversationId, boolean archived) {
+        AiConversation conversation = lockConversation(userId, conversationId);
+        if (!"explore".equals(conversation.getToolCode())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "对话不存在");
+        }
+        if ((conversation.getArchivedAt() != null) != archived) {
+            if (archived && !messageRepository.existsByConversationId(conversationId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "空白对话无需归档");
+            }
+            conversation.setArchivedAt(archived ? LocalDateTime.now() : null);
+            conversationRepository.save(conversation);
+        }
+        return toConversationItem(conversation);
     }
 
     @Transactional
@@ -89,29 +115,44 @@ public class AiToolService {
                 .toList();
     }
 
-    public SseEmitter chatStream(Long userId, Long conversationId, AiChatRequest req, Authentication authentication) {
-        AiConversation conversation = requireConversation(userId, conversationId);
-        AiToolDefinition tool = catalogService.requireTool(conversation.getToolCode(), authentication);
-        String userMessage = req.getUserMessage().trim();
-        if (userMessage.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请输入问题");
-        }
+    private AiConversation lockConversation(Long userId, Long conversationId) {
+        return conversationRepository.findForUpdateByIdAndUserId(conversationId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "对话不存在"));
+    }
 
-        SseEmitter emitter = new SseEmitter(300_000L);
-        emitter.onTimeout(emitter::complete);
+    private record UserTurn(AiToolDefinition tool, Long messageId) {}
+
+    private UserTurn saveQuestion(Long userId, Long conversationId, String userMessage, Authentication authentication) {
+        AiConversation conversation = lockConversation(userId, conversationId);
+        AiToolDefinition tool = catalogService.requireTool(conversation.getToolCode(), authentication);
+        if (conversation.getArchivedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "这条对话已归档，请先恢复对话");
+        }
 
         AiMessage userMsg = new AiMessage();
         userMsg.setConversationId(conversation.getId());
         userMsg.setRole("user");
         userMsg.setText(userMessage);
         userMsg = messageRepository.save(userMsg);
-        final Long userMessageId = userMsg.getId();
 
         if (conversation.getTitle() == null || conversation.getTitle().isBlank()) {
             conversation.setTitle(truncateTitle(userMessage));
         }
         conversation.setUpdatedAt(LocalDateTime.now());
         conversationRepository.save(conversation);
+        return new UserTurn(tool, userMsg.getId());
+    }
+
+    public SseEmitter chatStream(Long userId, Long conversationId, AiChatRequest req, Authentication authentication) {
+        String userMessage = req.getUserMessage().trim();
+        if (userMessage.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请输入问题");
+        }
+        // Serialize archive and question writes across tabs. Release the row before retrieval and streaming.
+        UserTurn turn = transactions.execute(status -> saveQuestion(userId, conversationId, userMessage, authentication));
+        AiToolDefinition tool = turn.tool();
+        SseEmitter emitter = new SseEmitter(300_000L);
+        emitter.onTimeout(emitter::complete);
 
         try {
             emitter.send(SseEmitter.event().name("start").data(Map.of("ok", true)));
@@ -121,7 +162,7 @@ public class AiToolService {
         }
 
         String workflowKey = catalogService.resolveWorkflowKey(tool);
-        Map<String, Object> inputs = buildToolInputs(tool, userMessage, req.getExperimentCode(), conversation.getId());
+        Map<String, Object> inputs = buildToolInputs(tool, userMessage, req.getExperimentCode(), conversationId);
         if ("report-assist".equals(tool.getCode())) {
             if (req.getSessionId() != null) {
                 inputs.put("sessionId", req.getSessionId());
@@ -129,7 +170,7 @@ public class AiToolService {
             enrichReportAssistInputs(userId, inputs);
             attachStudentReport(inputs, req.getReportSectionsJson());
         }
-        String difyUser = "ai-tool-" + userId + "-" + conversation.getId();
+        String difyUser = "ai-tool-" + userId + "-" + conversationId;
 
         CompletableFuture.runAsync(() -> {
             try {
@@ -148,7 +189,7 @@ public class AiToolService {
                 );
 
                 AiMessage aiMsg = new AiMessage();
-                aiMsg.setConversationId(conversation.getId());
+                aiMsg.setConversationId(conversationId);
                 aiMsg.setRole("ai");
                 aiMsg.setText(resp.getFeedback() != null ? resp.getFeedback() : "");
                 aiMsg = messageRepository.save(aiMsg);
@@ -156,7 +197,7 @@ public class AiToolService {
                 Map<String, Object> done = new LinkedHashMap<>();
                 done.put("feedback", resp.getFeedback());
                 done.put("aiMessageId", aiMsg.getId());
-                done.put("userMessageId", userMessageId);
+                done.put("userMessageId", turn.messageId());
                 emitter.send(SseEmitter.event().name("done").data(done));
                 emitter.complete();
             } catch (Exception e) {
@@ -693,6 +734,7 @@ public class AiToolService {
         dto.setId(conversation.getId());
         dto.setToolCode(conversation.getToolCode());
         dto.setTitle(conversation.getTitle());
+        dto.setArchived(conversation.getArchivedAt() != null);
         return dto;
     }
 

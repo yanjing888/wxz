@@ -19,32 +19,25 @@ import java.util.Map;
 public class WuxiaozhiApplication {
 
     public static void main(String[] args) {
-        loadExternalEnvFiles();
         SpringApplication application = new SpringApplication(WuxiaozhiApplication.class);
         Path config = java.util.stream.Stream.of(Path.of("config", "application.yml"), Path.of("..", "config", "application.yml"))
                 .filter(Files::isRegularFile).findFirst()
                 .orElseThrow(() -> new IllegalStateException("Missing config/application.yml. Copy application.yml.example and configure MySQL before starting."));
-        application.setDefaultProperties(Map.of("spring.config.additional-location",
-                config.toAbsolutePath().normalize().toUri().toString()));
-        application.run(args);
-    }
-
-    private static void loadExternalEnvFiles() {
-        for (String name : new String[] { "dify.env", "expert.env" }) {
-            for (Path path : configCandidates(name)) {
-                if (Files.isRegularFile(path)) {
-                    loadEnvFile(path);
-                    break;
-                }
-            }
+        Path settings = config.toAbsolutePath().normalize();
+        Path directory = settings.getParent();
+        loadEnvFile(directory.resolve("dify.env"));
+        Map<String, Object> defaults = new LinkedHashMap<>();
+        defaults.put("spring.config.additional-location", settings.toUri().toString());
+        Path relay = directory.resolve("expert-relay.json");
+        if (Files.exists(relay)) {
+            // An older launcher may have generated expert.env with a stale key and local ports.
+            defaults.put("octop.preview.relay-config", relay.toString());
+            defaults.put("octop.preview.enabled", true);
+        } else {
+            loadEnvFile(directory.resolve("expert.env"));
         }
-    }
-
-    private static Path[] configCandidates(String fileName) {
-        return new Path[] {
-                Path.of("config", fileName),
-                Path.of("..", "config", fileName)
-        };
+        application.setDefaultProperties(defaults);
+        application.run(args);
     }
 
     private static void loadEnvFile(Path path) {

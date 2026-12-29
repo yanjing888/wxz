@@ -94,6 +94,7 @@
       </div>
 
       <p v-if="notice" class="ok-text">{{ notice }}</p>
+      <AiContentNotice v-if="table.aiRecognized && !empty" text="照片识别结果由 AI 生成，请对照原始记录逐格核实。" />
       <p class="table-hint">
         表格改动会自动保存。整理好后可以直接到「计算与作图」按列取数，或到「数据体检」检查合理性。
       </p>
@@ -112,6 +113,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { sessionApi, studentFileApi, uploadApi } from '../../api'
 import { extractTable, parseStructuredData } from '../../utils/aiTool'
@@ -174,7 +176,11 @@ function importFromSession() {
 }
 
 function persist() {
-  emit('update:modelValue', { headers: [...table.value.headers], rows: table.value.rows.map((r) => [...r]) })
+  emit('update:modelValue', {
+    ...table.value,
+    headers: [...table.value.headers],
+    rows: table.value.rows.map((row) => [...row])
+  })
 }
 
 function onAddRow() {
@@ -240,6 +246,7 @@ async function recognize() {
       return
     }
     table.value = normalizeTable(parsed)
+    table.value.aiRecognized = data.fromDify !== false
     warnings.value = parsed.warnings
     persist()
     notice.value = '识别完成，请逐格核对后再用于计算'

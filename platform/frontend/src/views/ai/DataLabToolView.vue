@@ -173,6 +173,7 @@
         <section v-if="aiText" class="block ai-box">
           <h3 class="block-label">AI 补充说明</h3>
           <div class="chat-md" v-html="renderMd(aiText)" />
+          <AiContentNotice v-if="fromDify" />
         </section>
       </div>
     </div>
@@ -183,6 +184,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AiToolShell from '../../components/ai/AiToolShell.vue'
+import AiContentNotice from '../../components/ai/AiContentNotice.vue'
 import { aiToolApi, experimentApi, sessionApi } from '../../api'
 import { formatSessionTime } from '../../utils/studentFlow'
 import { renderChatMarkdown } from '../../utils/markdown'
@@ -215,6 +217,7 @@ const fitY = ref('')
 const fitResult = ref(null)
 const aiLoading = ref(false)
 const aiText = ref('')
+const fromDify = ref(false)
 
 const toolTitle = computed(() => {
   if (activeTool.value === 'uncertainty') return '不确定度计算器'
@@ -349,6 +352,7 @@ async function aiExplain() {
       }
     })
     aiText.value = data.text || ''
+    fromDify.value = data.fromDify !== false
   } finally {
     aiLoading.value = false
   }

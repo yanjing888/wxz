@@ -94,6 +94,7 @@
           <span v-if="!fromDify" class="warn-tag">AI 服务未接入</span>
         </div>
         <div class="chat-md" v-html="renderMd(aiText)" />
+        <AiContentNotice v-if="fromDify" />
       </section>
       <p v-else-if="!loading" class="field-hint mt-4">
         填写左侧的问题描述后点击「开始溯源」，AI 会结合上述线索给出 2-3 个嫌疑步骤与验证方法。
@@ -105,6 +106,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import AgentWorkspace from '../../components/ai/AgentWorkspace.vue'
+import AiContentNotice from '../../components/ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { aiToolApi, sessionApi } from '../../api'
 import { formatSessionTime } from '../../utils/studentFlow'

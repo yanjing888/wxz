@@ -41,8 +41,12 @@ function setup() {
   uploadImpl = async () => ({ data: { url: '/uploads/sent.jpg' } })
   captureImpl = async () => ({ data: { previewDataUrl: preview, fileName: 'capture.jpg' } })
   statusImpl = async () => {}
-  store.session = { id: 1, status: 'ACTIVE' }
-  store.experiment = { code: 'newton_rings', steps: { 1: { title: '调节' } } }
+  store.activeStep = 2
+  store.session = { id: 1, status: 'ACTIVE', experimentCode: 'newton_rings', activeStep: 2 }
+  store.experiment = {
+    code: 'newton_rings', dataCollection: { enabled: true },
+    steps: { 2: { title: '调节', collection: { manualEntry: true, ccdCapture: true } } }
+  }
   store.refreshDifyStatusIfStale = () => statusImpl()
   store.archiveSessionFile = async entry => archives.push(entry)
   store.loadSessionHistory = async () => {}
@@ -74,6 +78,16 @@ assert.equal(uploads.length, 1)
 assert.equal(requests[0].request.imageUrl, '/uploads/sent.jpg')
 assert.equal(archives.length, 1)
 assert.equal(store.composerImageFile, null)
+
+// The CCD API returns a local preview, without a persisted URL. An expert
+// capture must preserve any pending Dify draft and never upload on its own.
+store = setup()
+await store.uploadImage(image)
+const expertPhoto = await store.captureCcdImageIntoComposer({ forExpert: true })
+assert.equal(expertPhoto.file.type, 'image/jpeg')
+assert.equal(expertPhoto.url, undefined)
+assert.equal(store.composerImageFile, image)
+assert.equal(uploads.length, 0)
 
 store = setup()
 await store.uploadImage(image)
@@ -109,6 +123,50 @@ assert.equal(await acquiring, false)
 assert.equal(store.composerImageFile, null)
 assert.equal(uploads.length, 0)
 assert.equal(store.ccdCaptureBusy, false)
+
+// No experiment name, data form or legacy default device can grant camera access.
+for (const change of [
+  s => { delete s.stepConfig.collection },
+  s => { s.stepConfig.collection.ccdCapture = false },
+  s => { s.stepConfig.collection.manualEntry = false },
+  s => { s.stepConfig.collection.simulatedDevice = true },
+  s => { s.session.status = 'FINISHED' },
+  s => { s.session.historyArchived = true },
+  s => { s.session.experimentCode = 'hall_effect' },
+  s => { s.session.activeStep = 3 },
+  s => { s.switchingStep = true }
+]) {
+  store = setup()
+  let calls = 0
+  captureImpl = () => { calls++ }
+  change(store)
+  assert.equal(await store.captureCcdImageIntoComposer(), false)
+  assert.equal(calls, 0)
+}
+
+// Only the current step may accept the returned preview, including after a round trip.
+store = setup()
+const latePhoto = deferred()
+let requested
+captureImpl = (...args) => { requested = args; return latePhoto.promise }
+const request = store.captureCcdImageIntoComposer({ forExpert: true })
+assert.deepEqual(requested, [1, 2])
+store.teardownDevice()
+latePhoto.resolve({ data: { previewDataUrl: preview } })
+assert.equal(await request, false)
+assert.equal(store.composerImageFile, null)
+
+// A failed capture must not erase an existing photo or make the form unavailable.
+store = setup()
+await store.uploadImage(image)
+captureImpl = async () => { throw new Error('相机离线') }
+assert.equal(await store.captureCcdImageIntoComposer(), false)
+assert.equal(store.composerImageFile, image)
+assert.equal(store.hasDataPanel, true)
+store.stepConfig.collection.simulatedDevice = true
+assert.equal(store.hasDataPanel, false)
+assert.equal(await store.submitStepData({ simulated: 1 }, { officialData: true }), false)
+assert.match(store.dataSubmitErrors[0], /模拟值/)
 
 // Leaving/resetting while status checking must not trigger a background upload.
 store = setup()

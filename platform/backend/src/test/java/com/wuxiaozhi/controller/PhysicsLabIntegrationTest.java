@@ -49,6 +49,7 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired StudentClassMembershipRepository memberships;
     @Autowired StudentExperimentProgressRepository progress;
     @Autowired PhysicsLabAttemptRepository attempts;
+    @Autowired com.wuxiaozhi.service.PhysicsLabService simulationService;
 
     @Test
     void newtonPrelabDoesNotReleaseThePracticalTaskAndUntouchedSimulationCanBeRemoved() throws Exception {
@@ -90,6 +91,11 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         assertThat(first.path("result").isNull()).isTrue();
         assertThat(first.path("totalSteps").asInt()).isEqualTo(8);
         String id = first.get("id").asText();
+        assertThat(simulationService.mentorProgress(student.getId(), "gamma", id, false)).isEmpty();
+        assertThat(simulationService.mentorProgress(student.getId(), "gamma", id, true))
+                .contains("必做项完成 0/8", "记录数 0").doesNotContain(id, "student", "score", "rubric");
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> simulationService.mentorProgress(student.getId(), "gamma", "wrong", true));
         var draft = fixture("gamma-start", id);
         String path = GAMMA + "/" + id;
         call(student, put(path), save(1, draft, true), 409);

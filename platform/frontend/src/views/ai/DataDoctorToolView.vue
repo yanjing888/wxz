@@ -100,6 +100,7 @@
           本地体检只看数据本身。点击后 AI 会结合本实验的典型量级与常见错误，判断这组数据在物理上是否说得通。
         </p>
         <div v-if="aiText" class="chat-md" v-html="renderMd(aiText)" />
+        <AiContentNotice v-if="aiText && result?.fromDify !== false" />
       </div>
 
       <div class="next-row">
@@ -118,6 +119,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AgentWorkspace from '../../components/ai/AgentWorkspace.vue'
+import AiContentNotice from '../../components/ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { sessionApi } from '../../api'
 import { checkDataHealth, parseNumbers } from '../../utils/physicsCalc'
@@ -131,7 +133,7 @@ const props = defineProps({
 
 const route = useRoute()
 const router = useRouter()
-const { experimentCode, loading, error, invoke } = useAgentTool(props.tool.code)
+const { experimentCode, loading, error, invoke, result } = useAgentTool(props.tool.code)
 
 const dataText = ref(String(route.query.data || ''))
 const precision = ref(String(route.query.precision || ''))

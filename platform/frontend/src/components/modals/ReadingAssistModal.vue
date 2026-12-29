@@ -83,8 +83,9 @@
               </button>
             </div>
             <p class="text-[12px] text-ink-faint mt-2">
-              AI 识别仅作参考。确认后会先填入左侧读数区，可先检查读数，确认无误后再保存为实验数据。
+              确认后会先填入左侧读数区，核对无误后再保存为实验数据。
             </p>
+            <AiContentNotice v-if="fromDify" text="读数和说明由 AI 生成，仅供参考，请对照仪器示值核实。" />
           </template>
           <div v-else class="result-empty">
             <p class="font-semibold text-ink-strong">OCR 识别结果显示在这里</p>
@@ -101,6 +102,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { aiToolApi, uploadApi } from '../../api'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { renderChatMarkdown } from '../../utils/markdown'
 
 const INSTRUMENTS = [

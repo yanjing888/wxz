@@ -5,6 +5,7 @@ import com.wuxiaozhi.security.AuthSupport;
 import com.wuxiaozhi.service.AiToolCatalogService;
 import com.wuxiaozhi.service.AiToolService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -30,9 +31,11 @@ public class AiToolController {
     }
 
     @GetMapping("/tools/{toolCode}/conversations")
-    public List<AiConversationItemDto> conversations(@PathVariable String toolCode, Authentication authentication) {
+    public List<AiConversationItemDto> conversations(@PathVariable String toolCode,
+                                                     @RequestParam(defaultValue = "false") boolean includeArchived,
+                                                     Authentication authentication) {
         catalogService.requireTool(toolCode, authentication);
-        return aiToolService.listConversations(AuthSupport.currentUserId(authentication), toolCode);
+        return aiToolService.listConversations(AuthSupport.currentUserId(authentication), toolCode, includeArchived);
     }
 
     @PostMapping("/tools/{toolCode}/conversations")
@@ -44,6 +47,16 @@ public class AiToolController {
     @GetMapping("/conversations/{conversationId}/messages")
     public List<AiMessageItemDto> messages(@PathVariable Long conversationId, Authentication authentication) {
         return aiToolService.listMessages(AuthSupport.currentUserId(authentication), conversationId);
+    }
+
+    public record ArchiveChange(@NotNull Boolean archived) {}
+
+    @PatchMapping("/conversations/{conversationId}/archive")
+    public AiConversationItemDto archiveConversation(@PathVariable Long conversationId,
+                                                     @Valid @RequestBody ArchiveChange change,
+                                                     Authentication authentication) {
+        catalogService.requireTool("explore", authentication);
+        return aiToolService.setArchived(AuthSupport.currentUserId(authentication), conversationId, change.archived());
     }
 
     @GetMapping("/recap/sessions")

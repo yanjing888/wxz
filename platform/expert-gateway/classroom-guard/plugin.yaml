@@ -1,0 +1,6 @@
+id: wxz-classroom-guard
+version: 1.3.0
+name: 课堂对话隔离
+description: 物小智实验步骤和读数按轮提供，网关线程只允许读取本对话获得授权的附件。
+kind: hook
+entry: main.py

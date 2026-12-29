@@ -157,6 +157,7 @@
       <section v-if="aiText" class="ai-box">
         <h3 class="ai-title">AI 补充说明</h3>
         <div class="chat-md" v-html="renderMd(aiText)" />
+        <AiContentNotice v-if="aiResult?.fromDify !== false" text="补充说明由 AI 生成，仅供参考，请核对计算过程。" />
       </section>
     </template>
   </StagePanel>
@@ -165,6 +166,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import ScatterPlot from '../data/ScatterPlot.vue'
 import ResultParagraph from '../data/ResultParagraph.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
@@ -199,7 +201,7 @@ const MODES = [
   { key: 'fit', name: '线性拟合与作图', desc: '斜率、截距、R²，可导出 PNG' }
 ]
 
-const { loading, invoke } = useAgentTool('data-lab', () => props.experimentCode)
+const { loading, invoke, result: aiResult } = useAgentTool('data-lab', () => props.experimentCode)
 
 const mode = ref('uncertainty')
 const dataText = ref('')

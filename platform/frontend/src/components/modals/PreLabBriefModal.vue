@@ -32,7 +32,10 @@
           {{ error }}
           <button type="button" class="block mt-3 text-brand-600 font-semibold hover:underline" @click="loadBrief">重试</button>
         </div>
-        <div v-else class="chat-md brief-content" v-html="renderMd(content)" />
+        <template v-else>
+          <div class="chat-md brief-content" v-html="renderMd(content)" />
+          <AiContentNotice v-if="fromDify" />
+        </template>
       </div>
 
       <div class="p-4 border-t border-line-soft bg-surface-soft flex flex-wrap justify-between items-center gap-3 shrink-0">
@@ -66,6 +69,7 @@
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { aiToolApi } from '../../api'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { renderChatMarkdown } from '../../utils/markdown'
 
 const props = defineProps({
@@ -86,6 +90,7 @@ function goFullPrep() {
 const loading = ref(false)
 const error = ref('')
 const content = ref('')
+const fromDify = ref(false)
 
 watch(
   () => [props.visible, props.experimentCode],
@@ -108,6 +113,7 @@ async function loadBrief() {
       }
     })
     content.value = data?.text || '暂无要点内容，请直接开始实验。'
+    fromDify.value = !!data?.text && data.fromDify !== false
   } catch (e) {
     error.value = e.response?.data?.message || e.message || '生成失败，请稍后重试'
   } finally {

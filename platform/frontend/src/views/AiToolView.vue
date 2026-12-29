@@ -33,6 +33,7 @@
           :loading="sending"
           @send="sendMessage"
         />
+        <AiContentNotice />
       </div>
     </main>
   </div>
@@ -43,6 +44,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import StudentShellHeader from '../components/layout/StudentShellHeader.vue'
 import ChatBox from '../components/chat/ChatBox.vue'
+import AiContentNotice from '../components/ai/AiContentNotice.vue'
 import Composer from '../components/chat/Composer.vue'
 import { aiToolApi } from '../api'
 import { postSse } from '../api/sse'

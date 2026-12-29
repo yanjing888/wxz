@@ -14,6 +14,7 @@
       </button>
     </div>
     <div class="rounded-2xl bg-white border border-line-soft shadow-card focus-within:border-brand-300 focus-within:shadow-soft transition-all p-2.5">
+      <slot name="attachments" />
       <div v-if="dataAttachment" class="mb-2">
         <div
           class="relative rounded-xl border border-line-soft bg-[#f7f7f8] px-3 py-2.5 pr-9 max-w-[420px] cursor-pointer hover:border-brand-200 hover:bg-brand-50/30 transition-colors"
@@ -76,7 +77,8 @@
         ref="textareaRef"
         v-model="input"
         rows="2"
-        :placeholder="inputPlaceholder"
+        :maxlength="maxLength"
+        :placeholder="placeholder || inputPlaceholder"
         class="w-full bg-transparent border-none text-[13px] text-ink-base outline-none resize-none placeholder:text-ink-faint leading-relaxed"
         :disabled="readOnly"
         @keydown="onKeydown"
@@ -85,6 +87,7 @@
         <slot name="actions" />
         <div v-if="!textOnly" class="flex items-center gap-1.5 min-w-0 flex-wrap">
           <button
+            v-if="!hideImageActions"
             type="button"
             class="flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-ink-muted hover:text-brand-600 rounded-md hover:bg-brand-50 transition-all btn-active-scale shrink-0"
             title="上传附件求助"
@@ -95,6 +98,7 @@
             附件
           </button>
           <button
+            v-if="!hideImageActions"
             type="button"
             class="flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-ink-muted hover:text-brand-600 rounded-md hover:bg-brand-50 transition-all btn-active-scale shrink-0 disabled:opacity-50"
             title="使用平板摄像头拍照求助"
@@ -153,7 +157,7 @@
       >
         {{ voiceHint }}
       </p>
-      <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,.jpg,.jpeg,.png,.gif,.webp,.bmp" class="hidden" @change="onFileChange" />
+      <input v-if="!hideImageActions" ref="fileInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,.jpg,.jpeg,.png,.gif,.webp,.bmp" class="hidden" @change="onFileChange" />
     </div>
 
     <Teleport to="body">
@@ -193,6 +197,11 @@ const props = defineProps({
   imagePreview: { type: String, default: '' },
   imageReady: { type: Boolean, default: false },
   dataAttachment: { type: Object, default: null },
+  hasAttachments: Boolean,
+  hideImageActions: Boolean,
+  submitMessage: Function,
+  placeholder: String,
+  maxLength: Number,
   suggestions: { type: Array, default: () => [] },
   readOnly: { type: Boolean, default: false },
   textOnly: { type: Boolean, default: false }
@@ -200,7 +209,7 @@ const props = defineProps({
 
 const emit = defineEmits(['send', 'stop', 'upload-image', 'capture-image', 'clear-image', 'clear-data'])
 
-const input = ref('')
+const input = defineModel('draft', { type: String, default: '' })
 const fileInput = ref(null)
 const textareaRef = ref(null)
 const localSending = ref(false)
@@ -215,7 +224,7 @@ const voiceRecorder = ref(null)
 const canSend = computed(() =>
   !props.readOnly
   && !props.uploadingImage
-  && (input.value.trim().length > 0 || props.imageReady || !!props.dataAttachment)
+  && (input.value.trim().length > 0 || props.imageReady || !!props.dataAttachment || props.hasAttachments)
 )
 
 const attachHint = computed(() => {
@@ -264,7 +273,7 @@ async function send() {
   localSending.value = true
   try {
     const text = input.value.trim()
-    const sent = await emit('send', text)
+    const sent = props.submitMessage ? await props.submitMessage(text) : emit('send', text)
     if (sent !== false) input.value = ''
   } finally {
     localSending.value = false
@@ -312,7 +321,17 @@ function onSuggestion(text) {
   nextTick(() => textareaRef.value?.focus())
 }
 
-function appendVoiceText(text) {
+let lastQuestion = ''
+function insertQuestion(text) {
+  if (!text || props.readOnly || props.loadingAssist) return
+  if (input.value === lastQuestion) input.value = ''
+  if (!input.value.endsWith(text)) appendToDraft(text)
+  else textareaRef.value?.focus()
+  lastQuestion = text
+}
+defineExpose({ insertQuestion })
+
+function appendToDraft(text) {
   const recognized = String(text || '').trim()
   if (!recognized) return
   input.value = input.value.trim()
@@ -354,7 +373,7 @@ async function stopVoiceInput() {
     }
     const file = new File([blob], `voice-${Date.now()}.wav`, { type: 'audio/wav' })
     const { data } = await voiceApi.transcribe(file)
-    appendVoiceText(data?.text || '')
+    appendToDraft(data?.text || '')
     voiceStatus.value = ''
   } catch (e) {
     voiceStatus.value = ''

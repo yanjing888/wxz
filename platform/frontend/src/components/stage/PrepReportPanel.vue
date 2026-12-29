@@ -47,12 +47,15 @@
         @input="persist"
       />
     </section>
+    <AiContentNotice v-if="hasContent && generatedDraft"
+      text="初稿由 AI 辅助生成，请对照实验讲义核实，并用自己的话完善。" />
   </StagePanel>
 </template>
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import StagePanel from './StagePanel.vue'
+import AiContentNotice from '../ai/AiContentNotice.vue'
 import { useAgentTool } from '../../composables/useAgentTool'
 import { studentFileApi } from '../../api'
 import { splitByHeadings } from '../../utils/aiTool'
@@ -77,6 +80,7 @@ const { loading, error, invoke } = useAgentTool('prep-report', () => props.exper
 
 const form = reactive(Object.fromEntries(SECTIONS.map((s) => [s.key, ''])))
 const saving = ref(false)
+const generatedDraft = ref(false)
 const notice = ref('')
 
 const hasContent = computed(() => SECTIONS.some((s) => (form[s.key] || '').trim()))
@@ -88,6 +92,7 @@ function storageKey() {
 }
 
 function restore() {
+  generatedDraft.value = false
   SECTIONS.forEach((s) => {
     form[s.key] = ''
   })
@@ -96,6 +101,7 @@ function restore() {
   if (!key) return
   try {
     const saved = JSON.parse(localStorage.getItem(key) || 'null')
+    generatedDraft.value = saved?.generatedDraft === true
     if (saved) SECTIONS.forEach((s) => { form[s.key] = saved[s.key] || '' })
   } catch {
     // 忽略损坏的本地缓存
@@ -104,13 +110,15 @@ function restore() {
 
 function persist() {
   const key = storageKey()
-  if (key) localStorage.setItem(key, JSON.stringify({ ...form }))
+  if (!hasContent.value) generatedDraft.value = false
+  if (key) localStorage.setItem(key, JSON.stringify({ ...form, generatedDraft: generatedDraft.value }))
 }
 
 async function generate() {
   notice.value = ''
   try {
     const data = await invoke('prepReport', { experimentName: props.experimentName })
+    if (data.fromDify !== false && data.text?.trim()) generatedDraft.value = true
     const parsed = splitByHeadings(data.text || '', SECTIONS)
     const filled = SECTIONS.filter((s) => parsed[s.key])
     if (!filled.length) {

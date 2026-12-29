@@ -43,6 +43,13 @@ wuxiaozhi:
     default-device: microscope
     experiments:
       newton_rings: microscope
+    # 自动拍摄默认关闭。启用前核对采集端密钥、设备编号和数据库工位 ID。
+    # 某实验配置工位映射后，手动拍摄也必须使用该工位，禁止回退到公共设备。
+    automatic-enabled: false
+    binding-validity-minutes: 180
+    # station-devices:
+    #   "[newton_rings]":
+    #     "101": microscope
     devices:
       microscope:
         enabled: true

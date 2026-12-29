@@ -130,6 +130,15 @@ class ApiTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fps"):
                 load_config(path)
 
+    def test_duplicate_name_keywords_do_not_create_distinct_camera_identities(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "service.json"
+            devices = [dict(id="a", name="工位 A", adapter="uvc"),
+                       dict(id="b", name="工位 B", adapter="uvc", nameKeyword="  uVc ")]
+            path.write_text(json.dumps(dict(host="127.0.0.1", devices=devices)))
+            with self.assertRaisesRegex(ValueError, "nameKeyword"):
+                load_config(path)
+
 
 if __name__ == "__main__":
     unittest.main()
