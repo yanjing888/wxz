@@ -44,7 +44,9 @@ class ExperimentManagementIntegrationTest extends MySqlIntegrationTestSupport {
         for (String code : java.util.List.of("gamma", "relativity")) {
             var detail = mvc.perform(get("/api/teacher/experiment-management/" + code).header("Authorization", teacher))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.config.simulation.guideSteps.length()").value(6))
-                    .andExpect(jsonPath("$.config.steps.length()").value(1))
+                    .andExpect(jsonPath("$.config.steps.length()").value(5))
+                    .andExpect(jsonPath("$.config.simulation.engine").value("physics-lab"))
+                    .andExpect(jsonPath("$.config.simulation.standalone").value(false))
                     .andReturn().getResponse();
             var guide = json.readTree(detail.getContentAsByteArray());
             assertThat(guide.get("teachingGuide").asText()).contains("实验目的", "实验原理", "仪器与材料", "数据处理");
@@ -81,5 +83,31 @@ class ExperimentManagementIntegrationTest extends MySqlIntegrationTestSupport {
         assertThat(createdCode).startsWith("exp_"); assertThat(definitions.findById(createdCode)).isPresent();
         mvc.perform(get("/api/teacher/experiment-management/" + createdCode).header("Authorization", teacher)).andExpect(status().isOk()).andExpect(jsonPath("$.teachingGuide").value("教师维护的实验目的与原理"));
         assertThat(configs.listAll()).extracting(com.wuxiaozhi.dto.experiment.ExperimentConfig::getCode).contains(createdCode);
+    }
+
+    @Test @org.springframework.transaction.annotation.Transactional
+    void legacySimulationDefinitionGainsPracticalStepsWithoutRewritingTeacherContent() throws Exception {
+        var legacy = configs.getByCode("relativity");
+        legacy.setName("本校相对论效应");
+        legacy.setTeachingContent("教师补充说明");
+        legacy.getSimulation().setStandalone(true);
+        legacy.getSimulation().setEngine(null);
+        legacy.setSteps(java.util.Map.of("1", new com.wuxiaozhi.dto.experiment.StepConfig()));
+        String content = json.writeValueAsString(legacy);
+        var row = new ExperimentDefinition();
+        row.setCode("relativity");
+        row.setUpdatedBy(77L);
+        row.setUpdatedAt(java.time.LocalDateTime.now());
+        row.setContentJson(content);
+        definitions.saveAndFlush(row);
+        var loaded = configs.getByCode("relativity");
+        assertThat(loaded.getName()).isEqualTo("本校相对论效应");
+        assertThat(loaded.getTeachingContent()).isEqualTo("教师补充说明");
+        assertThat(loaded.getSteps()).hasSize(5);
+        assertThat(loaded.hasPhysicsLab()).isTrue();
+        assertThat(loaded.simulationOnly()).isFalse();
+        assertThat(configs.listAll()).filteredOn(c -> c.getCode().equals("relativity"))
+                .allSatisfy(c -> assertThat(c.getSteps()).hasSize(5));
+        assertThat(definitions.findById("relativity").orElseThrow().getContentJson()).isEqualTo(content);
     }
 }

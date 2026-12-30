@@ -6,13 +6,15 @@
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4 6 10l6 6" /></svg>
         <span>我的实验</span>
       </router-link>
-      <h1>{{ title }}</h1>
+      <h1>{{ title }} · 仿真预习</h1>
       <span v-if="active" class="round">第 {{ active.attemptNo }} 次</span>
       <div class="actions">
         <span v-if="active && active.totalSteps" class="steps">必做项 {{ active.completedSteps }}/{{ active.totalSteps }}</span>
         <span v-if="active" class="sync-state" role="status">{{ syncText }}</span>
         <button v-if="active && mentorAvailable" type="button" @click="openMentor">物理专家</button>
         <button v-if="active && attempts.length" class="history" type="button" @click="history.showModal()">历史成绩</button>
+        <router-link v-if="task?.currentTask" class="next-stage" :to="{ name: 'lab', query: { exp: code } }">进入实验台</router-link>
+        <router-link v-else-if="task?.labCompleted" class="next-stage" :to="{ name: 'after-center', params: { code }, query: { tab: 'report' } }">实验报告</router-link>
         <span class="user">{{ auth.displayName || auth.username }}</span>
       </div>
     </header>
@@ -56,9 +58,10 @@ const props = defineProps({ code: { type: String, required: true } })
 // StudentLayout keys this view by experiment. Never reuse an attempt across routes.
 const code = props.code
 const auth = useAuthStore(), tasks = useTaskStore()
+const task = computed(() => tasks.items.find(item => item.experimentCode === code))
 const userId = String(auth.userId)
 const endpoint = '/api/student/experiments/' + encodeURIComponent(code) + '/physics-lab'
-const title = ref('仿真实验'), source = ref('')
+const title = ref('实验'), source = ref('')
 const frame = ref(null), history = ref(null)
 const mentor = ref(null), mentorAvailable = ref(false)
 const mentorOpen = ref(false)
@@ -147,8 +150,8 @@ async function load() {
     const [{ data: config }, { data }] = await Promise.all([experimentApi.get(code), http.get(endpoint)])
     if (run !== generation) return
     const simulation = config?.simulation
-    if (!simulation?.standalone || !/^[a-z0-9_-]+$/i.test(code) || simulation.url !== '/physics-lab/' + code + '/index.html') {
-      setStatus('error', '未配置独立仿真实验')
+    if (simulation?.engine !== 'physics-lab' || !/^[a-z0-9_-]+$/i.test(code) || simulation.url !== '/physics-lab/' + code + '/index.html') {
+      setStatus('error', '该实验尚未配置三维仿真预习')
       return
     }
     title.value = simulation.title || config.name
@@ -226,6 +229,8 @@ h1,.user { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 h1 { font-size:16px; font-weight:600; color:var(--text-strong); }
 .actions,.round { flex:none; color:var(--text-muted); white-space:nowrap; font-size:13px; }
 .actions { margin-left:auto; }
+.next-stage { display:inline-flex; align-items:center; padding:0 10px; min-height:32px; color:white; background:var(--brand-600); border-radius:6px; }
+.next-stage:hover { background:var(--brand-700); }
 .user { max-width:9em; border-left:1px solid var(--border-soft); padding-left:16px; }
 button { min-height:32px; padding:0 10px; border:1px solid var(--border-strong); border-radius:6px; background:white; }
 .back:hover,button:hover { color:var(--brand-700); }
@@ -237,14 +242,20 @@ iframe { width:100%; flex:1; min-height:0; border:0; }
 .blocked { opacity:.6; pointer-events:none; }
 dialog { width:min(1024px,96vw); max-height:92dvh; margin:auto; padding:0; border-radius:8px; background:var(--bg-soft); }
 dialog::backdrop { background:rgb(15 23 42 / .35); }
-@media(max-width:900px) { .lab-bar,.actions { gap:10px; } .user,.steps { display:none; } .lab-bar { padding:0 12px; } }
-@media(max-width:640px) {
+@media(max-width:1050px) { .lab-bar,.actions { gap:10px; } .user,.steps { display:none; } .lab-bar { padding:0 12px; } }
+@media(max-width:760px) {
   .back span,.round { display:none; }
   .back { width:44px; justify-content:center; }
   .lab-bar,.actions { gap:6px; }
   .lab-bar { padding:0 8px; }
-  .lab-bar img { width:80px; height:auto; }
+  .lab-bar img { display:none; }
   h1 { font-size:14px; }
   .history { border:0; min-height:44px; padding:0 6px; color:var(--brand-700); }
+}
+@media(max-width:510px) {
+  .lab-bar { flex-wrap:wrap; gap:0; }
+  .lab-bar h1 { max-width:calc(100% - 46px); }
+  .actions { width:100%; padding-bottom:6px; gap:4px; justify-content:space-between; flex-wrap:wrap; }
+  .next-stage, .actions button { padding-inline:6px; }
 }
 </style>

@@ -39,12 +39,13 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { experimentApi, studentExperimentApi } from '../../api'
 import { rememberVisit } from '../../utils/experimentFlow'
+import { labEntryBlockedRoute, physicsLabRoute } from '../../utils/prepSimulation'
 const route = useRoute()
 const router = useRouter()
 const code = computed(() => String(route.params.code || '').trim())
 const experimentName = ref('')
 const simulationUrl = ref('')
-const simulationTitle = ref('牛顿环实验虚拟仿真')
+const simulationTitle = ref('仿真预习')
 const simulationCompleted = ref(false)
 const viewMode = ref('loading')
 const saving = ref(false)
@@ -123,11 +124,15 @@ async function load() {
       studentExperimentApi.getProgress(code.value)
     ])
     if (disposed || target !== code.value) return
+    const blocked = labEntryBlockedRoute(progRes.data, target)
+    if (blocked) return router.replace(blocked)
     experimentName.value = cfgRes.data?.name || code.value
     simulationTitle.value = cfgRes.data?.simulation?.title || experimentName.value
     simulationCompleted.value = !!progRes.data?.simulationCompleted
 
     const sim = cfgRes.data?.simulation
+    // 完整三维预习必须通过轮次同步桥进入，不能被通用 iframe 直接加载。
+    if (progRes.data?.physicsLab || sim?.engine === 'physics-lab') return router.replace(physicsLabRoute(target))
     if (!sim?.url) {
       viewMode.value = 'unavailable'
       return

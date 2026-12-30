@@ -53,7 +53,7 @@
           </span>
         </div>
         <!-- 展开状态 -->
-        <div v-else class="left-workzone-scroll custom-scroll">
+        <div v-show="!stepPanelCollapsed" class="left-workzone-scroll custom-scroll">
           <StepPanel
             :menu-labels="lab.experiment?.menuLabels || []"
             :active-step="lab.activeStep"
@@ -74,34 +74,19 @@
             </button>
           </div>
           <DeviceReadBar
-            v-if="lab.canCaptureCcdImage && currentCollection?.ccdCapture"
             :busy="lab.deviceReadBusy || lab.ccdCaptureBusy"
-            :disabled="labQaLocked || labContextPending || labSessionMismatch"
-            @ccd-capture="onCaptureCcdImage"
+            :disabled="collectionLocked || checkingInitialBinding"
+            :action-hint="collectionHint"
+            @collect="onCollectData"
           />
-          <p v-if="lab.useDeviceData" class="px-5 py-2 text-xs text-ink-muted">
-            本步为仪器模拟演示，模拟值不能保存为实测数据。
-          </p>
-          <DataCollectionSection
-            v-if="lab.hasDataPanel"
-            :open="lab.dataPanelOpen"
-            @toggle="lab.toggleDataPanel()"
-          >
-            <DataCollectionPanel
-              :fields="lab.currentDataFields"
-              :step-title="lab.stepConfig?.title || ''"
-              :values="dataFormValues"
-              :submission-count="lab.currentStepDataRows.length"
-              :last-saved="lab.currentStepHasSubmissions"
-              :submitting="lab.submittingData"
-              :validation-errors="lab.dataSubmitErrors"
-              :read-only="labQaLocked"
-              @update:values="dataFormValues = $event"
-              @submit-check="onCheckStepData"
-              @save-official="onSaveOfficialData"
-            />
-          </DataCollectionSection>
-          <StepAssessmentPanel :session-id="lab.session?.id" :step-id="lab.activeStep" @state="onProcessState" @select-step="onSelectStep" />
+          <StepAssessmentPanel
+            ref="assessmentPanel"
+            :session-id="lab.session?.id"
+            :step-id="lab.activeStep"
+            @state="onProcessState"
+            @load-error="processError = $event"
+            @select-step="onSelectStep"
+          />
           <StepWorkPanel :step="lab.stepConfig" />
         </div>
       </aside>
@@ -125,8 +110,8 @@
           v-else
           ref="workbench"
           v-model="workbenchTab"
-          :data-count="sessionDataCount"
-          :session-data-revision="lab.sessionDataRevision"
+          :process-state="processState"
+          :process-error="processError"
           :session-id="lab.session?.id || 0"
           :step-id="lab.activeStep"
           :collection="currentCollection"
@@ -157,7 +142,7 @@
           @capture-image="onComposerCapture"
           @clear-image="lab.clearComposerImage()"
           @clear-data="lab.clearComposerDataAttachment()"
-          @data-deleted="lab.loadSessionData()"
+          @refresh-process="assessmentPanel?.refresh()"
         />
       </section>
       </div>
@@ -222,8 +207,6 @@ import StepPanel from '../components/step/StepPanel.vue'
 import StepWorkPanel from '../components/step/StepWorkPanel.vue'
 import StepAssessmentPanel from '../components/step/StepAssessmentPanel.vue'
 import DeviceReadBar from '../components/data/DeviceReadBar.vue'
-import DataCollectionSection from '../components/data/DataCollectionSection.vue'
-import DataCollectionPanel from '../components/data/DataCollectionPanel.vue'
 import TabletCameraCapture from '../components/camera/TabletCameraCapture.vue'
 import TutorialModal from '../components/modals/TutorialModal.vue'
 import QuickStatsModal from '../components/modals/QuickStatsModal.vue'
@@ -234,7 +217,9 @@ import { labEntryBlockedRoute } from '../utils/prepSimulation'
 import { studentFileApi, studentExperimentApi } from '../api'
 import http from '../api/http'
 
+const assessmentPanel = ref(null)
 const processState = ref(null)
+const processError = ref('')
 const finishHint = computed(() => {
   if (!processState.value) return '正在读取实验步骤状态'
   const pending = processState.value.steps.filter(step => !step.submitted || (step.blocking && !['PASSED', 'COMPLETED'].includes(step.status)))
@@ -243,6 +228,7 @@ const finishHint = computed(() => {
 const canAdvanceStep = computed(() => labQaLocked.value || !!processState.value?.steps?.find(s => s.stepId === lab.activeStep + 1)?.accessible)
 function onProcessState(state) {
   processState.value = state
+  processError.value = ''
   if (!state || labQaLocked.value) return
   const current = state.steps.find(s => s.stepId === lab.activeStep)
   if (current && !current.accessible) {
@@ -261,7 +247,7 @@ const router = useRouter()
 
 const queryExperimentCode = computed(() => String(route.query.exp || '').trim())
 
-const currentExperimentCode = computed(() => lab.experiment?.code || queryExperimentCode.value)
+const currentExperimentCode = computed(() => queryExperimentCode.value || lab.experiment?.code)
 const fileCount = ref(0)
 
 watch(currentExperimentCode, (code) => {
@@ -272,17 +258,6 @@ watch(currentExperimentCode, (code) => {
 watch(() => lab.session?.id, () => {
   refreshFileCount()
 })
-
-watch(
-  () => lab.submittingData,
-  (busy, wasBusy) => {
-    if (wasBusy && !busy && lab.lastDataSubmitMode === 'official' && sessionDataCount.value > 0) {
-      workbenchTab.value = 'data'
-    }
-  }
-)
-
-const sessionDataCount = computed(() => lab.sessionDataLogCount)
 
 const showTutorial = ref(false)
 const showQuickStats = ref(false)
@@ -308,16 +283,7 @@ const workspaceLeftWidth = ref(readStoredWorkspaceWidth())
 const workbenchTab = ref('guide')
 const workbench = ref(null)
 const stepPanelCollapsed = ref(false)
-const dataFormValues = ref({})
 let viewActive = true
-
-watch(
-  [() => lab.session?.id, () => lab.activeStep],
-  () => {
-    dataFormValues.value = {}
-    lab.dataSubmitErrors = []
-  }
-)
 
 watch(
   () => [route.query.tab, route.query.agent],
@@ -330,16 +296,6 @@ watch(
   { immediate: true }
 )
 
-watch(queryExperimentCode, async (code, previous) => {
-  if (!code || code === previous || booting.value) return
-  if (!lab.experiment?.code || code === lab.experiment.code) return
-  try {
-    await lab.switchExperiment(code)
-  } catch (e) {
-    await showAppAlert('切换失败', e.response?.data?.message || e.message || '切换实验失败')
-  }
-})
-
 const workspaceColumns = computed(() => ({
   '--workspace-left-width': `${workspaceLeftWidth.value}px`
 }))
@@ -348,6 +304,8 @@ const labQaLocked = computed(() => lab.labQaLocked)
 const switchingSession = ref(false)
 const labContextPending = computed(() => lab.switchingStep || lab.switchingExperiment || switchingSession.value)
 const labSessionMismatch = computed(() => !!lab.session?.id && lab.session.experimentCode !== lab.experiment?.code)
+const collectionLocked = computed(() => labQaLocked.value || labContextPending.value || labSessionMismatch.value
+  || lab.session?.status !== 'ACTIVE' || !!lab.session?.historyArchived)
 
 // The experiment catalog only tells us whether this step can use an instrument in principle.
 // Always obtain the current teacher binding from this student's active session before offering capture.
@@ -368,6 +326,13 @@ const currentCollection = computed(() => {
     autoCaptureReason: live?.autoCaptureReason || '',
     stationRevision: live?.stationRevision || ''
   }
+})
+const checkingInitialBinding = computed(() => !!collectionKey.value && checkingCollection.value && !sessionCollection.value)
+const canTakePhoto = computed(() => !!collectionKey.value && currentCollection.value?.ccdCapture === true)
+const collectionHint = computed(() => {
+  if (checkingInitialBinding.value) return '正在核对采集设备'
+  if (canTakePhoto.value) return '拍摄当前仪器画面，确认后再发送'
+  return '前往本步的图片、表格和说明'
 })
 let collectionRequest = null
 let collectionTimer = null
@@ -411,7 +376,7 @@ watch(collectionKey, () => {
 }, { flush: 'sync' })
 
 async function refreshFileCount() {
-  const code = lab.experiment?.code || queryExperimentCode.value
+  const code = currentExperimentCode.value
   if (!code) {
     fileCount.value = 0
     return
@@ -433,40 +398,18 @@ async function bootstrap() {
       .finally(() => {
         if (viewActive) lab.startDifyStatusTimer()
       })
-    if (!lab.session?.id) {
-      await lab.loadExperiments()
-      if (!lab.experiments.length) {
-        bootError.value = '暂无分配的实验，请联系教师为您分配后再进入。'
-        return
-      }
-      const queryExp = queryExperimentCode.value
-      const saved = queryExp || localStorage.getItem('wxz_exp')
-      const code = lab.experiments.some((e) => e.code === saved)
-        ? saved
-        : lab.experiments[0].code
-      if (!queryExp) {
-        router.replace({ name: 'lab', query: { ...route.query, exp: code } })
-      }
-      const name = auth.displayName || localStorage.getItem('wxz_displayName') || '学生'
-      await lab.loadExperiment(code)
-      const { data: progress } = await studentExperimentApi.getProgress(code)
-      if(progress?.currentTask===false&&!progress.labCompleted){await router.replace({name:'student-tasks'});return}
-      const simBlock = labEntryBlockedRoute(progress, code)
-      if (simBlock) {
-        await router.replace(simBlock)
-        return
-      }
-      await lab.loadLabProgress(code)
-      const restart = route.query.restart === '1' && !lab.labCompleted
-      const restored = restart ? null : await lab.restoreSessionForExperiment(code)
-      if (!restored && !lab.labCompleted) {
-        await lab.startSession(code, name, auth.studentClass || '')
-      } else if (!restored) {
-        await lab.loadSessionHistory(code)
-      }
-    } else {
-      await lab.loadLabProgress(lab.experiment?.code || queryExperimentCode.value)
-    }
+    const code = queryExperimentCode.value
+    if (!code) { await router.replace({ name: 'experiments' }); return }
+    const isCurrent = () => viewActive && code === queryExperimentCode.value
+    const { data: progress } = await studentExperimentApi.getProgress(code)
+    if (!isCurrent()) return
+    const blocked = labEntryBlockedRoute(progress, code)
+    if (blocked) { await router.replace(blocked); return }
+    await lab.switchExperiment(code, {
+      progress, isCurrent, restart: route.query.restart === '1',
+      studentName: auth.displayName || '学生', studentClass: auth.studentClass || ''
+    })
+    if (!isCurrent()) return
     if (!lab.labQaLocked) lab.startEnvTimer()
     await refreshFileCount()
   } catch (e) {
@@ -620,9 +563,10 @@ async function onSendMessage(text) {
   return ok
 }
 
-async function onCaptureCcdImage() {
-  if (labQaLocked.value) {
-    await showAppAlert('实验已结束', '结束实验后不能再获取新的 CCD 成像，仅可查看历史记录。')
+async function onCollectData() {
+  if (collectionLocked.value || checkingInitialBinding.value || lab.deviceReadBusy || lab.ccdCaptureBusy) return
+  if (!canTakePhoto.value) {
+    assessmentPanel.value?.focusMaterials()
     return
   }
   try {
@@ -635,31 +579,6 @@ async function onCaptureCcdImage() {
     }
   } catch (e) {
     await showAppAlert('仪器拍照失败', e.response?.data?.message || e.message || '请检查相机连接，也可手动添加照片。')
-  }
-}
-
-async function onCheckStepData(values) {
-  if (labQaLocked.value) {
-    await showAppAlert('实验已结束', '结束实验后不能再检查数据，仅可查看历史记录。')
-    return
-  }
-  if (!workbench.value?.showDataCheck()) {
-    await showAppAlert('专家正在回复', '请等待回复完成或停止后，再使用实验助教检查数据。')
-    return
-  }
-  workbenchTab.value = 'guide'
-  await lab.submitStepData(values, { officialData: false, runCorrection: true, fromDevice: false })
-}
-
-async function onSaveOfficialData(values) {
-  if (labQaLocked.value) {
-    await showAppAlert('实验已结束', '结束实验后不能再保存数据，仅可查看历史记录。')
-    return
-  }
-  const { activeStep, session } = lab
-  const ok = await lab.submitStepData(values, { officialData: true, runCorrection: false, fromDevice: false })
-  if (ok && lab.activeStep === activeStep && lab.session?.id === session?.id) {
-    dataFormValues.value = {}
   }
 }
 
@@ -709,7 +628,7 @@ async function archiveSession(item) {
   }
   if (isCurrent && !lab.labQaLocked) {
     try {
-      const code = lab.experiment?.code || lab.experiments[0]?.code || localStorage.getItem('wxz_exp') || ''
+      const code = currentExperimentCode.value
       const name = auth.displayName || localStorage.getItem('wxz_displayName') || lab.session?.studentName || '学生'
       await lab.startSession(code, name, auth.studentClass || '')
       lab.startEnvTimer()
@@ -724,7 +643,7 @@ async function startNewSession() {
     await showAppAlert('实验已结束', '结束实验后不能再新建问答，仅可查看历史对话。')
     return
   }
-  const code = lab.experiment?.code || lab.experiments[0]?.code || localStorage.getItem('wxz_exp') || ''
+  const code = currentExperimentCode.value
   const name = auth.displayName || localStorage.getItem('wxz_displayName') || lab.session?.studentName || '学生'
   if (lab.session?.status === 'ACTIVE') {
     const ok = await openAppDialog({

@@ -143,5 +143,29 @@ assert.equal(validProcessTable([['表头'], [' ']]), false)
 assert.equal(validProcessTable([[' '], ['12']]), false)
 assert.equal(validProcessTable(dataTable), true)
 
+const myData = mount('../src/components/lab/LabSessionDataPanel.vue', {}, { sessionId: 7, processState: assessment() })
+assert.equal(myData.state.records.length, 1, 'Only submitted step materials belong in My Data')
+assert.equal(myData.state.records[0].images[0].url, '/uploads/photo.png')
+assert.deepEqual(myData.state.records[0].table, dataTable)
+const updated = assessment()
+updated.steps[0].record.evidenceJson = JSON.stringify({
+  images: ['/uploads/photo.png', '/uploads/photo.png', '/uploads/extra.png'],
+  data: [{ value: 'legacy numeric reading' }]
+})
+updated.steps[1].record = { studentNote: '调焦后环纹清晰', evidenceJson: '{}' }
+myData.props.processState = updated
+await settle()
+assert.equal(myData.state.records[0].images.length, 2)
+assert.equal(myData.state.records[0].table.length, 0)
+assert.equal(myData.state.records[1].note, '调焦后环纹清晰')
+assert.doesNotMatch(JSON.stringify(myData.state.records), /legacy numeric reading/)
+myData.props.processState = { steps: [{ record: { evidenceJson: '{"data":[{"value":"old"}]}' } }] }
+await settle()
+assert.equal(myData.state.records.length, 0, 'Legacy numeric rows alone must not create cards')
+myData.props.processState = null
+await settle()
+assert.equal(myData.state.records.length, 0, 'Changing sessions must clear displayed materials')
+myData.app.unmount()
+
 assert.deepEqual(processImages(['', ' ', '/uploads/photo.png', '/uploads/photo.png', null, 'javascript:alert(1)']).map(image => image.url), ['/uploads/photo.png'])
 console.log('Passed: automatic student selection, live evidence updates, preserved grading drafts, independent image submission, retry and per-step draft retention, supplementation and blank-image filtering.')

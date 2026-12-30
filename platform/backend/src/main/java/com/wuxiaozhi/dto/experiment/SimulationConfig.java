@@ -10,7 +10,9 @@ public class SimulationConfig {
     private String url;
     /** 是否配置仿真任务，不限制进入实物实验台 */
     private Boolean required = false;
-    /** 独立仿真通过后结束任务，不进入实物实验台和报告流程。 */
+    /** 仿真页面引擎。physics-lab 使用逐轮保存和评分，实操、报告仍走统一流程。 */
+    private String engine;
+    /** 旧配置兼容字段。升级时将原独立仿真迁移为预习。 */
     private boolean standalone;
     private String title;
     /** Teaching stages are independent of the one simulation task and its scored criteria. */

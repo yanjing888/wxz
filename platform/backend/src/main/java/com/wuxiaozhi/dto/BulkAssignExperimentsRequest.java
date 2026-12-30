@@ -10,9 +10,12 @@ import java.util.List;
 public class BulkAssignExperimentsRequest {
     private String className;
     private String instructions;
+    private java.time.LocalDateTime startAt;
+    /** 仅追加全新任务并按服务器当前时间开放，不能同时设置 startAt。 */
+    private boolean openImmediately;
     private java.time.LocalDateTime reportDueAt;
     @NotEmpty
-    private List<Long> userIds = new ArrayList<>();
+    private List<@jakarta.validation.constraints.NotNull Long> userIds = new ArrayList<>();
 
     private List<String> experimentCodes = new ArrayList<>();
 

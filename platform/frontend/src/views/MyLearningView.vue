@@ -13,17 +13,19 @@
           <div v-else-if="selectedTab === 'points'" class="point-list"><article v-for="record in recordItems" :key="record.code"><header><strong>{{ record.name }}</strong><b>+{{ record.points }}</b></header><div class="point-items"><span v-for="item in record.pointItems" :key="item.label">{{ item.label }}<b>+{{ item.points }}</b></span></div></article></div>
           <div v-else class="record-table-wrap"><table class="record-table"><thead><tr><th>实验</th><th>状态</th><th>{{ selectedTab === 'pending' ? '截止时间' : '完成时间' }}</th><th>积分</th><th></th></tr></thead>
             <tbody><tr v-for="record in recordItems" :key="record.code">
-              <td><strong>{{ record.name }}</strong><span class="record-class">{{ record.className }}</span></td>
-              <td><span class="record-status" :class="{ done: record.graded || record.state === 'SIMULATION_PASSED', pending: record.currentTask || record.state === 'REPORT_PENDING' }">
-                {{ selectedTab === 'pending' && record.graded && !record.simulationOnly ? '待订正' : learningState(record.state) }}
-                <template v-if="record.simulationOnly && record.simulationScore != null"> · {{ record.simulationScore }} 分</template>
+              <td><strong>{{ record.name }}</strong><span class="record-class">{{ record.className }}</span>
+                <span v-if="record.simulationScore != null" class="record-class">仿真预习 {{ record.simulationScore }} 分</span>
+                <span v-if="record.state === 'SCHEDULED' && record.startAt" class="record-class">计划开放 {{ learningDate(record.startAt) }}</span>
+              </td>
+              <td><span class="record-status" :class="{ done: record.graded, pending: record.currentTask || record.state === 'REPORT_PENDING' }">
+                {{ selectedTab === 'pending' && record.graded ? '待订正' : learningState(record.state) }}
               </span></td>
               <td :class="{ overdue: overdue(record) }">{{ learningDate(selectedTab === 'pending' ? record.dueAt : record.finishedAt) }}</td>
               <td>{{ record.points }}</td>
               <td>
-                <button v-if="record.simulationOnly" type="button" class="text-action" :disabled="record.state === 'QUEUED'" @click="openRecord(record)">{{ record.state === 'QUEUED' ? '待开始' : record.simulationScore == null ? '进入仿真' : '查看成绩' }}</button>
+                <button v-if="record.state === 'SCHEDULED'" type="button" class="text-action" disabled>{{ record.startAt ? '未到开放时间' : '待教师开放' }}</button>
                 <button v-else-if="record.graded && selectedTab === 'pending'" type="button" class="text-action" @click="editReflection(record)">填写订正</button>
-                <button v-else type="button" class="text-action" :disabled="record.state === 'QUEUED'" @click="openRecord(record)">{{ record.finished ? '查看报告' : record.currentTask ? '继续学习' : '待开始' }}</button>
+                <button v-else type="button" class="text-action" @click="openRecord(record)">{{ record.finished ? '查看报告' : '进入实验台' }}</button>
               </td>
             </tr></tbody>
           </table></div>
@@ -39,9 +41,10 @@
 <script setup>
 import ListPagination from '../components/common/ListPagination.vue'
 import { usePagination } from '../composables/usePagination'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { learningApi, learningError } from '../api/learning'
+import { useTaskStore } from '../stores/tasks'
 import { feedbackLearning, learningDate, learningState, pendingLearning, recordRoute } from '../utils/learning'
 import LearningRadar from '../components/learning/LearningRadar.vue'
 import LearningRanking from '../components/learning/LearningRanking.vue'
@@ -50,6 +53,10 @@ const router = useRouter(), dashboard = ref(null), loading = ref(false), error =
 const reflectionRecord = ref(null), reflectionText = ref(''), reflectionError = ref(''), reflectionInput = ref(null), saving = ref(false)
 const summary = computed(() => dashboard.value?.summary)
 const records = computed(() => summary.value?.records || [])
+const tasks = useTaskStore()
+watch(() => tasks.items, () => {
+  if (!loading.value && !saving.value && dashboard.value) load()
+})
 const tabs = computed(() => [{ key: 'pending', label: '待办任务', count: pendingLearning(records.value).length }, { key: 'feedback', label: '反馈订正', count: feedbackLearning(records.value).length }, { key: 'records', label: '实验记录' }, { key: 'points', label: '积分明细' }])
 const visibleRecords = computed(() => selectedTab.value === 'pending' ? pendingLearning(records.value) : selectedTab.value === 'feedback' ? feedbackLearning(records.value).slice().reverse() : selectedTab.value === 'points' ? records.value.filter(r => r.points > 0) : records.value)
 let sequence = 0

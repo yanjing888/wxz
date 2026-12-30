@@ -11,7 +11,7 @@
 
     <main class="content-area flex-1 min-h-0">
       <router-view v-slot="{ Component }">
-        <component :is="Component" v-if="Component" :key="route.name === 'physics-lab' ? route.params.code : undefined" class="page-root" />
+        <component :is="Component" v-if="Component" :key="route.name === 'physics-lab' ? route.params.code : route.name === 'lab' ? route.query.exp : undefined" class="page-root" />
       </router-view>
     </main>
   </div>
@@ -21,6 +21,8 @@
 import { useRouter, useRoute } from 'vue-router'
 import { computed, watch } from 'vue'
 import { useTaskStore } from '../stores/tasks'
+import { studentExperimentApi } from '../api'
+import { useExperimentAvailability } from '../composables/useExperimentAvailability'
 import AppTopBar from '../components/layout/AppTopBar.vue'
 import StudentExperimentSwitcher from '../components/layout/StudentExperimentSwitcher.vue'
 import StudentTabBar from '../components/layout/StudentTabBar.vue'
@@ -31,6 +33,7 @@ const auth = useAuthStore()
 const route=useRoute(),tasks=useTaskStore()
 const overview = computed(() => ['my-learning', 'experiments'].includes(route.name))
 watch(() => route.fullPath, () => tasks.load().catch(() => {}), { immediate: true })
+useExperimentAvailability(tasks, studentExperimentApi.experimentAvailability)
 
 function logout() {
   auth.logout()

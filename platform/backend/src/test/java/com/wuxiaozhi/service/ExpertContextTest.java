@@ -57,15 +57,17 @@ class ExpertContextTest {
         var catalog = new ExperimentConfigService(new ObjectMapper());
         catalog.loadAll();
         var cards = new ExpertTeachingContext(catalog);
-        int standalone = 0;
+        int prelabs = 0;
         for (var exp : catalog.listAll()) {
             var card = cards.study(exp, "原理及关键参数");
             assertTrue(card.contains(exp.getName()) && card.contains("指导书节选"), exp.getCode());
             assertFalse(card.contains("本步正式读数（"));
-            if (exp.simulationOnly()) {
-                standalone++;
-                assertTrue(card.contains("场景：独立仿真"));
-                continue;
+            assertTrue(card.contains("场景：原理答疑"));
+            if (exp.hasPhysicsLab()) {
+                prelabs++;
+                String simulation = cards.simulation(exp, "仿真防护");
+                assertTrue(simulation.contains("场景：独立仿真") && simulation.contains("仿真操作 · "));
+                assertFalse(card.contains("仿真操作 · "));
             }
             for (var item : exp.getSteps().entrySet()) {
                 var step = item.getValue();
@@ -74,7 +76,7 @@ class ExpertContextTest {
                 assertTrue(content.length() <= 6000 && content.contains("采集条件："), exp.getCode());
             }
         }
-        assertTrue(standalone >= 2);
+        assertEquals(2, prelabs);
         assertTrue(catalog.listAll().size() >= 47);
     }
 

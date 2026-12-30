@@ -29,7 +29,6 @@ class ExpertMaterialServiceTest {
             assertTrue(content.contains("数据处理") || content.contains("直径计算"), exp.getCode());
             assertFalse(content.contains("操作要点") || content.contains(".teaching")
                     || content.contains("Dify") || content.contains("{{"), exp.getCode());
-            if (exp.simulationOnly()) continue;
             for (String id : exp.getSteps().keySet()) {
                 String guide = materials.select(exp, Integer.parseInt(id), "下一步要怎么做", 800);
                 assertFalse(guide.isBlank(), exp.getCode() + "/" + id);
@@ -65,14 +64,14 @@ class ExpertMaterialServiceTest {
 
     @Test void simulationGuideIsSelectedByTopicIndependentlyOfTaskNumber() {
         var gamma = configs.getByCode("gamma");
-        String spectrum = materials.select(gamma, null, "怎么标记康普顿边缘和反散射峰", 300);
+        String spectrum = materials.simulationGuide(gamma, "怎么标记康普顿边缘和反散射峰", 300);
         // The two simulation versions label the spectrum exercise differently.
         var spectrumStep = gamma.getSimulation().getGuideSteps().stream()
                 .filter(item -> item.instruction().contains("康普顿边缘") && item.instruction().contains("反散射峰"))
                 .findFirst().orElseThrow();
         assertTrue(spectrum.contains("仿真操作 · " + spectrumStep.title()));
         assertFalse(spectrum.contains("仿真操作 · 防护") || spectrum.contains("第 1 步"));
-        assertEquals(spectrum, materials.select(gamma, 1, "怎么标记康普顿边缘和反散射峰", 300));
+        assertFalse(materials.select(gamma, 1, "怎么标记康普顿边缘和反散射峰", 300).contains("仿真操作 · "));
         String analysis = materials.select(gamma, null, "吸收系数拟合斜率单位", 500);
         assertTrue(analysis.contains("ln(I/I₀)") && analysis.contains("mm⁻¹"));
         String relativity = materials.select(configs.getByCode("relativity"), null, "动能与动量的关系", 300);

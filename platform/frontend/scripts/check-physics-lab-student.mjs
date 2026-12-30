@@ -1,23 +1,37 @@
 import assert from 'node:assert/strict'
-import { experimentAction, experimentState } from '../src/utils/experimentOverview.js'
+import { experimentAction, experimentState, preparationAction } from '../src/utils/experimentOverview.js'
 import { pendingLearning, recordRoute } from '../src/utils/learning.js'
 import { labEntryBlockedRoute } from '../src/utils/prepSimulation.js'
 import { createPhysicsLabSync } from '../src/utils/physicsLabSync.js'
 
-const current = { experimentCode: 'gamma', simulationOnly: true, currentTask: true, simulationRequired: true }
-const passed = { ...current, simulationPassed: true, simulationCompleted: true, currentTask: false }
-assert.equal(experimentState(passed), 'done')
-assert.equal(experimentAction({ ...passed, latestSimulation: { status: 'ACTIVE' } }).label, '继续仿真')
-assert.equal(experimentAction({ ...current, latestSimulation: { status: 'ENDED' } }).label, '查看并提交')
-assert.equal(experimentAction({ ...current, currentTask: false }), null)
-for (const item of [current, passed]) {
-  const route = { name: 'physics-lab', params: { code: 'gamma' } }
-  assert.deepEqual(experimentAction(item).to, route)
-  assert.deepEqual(labEntryBlockedRoute(item, 'gamma'), route)
-  assert.deepEqual(recordRoute({ ...item, code: 'gamma' }), route)
+for (const code of ['gamma', 'relativity']) {
+  const current = { experimentCode: code, physicsLab: true, currentTask: true, simulationRequired: true }
+  const passed = { ...current, simulationPassed: true, simulationCompleted: true, simulationScore: 100 }
+  const waiting = { ...current, currentTask: false, taskState: 'SCHEDULED' }
+  const finished = { ...passed, currentTask: false, labCompleted: true, latestSimulation: { status: 'SUBMITTED' } }
+  assert.equal(experimentState(passed), 'current')
+  assert.equal(experimentAction(waiting), null)
+  assert.equal(preparationAction(waiting), null)
+  assert.deepEqual(labEntryBlockedRoute(waiting, code), { name: 'experiments' })
+  for (const item of [current, passed, { ...passed, latestSimulation: { status: 'ACTIVE' } }, { ...current, latestSimulation: { status: 'ENDED' } }]) {
+    const lab = { name: 'lab', query: { exp: code } }
+    assert.deepEqual(preparationAction(item), { label: '仿真预习', to: { name: 'physics-lab', params: { code } } })
+    assert.deepEqual(experimentAction(item), { label: '开始实验', to: lab })
+    assert.equal(labEntryBlockedRoute(item, code), null)
+    assert.deepEqual(recordRoute({ ...item, code }), lab)
+  }
+  assert.equal(experimentState(finished), 'report')
+  assert.equal(experimentAction(finished).label, '继续写报告')
+  assert.equal(preparationAction(finished).to.name, 'physics-lab')
+  assert.equal(experimentState({ ...finished, reportCompleted: true }), 'submitted')
+  assert.equal(experimentState({ ...finished, reportCompleted: true, gradingCompleted: true }), 'done')
+  const graded = { ...finished, code, finished: true, submitted: true, graded: true, reflectionCurrent: true }
+  assert.equal(recordRoute(graded).name, 'after-center')
+  assert.deepEqual(pendingLearning([passed, graded]), [passed])
 }
-assert.deepEqual(pendingLearning([current, { ...passed, finished: true }]), [current])
 assert.equal(labEntryBlockedRoute({ simulationRequired: true }, 'newton_rings'), null)
+assert.equal(preparationAction({ experimentCode: 'newton_rings', currentTask: true, simulationUrl: '/example' }).to.name, 'prep-simulation')
+assert.equal(preparationAction({ experimentCode: 'no-simulator', currentTask: true }).to.name, 'prep-ready')
 
 const origin = 'http://localhost'
 const attempt = { id: 'server-id', experimentCode: 'gamma', revision: 0, result: null }
@@ -103,4 +117,4 @@ bridge.receive(draft(1))
 bridge.dispose()
 await confirm(calls[5])
 assert.equal(messages.length, count, 'An old response cannot acknowledge the next frame')
-console.log('Passed: standalone navigation, trusted frame, retries, ordered drafts, explicit submission, conflict, disposal')
+console.log('Passed: prelab and practical navigation, trusted frame, retries, ordered drafts, explicit submission, conflict, disposal')

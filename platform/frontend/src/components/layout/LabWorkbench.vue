@@ -20,9 +20,6 @@
         <div class="wb-assistant shrink-0">
           <AssistantPicker v-model="provider" :expert-available="octopAvailable" :expert-unavailable-reason="octopUnavailableReason"
             :disabled="loadingAssist || submittingData || uploadingImage || octopSending" />
-          <p v-if="showingDataCheck && !archive.open" role="status" class="mt-1 text-xs text-ink-muted">
-            本次读数由实验助教检查。点击物理专家可返回原对话。
-          </p>
           <div v-if="!usingOctop && archive.open" class="flex items-center justify-between gap-2 mt-2 text-xs text-ink-muted">
             <span role="status">已归档 · 仅供查看</span>
             <button type="button" class="text-brand-700 font-semibold" @click="closeArchive">返回当前对话</button>
@@ -94,10 +91,12 @@
 
       <LabSessionDataPanel
         v-if="modelValue === 'data'"
+        :key="sessionId"
         :session-id="sessionId"
-        :session-data-revision="sessionDataRevision"
-        :read-only="readOnly"
-        @deleted="$emit('data-deleted')"
+        :process-state="processState"
+        :load-error="processError"
+        :pending="contextPending"
+        @refresh="$emit('refresh-process')"
       />
 
       <ChatRecordPanel
@@ -110,7 +109,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import http from '../../api/http'
 import { useAssistantChoice } from '../../composables/useAssistantChoice'
 import { useLabArchive } from '../../composables/useLabArchive'
@@ -122,12 +121,12 @@ import LabSessionDataPanel from '../lab/LabSessionDataPanel.vue'
 
 const props = defineProps({
   modelValue: { type: String, default: 'guide' },
-  dataCount: { type: Number, default: 0 },
+  processState: Object,
   sessionId: { type: Number, default: 0 },
   stepId: { type: Number, default: 0 },
   contextPending: Boolean,
   collection: Object,
-  sessionDataRevision: { type: Number, default: 0 },
+  processError: String,
   experimentCode: { type: String, default: '' },
   experimentName: { type: String, default: '' },
   stepTitle: { type: String, default: '' },
@@ -158,18 +157,15 @@ const emit = defineEmits([
   'capture-image',
   'clear-image',
   'clear-data',
-  'data-deleted'
+  'refresh-process'
 ])
 
 const octopAvailable = ref(false)
 const octopUnavailableReason = ref('')
 const preferredProvider = useAssistantChoice()
-const showingDataCheck = ref(false)
-watch(() => props.sessionId, () => { showingDataCheck.value = false })
 const provider = computed({
-  get: () => !octopAvailable.value || showingDataCheck.value ? 'dify' : preferredProvider.value,
+  get: () => !octopAvailable.value ? 'dify' : preferredProvider.value,
   set(value) {
-    showingDataCheck.value = false
     preferredProvider.value = value
   }
 })
@@ -198,12 +194,6 @@ defineExpose({
     const { sessionId, stepId } = props
     return file => usingOctop.value && !props.contextPending && props.sessionId === sessionId && props.stepId === stepId &&
       id === expertHistory.value.currentId && expertPanel.value?.addFiles([file])
-  },
-  showDataCheck() {
-    if (octopSending.value) return false
-    closeArchive()
-    showingDataCheck.value = octopAvailable.value && preferredProvider.value === 'octop'
-    return true
   }
 })
 onMounted(async () => {

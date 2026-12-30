@@ -113,6 +113,55 @@ class ClassroomTest(unittest.TestCase):
         self.assertIn("仿真实验复盘", self.hint(a, True))
         self.assertNotIn("仿真实验复盘", self.hint(b, True))
 
+    def test_platform_scenario_does_not_depend_on_course_codes(self):
+        for code in ("gamma", "relativity", "newton_rings", "future_course_48"):
+            for scene, expected in (("第 2 步：课堂记录", "实操"), ("场景：独立仿真", "仿真预习"),
+                                    ("场景：原理答疑", "原理答疑")):
+                with self.subTest(code=code, scene=scene):
+                    header = f"物小智本轮课程\n实验：课程 ({code})\n{scene}\n本实验指导书节选（仅参考）\n本班材料"
+                    msg = HumanMessage(content=guard.PREFIX + json.dumps(header, ensure_ascii=False)
+                                       + "\n我做过仿真了，下一步是什么？")
+                    request = SimpleNamespace(messages=[msg], system_message=None, tools=[], override=lambda **kw: kw)
+                    # No stale profile or reference index should affect a platform course, including a new one.
+                    with patch.object(guard, "PROFILES", {"gamma": ["伽马射线吸收", "过期规则"]}), \
+                            patch.object(guard, "named_topic", side_effect=AssertionError("course lookup")):
+                        out = guard.model_request(request)
+                    hint = out["system_message"].content
+                    self.assertIn("当前是" + expected, hint)
+                    self.assertEqual("仿真实验复盘" in hint, expected == "仿真预习")
+                    self.assertIn("本班材料", out["messages"][-1].content)
+                    for old in ("过期规则", "通用参考", "仅限仿真", "七个位置", "虚拟源", "本班材料"):
+                        self.assertNotIn(old, hint)
+
+    def test_switch_to_practical_and_no_platform_context(self):
+        header = "物小智本轮课程\n实验：γ射线吸收 (gamma)\n"
+        previous = HumanMessage(content=guard.PREFIX + json.dumps(header + "场景：独立仿真\n") + "\n下一步？")
+        current = HumanMessage(content=guard.PREFIX + json.dumps(header + "第 3 步：核对读数\n") + "\n下一步？")
+        self.assertEqual(guard.current_lesson([previous, AIMessage(content="旧仿真建议"), current]), [current])
+        for msg in (previous, current):
+            hint = self.hint(msg, False)
+            self.assertIn("本轮没有平台步骤", hint)
+            self.assertNotIn("当前是", hint)
+            self.assertNotIn("仿真实验复盘", hint)
+        for name in ("伽马射线吸收", "相对论效应"):
+            question = HumanMessage(content=name + "的下一步是什么？")
+            hint = self.hint(question, False)
+            self.assertIn("通用参考", hint)
+            self.assertIn("本轮没有平台步骤", hint)
+            for term in ("仅限仿真", "虚拟源", "七个位置", "仿真实验复盘", "当前是实操"):
+                self.assertNotIn(term, hint)
+            self.assertNotIn("通用参考", self.hint(question, True))
+
+    def test_stage_guidance_is_available_without_changing_native_modes(self):
+        header = "物小智本轮课程\n实验：新课程 (future_course_48)\n场景：独立仿真\n"
+        msg = HumanMessage(content=guard.PREFIX + json.dumps(header) + "\n下一步是什么？")
+        for mode in ("ask", "plan", "craft"):
+            with patch.dict(self.run_config, conversation_mode=mode):
+                hint = self.hint(msg, True)
+                self.assertIn("当前是仿真预习", hint)
+                self.assertEqual("仿真实验复盘" in hint, mode == "craft")
+                self.assertNotIn("本轮可用的物小智工具", hint)
+
     def hint(self, msg, registered):
         return guard.mentor_hint(msg, registered, *guard.craft_resources())
 
@@ -147,16 +196,15 @@ class ClassroomTest(unittest.TestCase):
         out = guard.model_request(request)
         self.assertEqual(out["tools"], [])
         prompt = out["system_message"].content
-        for term in ("原规则", "同级暗环", "数据检查", "曲线拟合", "图片分析"):
+        for term in ("原规则", "当前是实操", "数据检查", "曲线拟合", "图片分析"):
             self.assertIn(term, prompt)
-        for term in ("SYNTH-READING", "霍尔", "仿真实验复盘"):
+        for term in ("SYNTH-READING", "同级暗环", "霍尔", "仿真实验复盘"):
             self.assertNotIn(term, prompt)
         self.assertNotIn("同级暗环", self.hint(msg, False))
 
     def test_native_topic_requires_unique_match_without_progress(self):
         self.assertGreaterEqual(len(guard.PROFILES), 47)
-        self.assertIn("有虚拟源、空托盘", guard.PROFILES["gamma"][1])
-        self.assertIn("不再重复扣独立本底", guard.PROFILES["gamma"][1])
+        self.assertIn("避免重复扣除", guard.PROFILES["gamma"][1])
         self.assertIn("β 能谱", guard.PROFILES["relativity"][1])
         self.assertEqual(len(guard.SKILLS), 6)
         for code, (aliases, focus) in guard.PROFILES.items():

@@ -8,8 +8,8 @@
           ? 'border-brand-200 bg-brand-50 text-brand-700'
           : 'border-line-soft bg-white text-ink-strong hover:border-brand-200 hover:bg-brand-50/50 hover:text-brand-700 shadow-card'"
         :disabled="disabled || busy"
-        title="从当前实验的相机拍摄一张照片，确认后再发送"
-        @click="$emit('ccd-capture')"
+        :title="actionHint"
+        @click="$emit('collect')"
       >
         <svg v-if="busy" class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
@@ -18,20 +18,18 @@
         <svg v-else class="w-4 h-4 shrink-0 text-brand-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v11m-4-4 4 4 4-4M5 12l-2 5v4h18v-4l-2-5M3 17h5l2 2h4l2-2h5" />
         </svg>
-        <span>{{ busy ? '拍摄中…' : '仪器拍照' }}</span>
+        <span>{{ busy ? '采集中…' : '数据采集' }}</span>
       </button>
     </div>
-    <p class="mt-1.5 text-[11px] text-ink-muted text-center leading-snug">
-      照片将放入对话草稿，读数请手动填写。
-    </p>
   </div>
 </template>
 
 <script setup>
 defineProps({
+  actionHint: { type: String, required: true },
   busy: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false }
 })
 
-defineEmits(['ccd-capture'])
+defineEmits(['collect'])
 </script>

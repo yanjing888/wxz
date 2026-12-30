@@ -18,12 +18,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTaskStore } from '../../stores/tasks'
-import { studentExperimentApi } from '../../api'
-import { lastExperiment } from '../../utils/experimentFlow'
-import { physicsLabRoute, simulationPrepRoute } from '../../utils/prepSimulation'
+import { preparationRoute } from '../../utils/prepSimulation'
 
 const route = useRoute()
 const tasks = useTaskStore()
@@ -31,52 +29,21 @@ const tasks = useTaskStore()
 const currentCode = computed(() => {
   const selected = String(route.query.exp || route.params.code || '').trim() || tasks.current?.experimentCode
   if (selected) return selected
-  if (tasks.items?.length && tasks.items.every(item => item.simulationOnly)) {
-    return tasks.items.findLast(item => item.simulationPassed)?.experimentCode || ''
-  }
-  return lastExperiment() || ''
+  return tasks.pendingReports?.[0]?.experimentCode || tasks.reports?.at(-1)?.experimentCode || ''
 })
 
-const standaloneCode = ref('')
-
-async function refreshSimulationState(code) {
-  standaloneCode.value = ''
-  if (!code) return
-  try {
-    const { data } = await studentExperimentApi.getProgress(code)
-    if (code !== currentCode.value) return
-    if (data?.simulationOnly) standaloneCode.value = code
-  } catch { /* The task list also identifies standalone simulations. */ }
-}
-
-watch(currentCode, refreshSimulationState, { immediate: true })
-
-function onSimulationUpdated(event) {
-  const code = event.detail?.code
-  if (!code || code === currentCode.value) {
-    refreshSimulationState(currentCode.value)
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('wxz-simulation-updated', onSimulationUpdated)
-})
-onUnmounted(() => {
-  window.removeEventListener('wxz-simulation-updated', onSimulationUpdated)
-})
-
-const simulationTab = (code) => ({
+const preparationTab = (item) => ({
   key: 'simulation',
-  label: '仿真预习',
+  label: item.physicsLab || item.simulationUrl ? '仿真预习' : '预习自测',
   color: '#3b82f6',
   icon: 'M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
   iconFill: 'M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
-  to: simulationPrepRoute(code)
+  to: preparationRoute(item)
 })
 
 const tabs = computed(() => {
   const code = currentCode.value
-  const standalone = code && (standaloneCode.value === code || tasks.items?.some(item => item.experimentCode === code && item.simulationOnly))
+  const selected = tasks.items.find(item => item.experimentCode === code)
   const labTo = code ? { name: 'lab', query: { exp: code } } : { name: 'lab' }
   const reportTo = code
     ? { name: 'after-center', params: { code }, query: { tab: 'report' } }
@@ -87,13 +54,8 @@ const tabs = computed(() => {
     icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     to: { name: 'experiments' }
   }]
-  if (code) {
-    const tab = simulationTab(code)
-    if (standalone) {
-      tab.label = '仿真实验'
-      tab.to = physicsLabRoute(code)
-    }
-    items.push(tab)
+  if (selected?.currentTask || (selected?.labCompleted && (selected.physicsLab || selected.simulationUrl))) {
+    items.push(preparationTab(selected))
   }
 
   items.push(
@@ -120,12 +82,12 @@ const tabs = computed(() => {
     }
   )
 
-  if (standalone) return items.filter(item => ['experiments', 'simulation', 'learning'].includes(item.key))
+  if (!code) return items.filter(item => ['experiments', 'simulation', 'learning'].includes(item.key))
   return items
 })
 
 const LAB_ROUTES = ['lab']
-const SIMULATION_ROUTES = ['prep-simulation']
+const SIMULATION_ROUTES = ['prep-ready', 'prep-simulation', 'physics-lab']
 const REPORT_ROUTES = ['student-reports', 'after-center', 'after-report', 'after-review']
 
 function isActive(tab) {

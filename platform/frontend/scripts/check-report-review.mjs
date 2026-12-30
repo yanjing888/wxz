@@ -238,7 +238,7 @@ await settle()
 assert.ok(!state.simulationResults.some(row => row.userId === 999), 'Late supplemental responses must not replace newer data')
 assert.equal(state.simulationError, '')
 const originalTabs = state.navTabs.map(tab => tab.label)
-state.experiments.push(...['gamma', 'relativity'].map(code => ({ code, simulation: { standalone: true } })))
+state.experiments.push(...['gamma', 'relativity'].map(code => ({ code, simulation: { engine: 'physics-lab', standalone: false } })))
 const ordinaryClassroom = teacherApi.classroom
 teacherApi.classroom = scope => scope.experimentCode === 'newton_rings' ? ordinaryClassroom(scope)
   : { data: { students: students.map(({ userId, username, studentClass, studentName }) =>
@@ -262,6 +262,14 @@ assert.equal(evaluated.length, 4)
 assert.equal(evaluated[0].latest.id, 'second')
 assert.equal(evaluated[0].simulation.totalScore, 95)
 assert.equal(evaluated[0].submitted, false)
+assert.equal(state.studentsByClass[0].activeCount, 0, 'A simulation retry does not start a practical session')
+assert.equal(state.studentsByClass[0].finishedCount, 0, 'A simulation grade does not finish the practical')
+assert.equal(state.studentsByClass[0].reportCount, 0)
+let requestedExport
+teacherApi.exportGrades = async code => { requestedExport = code; throw new Error('simulated download error') }
+await state.exportEvaluation('grades')
+assert.equal(requestedExport, 'gamma', 'Physics courses use the formal evaluation workbook')
+
 assert.equal(evaluated[3].simulation.totalScore, undefined)
 assert.equal(state.studentsByClass[1].students[0].latestStatus, 'missing')
 state.progressFilter = 'active'
@@ -284,7 +292,8 @@ assert.equal(state.selectedStudent.simulation.totalScore, 88)
 teacherApi.physicsLabAttempts = async () => { throw new Error('offline') }
 await state.loadExperimentData()
 assert.ok(state.simulationError)
-assert.equal(state.classroomStudents.length, 0, 'A failed fetch cannot turn everyone into nonparticipants')
+assert.equal(state.classroomStudents.length, 4, 'Simulation errors never suppress practical sessions')
+assert.ok(state.classroomStudents.every(row => !row.latestStatus), 'An offline simulation cannot mark students as absent')
 assert.equal(state.reportsByClass.flatMap(group => group.students).length, 4, 'The evaluation roster survives a failed simulation request')
 await state.onExperimentChange('newton_rings')
 assert.equal(state.simulationError, '')

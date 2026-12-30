@@ -2,9 +2,9 @@
   <div class="results custom-scroll">
     <div class="sheet">
       <header>
-        <h2>{{ reviewing ? '历史成绩' : '仿真成绩' }}</h2>
+        <h2>{{ reviewing ? '预习历史成绩' : '仿真预习成绩' }}</h2>
         <button v-if="reviewing" class="action" type="button" @click="$emit('close')">继续仿真</button>
-        <button v-else class="action" type="button" :disabled="busy" @click="$emit('start')">{{ busy ? '启动中…' : '重新实验' }}</button>
+        <button v-else class="action" type="button" :disabled="busy" @click="$emit('start')">{{ busy ? '启动中…' : '重新预习' }}</button>
       </header>
       <section ref="breakdown" aria-label="成绩明细" aria-live="polite">
         <div class="summary">
@@ -13,7 +13,7 @@
             <strong>{{ selected.score ?? empty }}<small> 分</small></strong>
             <span :class="selected.passed ? 'passed' : 'failed'">{{ selected.passed ? '已通过' : '未通过' }}</span>
           </div>
-          <span v-if="best && best.id !== selected.id">计入成绩　{{ best.score }} 分（第 {{ best.attemptNo }} 次）</span>
+          <span v-if="best && best.id !== selected.id">预习成绩　{{ best.score }} 分（第 {{ best.attemptNo }} 次）</span>
         </div>
         <dl>
           <div><dt>完成步骤</dt><dd>{{ selected.completedSteps }}/{{ selected.totalSteps }}</dd></div>
@@ -21,7 +21,7 @@
           <div><dt>测量记录</dt><dd>{{ selected.recordCount ?? empty }} 次</dd></div>
           <div><dt>违规操作</dt><dd>{{ selected.violationCount ?? empty }} 次</dd></div>
         </dl>
-        <p class="feedback">{{ selected.passed ? '本次已通过。可在预习报告中核对每项得分。' : '本次未通过。请查看预习报告，核对未完成的操作后重新实验。' }}</p>
+        <p class="feedback">{{ selected.passed ? '仿真预习已通过。可在预习报告中核对得分，实操记录和实验报告单独提交。' : '本次预习未通过。可查看预习报告并重新练习，也可以进入已开放的实验台。' }}</p>
         <button type="button" class="action" :aria-expanded="preview" @click="preview = !preview">{{ preview ? '收起报告' : '预习报告' }}</button>
         <table v-show="preview">
           <thead><tr><th>评分项</th><th>完成情况</th><th>得分 / 满分</th></tr></thead>

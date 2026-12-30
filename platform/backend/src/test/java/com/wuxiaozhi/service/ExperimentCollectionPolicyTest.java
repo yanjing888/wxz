@@ -52,7 +52,7 @@ class ExperimentCollectionPolicyTest {
         }
         assertThat(photos).containsExactly("newton_rings/2", "newton_rings/3", "newton_rings/4");
         assertThat(scales).containsExactly("newton_rings/2");
-        assertThat(simulations).containsExactlyInAnyOrder("gamma", "relativity");
+        assertThat(simulations).isEmpty();
     }
 
     @Test void routesByExplicitConfigurationAndRejectsDisabledOrInvalidDevices() {
@@ -118,6 +118,9 @@ class ExperimentCollectionPolicyTest {
         assertThat(catalog.collectionFor(exp, null).ccdCapture()).isFalse();
         exp.getDataCollection().setEnabled(true);
         exp.setSimulation(catalog.getByCode("gamma").getSimulation());
+        assertThat(catalog.collectionFor(exp, step).simulationOnly()).isFalse();
+        // Legacy flag retained solely for configurations outside the bundled catalog.
+        exp.getSimulation().setStandalone(true);
         var standalone = catalog.collectionFor(exp, step);
         assertThat(standalone.simulationOnly()).isTrue();
         assertThat(standalone.manualEntry() || standalone.ccdCapture()).isFalse();

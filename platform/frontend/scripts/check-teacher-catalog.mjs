@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { groupExperiments, matchesExperiment } from '../src/utils/experimentCategories.js'
-import { experimentFlow } from '../src/utils/experimentPreview.js'
+import { experimentFlow, simulationFlow } from '../src/utils/experimentPreview.js'
 
 const resources = new URL('../../backend/src/main/resources/', import.meta.url)
 const read = path => JSON.parse(readFileSync(new URL(path, resources), 'utf8'))
@@ -18,7 +18,8 @@ assert.deepEqual(groups.map(group => [group.label, group.items.length]), [
   ['光学', 14], ['电磁学', 14], ['热学', 6], ['近代物理', 9], ['电子技术与传感器', 4]
 ])
 const modern = groups.find(group => group.key === 'modern_physics')
-assert.deepEqual(modern.items.filter(item => item.simulation?.standalone).map(item => item.code).sort(),
+assert.ok(groups.every(group => group.items.every(item => !item.simulation?.standalone)))
+assert.deepEqual(modern.items.filter(item => item.simulation?.engine === 'physics-lab').map(item => item.code).sort(),
   ['gamma', 'relativity'])
 assert.equal(modern.items.filter(item => matchesExperiment(item, '近代物理')).length, 9)
 assert.equal(modern.items.find(item => matchesExperiment(item, ' GAMMA ')).name, 'γ射线吸收实验')
@@ -43,14 +44,17 @@ for (const [code, { rules, points, readings }] of Object.entries(fixtures)) {
   const item = structuredClone(bundled.find(entry => entry.code === code))
   const rubric = [...rules].reverse().map(([label, maxPoints]) => ({ label, maxPoints }))
   item.simulation.rubric = rubric
-  const { rows, extraRules } = experimentFlow(item)
+  const practical = experimentFlow(item).rows
+  assert.ok(practical.length > 1 && practical.some(step => step.reviewed))
+  assert.deepEqual(practical.map(step => step.title), Object.values(item.steps).map(step => step.title))
+  const { rows, extraRules } = simulationFlow(item)
   assert.deepEqual(rows.map(step => step.points), points)
   assert.equal(rows.filter(step => step.reading).length, readings)
   assert.equal(rows.flatMap(step => step.rules).length, rubric.length)
   assert.equal(extraRules.length, 0)
   assert.equal(rows.filter(step => step.photo || step.reviewed).length, 0)
-  assert.equal(Object.keys(item.steps).length, 1, 'The preview must not change the assigned task')
+  assert.equal(Object.keys(item.steps).length, practical.length, 'The preview must not change the assigned task')
   rubric[0].maxPoints += 1
-  assert.equal(experimentFlow(item).rows.at(-1).points, 11, 'Use server scores even if the rubric changes')
+  assert.equal(simulationFlow(item).rows.at(-1).points, 11, 'Use server scores even if the rubric changes')
 }
 console.log('PASS: 47 experiments across five subjects, including both modern physics simulations')
