@@ -20,7 +20,7 @@
         </button>
       </div>
       <div class="batch-actions">
-        <button class="export-grades" :disabled="loading || !!exporting || !rows.length || (standalone && (!!loadError || !!simulationError || !visibleRows.length))" @click="exportGrades">
+        <button class="export-grades" :disabled="loading || !!exporting || !rows.length || !!loadError" @click="emit('export-grades')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>
           {{ exporting === 'grades' ? '导出中…' : '导出成绩' }}
         </button>
@@ -86,7 +86,7 @@
               </div>
             </td>
             <td class="class-name"><span :title="row.studentClass">{{ row.studentClass || '未分班' }}</span></td>
-            <td class="date-cell group-start simulationStart" data-label="仿真开始 / 用时" data-group="仿真记录">
+            <td class="date-cell group-start simulationStart" data-label="仿真开始 / 用时" data-group="仿真预习">
               <time v-if="simulationStart" :datetime="simulationStart.iso">
                 <span>{{ simulationStart.day }}</span>
                 <strong>{{ simulationStart.clock }}</strong>
@@ -108,7 +108,7 @@
               </template>
             </td>
             <td class="simulation-score" :data-label="scoreLabel">
-              <button v-if="row.best" class="lab-score" :title="row.best.passed ? '已通过 · 查看计分记录' : '未通过 · 查看计分记录'" :aria-label="row.studentName + '的计分记录，' + row.best.score + ' 分'" @click="emit('lab-detail', row, row.best)">
+              <button v-if="row.best" class="lab-score" :title="row.best.passed ? '已通过 · 查看预习计分记录' : '未通过 · 查看预习计分记录'" :aria-label="row.studentName + '的预习计分记录，' + row.best.score + ' 分'" @click="emit('lab-detail', row, row.best)">
                 {{ row.simulation.totalScore }}
               </button>
               <button v-else-if="row.simulation?.hasResult && row.simulation.totalScore != null" class="lab-score" title="查看仿真详情"
@@ -116,7 +116,7 @@
               <span v-else :class="{ missing: row.simulation?.totalScore == null }">{{ row.simulation?.totalScore ?? '—' }}</span>
             </td>
             <td class="prep-analysis" data-label="仿真详情">
-              <button v-if="standalone ? row.latest : row.simulation?.hasResult" class="prep-state" :aria-label="row.studentName + '的仿真详情'"
+              <button v-if="physicsLab ? row.latest : row.simulation?.hasResult" class="prep-state" :aria-label="row.studentName + '的仿真详情'"
                 aria-haspopup="dialog" @click="historyRow = row">查看详情</button>
               <span v-else class="missing" :title="simulationError || undefined">—</span>
             </td>
@@ -166,8 +166,8 @@
           <tr v-if="!visibleRows.length">
             <td :colspan="columns.length" class="empty">
               <template v-if="loading">加载中…</template>
-              <template v-else-if="standalone && (loadError || simulationError)"><button @click="emit('refresh')">重新加载</button></template>
-              <template v-else-if="standalone && !rows.length">暂无已分配学生 <button @click="emit('assign')">分配实验</button></template>
+              <template v-else-if="loadError"><button @click="emit('refresh')">重新加载</button></template>
+              <template v-else-if="!rows.length">暂无已分配学生 <button @click="emit('assign')">分配实验</button></template>
               <template v-else>暂无符合条件的记录</template>
             </td>
           </tr>
@@ -180,7 +180,7 @@
       <span class="class-count">{{ visibleClassCount }} 个教学班</span>
       <ListPagination v-model:page="reportPage" v-model:page-size="reportSize" :total="reportTotal" />
     </div>
-    <SimulationHistoryDialog v-if="historyRow" :row="historyRow" :standalone="standalone" :experiment-name="experimentName"
+    <SimulationHistoryDialog v-if="historyRow" :row="historyRow" :physics-lab="physicsLab" :experiment-name="experimentName"
       @close="historyRow = null" @select="openAttempt" />
   </section>
 </template>
@@ -193,12 +193,12 @@ import { computed, ref, shallowRef } from 'vue'
 import PhysicsLabProgress from './PhysicsLabProgress.vue'
 import SimulationHistoryDialog from './SimulationHistoryDialog.vue'
 import { duration, statusLabels } from '../../utils/physicsLabResults.js'
-const props = defineProps({ rows: { type: Array, default: () => [] }, experimentName: String, standalone: Boolean, hasSimulation: Boolean, simulationPending: Boolean, loading: Boolean, exporting: String, exportError: String, simulationError: String, loadError: String })
+const props = defineProps({ rows: { type: Array, default: () => [] }, experimentName: String, physicsLab: Boolean, hasSimulation: Boolean, simulationPending: Boolean, loading: Boolean, exporting: String, exportError: String, simulationError: String, loadError: String })
 const emit = defineEmits(['review', 'review-all', 'export-grades', 'export-reports', 'process', 'download', 'refresh', 'simulation', 'lab-detail', 'assign'])
-const scoreLabel = computed(() => props.standalone ? '计入成绩' : '最近得分')
+const scoreLabel = computed(() => props.physicsLab ? '预习成绩' : '最近得分')
 const historyRow = shallowRef(null)
 function openAttempt(attempt) {
-  if (props.standalone) emit('lab-detail', historyRow.value, attempt)
+  if (props.physicsLab) emit('lab-detail', historyRow.value, attempt)
   else emit('simulation', { ...historyRow.value, initialRevision: attempt.revision })
 }
 
@@ -207,10 +207,10 @@ const groups = computed(() => [
     { key: 'identity', label: '姓名 / 学号', width: 123 },
     { key: 'class-name', label: '教学班', width: 97 }
   ] },
-  { key: 'simulation', label: '仿真记录', icon: 'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 21h8 M12 18v3 M10 8l5 3-5 3Z', columns: [
+  { key: 'simulation', label: '仿真预习', icon: 'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 21h8 M12 18v3 M10 8l5 3-5 3Z', columns: [
     { key: 'simulation-time', label: '开始 / 用时', sort: 'simulationStartedAt', sortLabel: '仿真开始', title: '按最近一次仿真开始时间排序', width: 98 },
     { key: 'progress', label: '仿真进度', width: 108 },
-    { key: 'simulation-score', label: scoreLabel.value, sort: 'totalScore', title: props.standalone ? '通过优先，同类取最高分，同分取首次' : '最近一次提交的仿真得分', width: 82 },
+    { key: 'simulation-score', label: scoreLabel.value, sort: 'totalScore', title: props.physicsLab ? '通过优先，同类取最高分，同分取首次' : '最近一次提交的仿真得分', width: 82 },
     { key: 'analysis', label: '仿真详情', width: 84 }
   ] },
   { key: 'lab', label: '实验过程', icon: 'M8 3h8 M9 3v7L4 18a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-5-8V3 M7 14h10', columns: [
@@ -231,9 +231,8 @@ const columns = computed(() => groups.value.flatMap(group => group.columns))
 const tableWidth = computed(() => columns.value.reduce((sum, column) => sum + column.width, 0))
 
 function eventTime(row, field) {
-  if (field === 'simulationStartedAt') return props.standalone ? row.latest?.startedAt : row.simulation?.startedAt
+  if (field === 'simulationStartedAt') return props.physicsLab ? row.latest?.startedAt : row.simulation?.startedAt
   if (field === 'reportSubmittedAt') return row.submitted ? row.report?.reportSubmittedAt : null
-  // Standalone rosters can use the latest simulation as startTime when there is no lab session.
   if (field === 'startTime') {
     if (row.report?.startTime) return row.report.startTime
     return row.sessionId ? row.startTime : null
@@ -266,13 +265,13 @@ function progressLabel(result) {
   if (result?.completed) return '已完成'
   if (result?.hasResult || result?.completedSteps != null) return '进行中'
   if (props.loading || props.simulationPending || props.simulationError || props.loadError) return '—'
-  if (props.standalone) return '未参加'
+  if (props.physicsLab) return '未参加'
   return props.hasSimulation ? '暂无记录' : '—'
 }
 const search = ref(''), className = ref(''), status = ref('all'), sortField = ref('reportSubmittedAt'), descending = ref(true)
 const classes = computed(() => {
   const names = new Set(props.rows.map(row => row.studentClass || '未分班'))
-  // An empty refresh must never widen a teacher's export to every class.
+  // Keep a selected teaching class even when a refresh temporarily returns an empty roster.
   if (className.value) names.add(className.value)
   return [...names].sort()
 })
@@ -299,11 +298,6 @@ const visibleRows = computed(() => filtered.value.filter(row => status.value ===
   return descending.value ? bv - av : av - bv
 }))
 const visibleClassCount = computed(() => new Set(visibleRows.value.map(row => row.studentClass || '未分班')).size)
-function exportGrades() {
-  if (!props.standalone) return emit('export-grades')
-  if (props.loading || props.loadError || props.simulationError || !visibleRows.value.length) return
-  emit('export-grades', { rows: visibleRows.value, scope: className.value || '全部教学班' })
-}
 const sessionId = row => row.report?.sessionId || row.sessionId
 function sort(field) { descending.value = sortField.value === field ? !descending.value : true; sortField.value = field }
 function sessionDuration(minutes) { if (minutes == null) return '—'; return minutes < 60 ? `${minutes} 分钟` : `${Math.floor(minutes / 60)}时${minutes % 60}分` }
@@ -311,7 +305,7 @@ const { page: reportPage, pageSize: reportSize, total: reportTotal, offset: repo
 const displayRows = computed(() => reportItems.value.map(row => ({
   row,
   simulationStart: displayTime(row, 'simulationStartedAt'),
-  simulationDuration: props.standalone ? row.latest?.durationSeconds : row.simulation?.durationSeconds,
+  simulationDuration: props.physicsLab ? row.latest?.durationSeconds : row.simulation?.durationSeconds,
   labStart: displayTime(row, 'startTime'),
   reportSubmission: displayTime(row, 'reportSubmittedAt')
 })))

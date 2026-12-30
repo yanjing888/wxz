@@ -2,7 +2,7 @@
   <dialog ref="dialog" class="simulation-history" aria-labelledby="history-title" @close="emit('close')">
     <header>
       <div>
-        <h2 id="history-title">{{ row.studentName }}的仿真详情</h2>
+        <h2 id="history-title">{{ row.studentName }}的仿真预习详情</h2>
         <p>{{ row.username }} · {{ row.studentClass }} · {{ experimentName }}</p>
       </div>
       <button type="button" class="close" autofocus aria-label="关闭仿真详情" @click="dialog.close()">
@@ -22,7 +22,7 @@
           <tr v-for="item in records" :key="item.attemptNo">
             <th scope="row">
               第 {{ item.attemptNo }} 次
-              <span v-if="standalone && item.id === row.best?.id" class="counted">计分</span>
+              <span v-if="physicsLab && item.id === row.best?.id" class="counted">预习计分</span>
             </th>
             <td class="when">{{ dateTime(item.submittedAt || item.syncedAt || item.updatedAt || item.startedAt) || '—' }}</td>
             <td v-if="item.status === 'SUBMITTED' && item.passed == null">已提交</td>
@@ -50,13 +50,13 @@ import { dateTime, statusLabels, statusOf } from '../../utils/physicsLabResults.
 const props = defineProps({
   row: { type: Object, required: true },
   experimentName: String,
-  standalone: Boolean
+  physicsLab: Boolean
 })
 const emit = defineEmits(['select', 'close'])
 const dialog = ref(null)
 const records = computed(() => {
   // Physics labs include ongoing runs, already numbered and sorted newest first.
-  if (props.standalone) return props.row.attempts
+  if (props.physicsLab) return props.row.attempts
   const result = props.row.simulation
   // The optics archive is oldest first. Older deployments only return the current result.
   const attempts = result.attempts?.length ? result.attempts : [{ ...result, score: result.totalScore }]

@@ -33,6 +33,21 @@ public class StudentExperimentAssignment {
     @Column(length=4000)
     private String instructions;
 
+    /** 服务器本地时间。提前开放时记录实际开放时间。 */
+    private LocalDateTime startAt;
+
+    /** 升级前的记录为 null，保留其访问权限。新分配未排期时必须经教师开放。 */
+    private Boolean waitForTeacher = true;
+
+    public void setStartAt(LocalDateTime startAt) {
+        this.startAt = startAt;
+        this.waitForTeacher = startAt == null;
+    }
+
+    public boolean isOpenAt(LocalDateTime now) {
+        return startAt == null ? !Boolean.TRUE.equals(waitForTeacher) : !startAt.isAfter(now);
+    }
+
     private LocalDateTime reportDueAt;
 
     @Column(nullable = false, updatable = false)

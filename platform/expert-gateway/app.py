@@ -31,6 +31,8 @@ config = json.loads(config_path.read_text(encoding="utf-8-sig"))
 upstream = config["upstream"].rstrip("/")
 socket_base = upstream.replace("http", "ws", 1)
 MODES = ("ask", "plan", "craft")
+# The isolation contract follows major.minor. Only stable patch releases qualify.
+GUARD_VERSION = re.compile(r"1\.3\.(?:0|[1-9][0-9]*)")
 MAX_FILES = 500
 DEFAULT_FILE_BYTES = 100 * 1024 * 1024
 RESOURCE_KEYS = {"skills": "skills", "knowledge_base_ids": "knowledgeBases", "mcp_servers": "mcpServers"}
@@ -326,6 +328,20 @@ def authorized(headers, expert):
     return name, entry.get("expert_policies", {}).get(expert, {})
 
 
+def guard_ready(plugins):
+    """Reject ambiguous registrations during a plugin reload."""
+    if not isinstance(plugins, list) or not all(isinstance(p, dict) for p in plugins):
+        return False
+    guards = [p for p in plugins if p.get("id") == "wxz-classroom-guard"]
+    if len(guards) != 1:
+        return False
+    guard = guards[0]
+    version = guard.get("version")
+    return (isinstance(version, str) and GUARD_VERSION.fullmatch(version) is not None
+            and guard.get("kind") == "hook"
+            and guard.get("enabled") is True and guard.get("loaded") is True)
+
+
 async def verify_isolation(expert, policy):
     # Do not cache: Octop can reload settings while a conversation is in progress.
     name = quote(expert, safe="")
@@ -339,9 +355,7 @@ async def verify_isolation(expert, policy):
     if policy.get("require_guard", True):
         try:
             plugins = (await app.state.octop.request("/plugins/agents/" + name))["plugins"]
-            if not any(p.get("id") == "wxz-classroom-guard" and p.get("version") == "1.3.0"
-                       and p.get("kind") == "hook" and p.get("enabled") is True and p.get("loaded") is True
-                       for p in plugins):
+            if not guard_ready(plugins):
                 raise HTTPException(503, GUARD_MESSAGE)
         except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
             raise HTTPException(503, GUARD_MESSAGE) from exc

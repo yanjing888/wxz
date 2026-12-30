@@ -54,7 +54,7 @@ class TeacherTeachingContextIntegrationTest extends MySqlIntegrationTestSupport 
         var membership = new StudentClassMembership(); membership.setUserId(first.getId());
         membership.setClassName("额外教学班"); membership.setAddedByUserId(teacher.getId()); memberships.saveAndFlush(membership);
         for (User pupil : new User[] { first, second }) {
-            var assignment = new StudentExperimentAssignment(); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
+            var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
             assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName(pupil.getStudentClass()); assignments.saveAndFlush(assignment);
             call("POST", "/api/sessions", token(pupil), Map.of("experimentCode", "newton_rings", "studentName", pupil.getDisplayName()), 200);
         }

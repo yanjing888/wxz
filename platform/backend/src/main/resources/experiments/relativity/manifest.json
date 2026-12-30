@@ -1,29 +1,300 @@
 {
   "code": "relativity",
   "name": "相对论效应实验",
-  "category": "近代物理",
-  "description": "完成能量定标和不同位置的测量，比较经典与相对论理论曲线并分析误差。",
+  "category": "modern_physics",
+  "description": "利用实测定标谱和不同位置的 β 能谱确定电子动能与动量，比较经典力学和相对论的预言。",
   "menuLabels": [
-    "仿真实验"
+    "核对谱图与测量条件",
+    "拟合能量定标直线",
+    "逐点读取 β 能谱",
+    "比较动能与动量关系",
+    "检验模型与讨论偏差"
   ],
   "commonDataFields": [],
-  "reportKnowledge": [],
-  "reportPath": [],
+  "reportKnowledge": [
+    "用参考峰的道址 CH 与已知能量拟合 E = a + b·CH。区分探测器读出的动能和经膜损失修正后的动能。",
+    "半圆轨迹近似下，R = |x − x₀|/2。动量大小 p = |e|BR，说明磁场取值依据和单位换算。",
+    "以 pc 和动能 K 为坐标，经典模型给出 K = (pc)²/(2mc²)，相对论模型给出 K = √[(pc)² + (mc²)²] − mc²。两轴均可用 MeV。"
+  ],
+  "reportPath": [
+    "哪一段动量范围最能分辨两种模型？实验误差能否解释两条曲线与测量值的差距？",
+    "如果能量定标截距有偏差，动能残差会呈现怎样的特点？"
+  ],
   "steps": {
     "1": {
-      "title": "仿真实验",
-      "desc": "从仿真任务进入，按页面指引完成各项操作，结束后提交本次记录。",
-      "assessmentRequired": false,
-      "imageRequired": false
+      "title": "核对谱图与测量条件",
+      "desc": "辨认定标谱和 β 测量谱，确认参考坐标、磁场资料与位置记录相互对应。",
+      "dataSource": "manual",
+      "correctionMode": "vision",
+      "imageRequired": false,
+      "tableRequired": false,
+      "assessmentRequired": true,
+      "assessmentBlocking": false,
+      "assessmentMaxScore": 20,
+      "assessmentCriteria": [
+        "区分定标谱与测量谱，能追溯原始记录。",
+        "说明坐标原点、单位和磁场数据来源。"
+      ],
+      "dataFields": [],
+      "tut": {
+        "steps": [
+          "在教师授权和监督下，查看仪器只读界面或教师提供的实测记录，注明谱图编号和数据来源。",
+          "区分参考峰与待测峰，核对道址轴和计数轴。查明参考坐标 x₀、位置单位及磁场取值依据，写入说明。"
+        ],
+        "warnings": [
+          "遵守学校实验室规程。现场设备由授权教师管理，学生不得照搬仿真操作。"
+        ]
+      }
+    },
+    "2": {
+      "title": "拟合能量定标直线",
+      "desc": "建立参考峰道址与能量的对应关系，用残差检查定标质量。",
+      "dataSource": "manual",
+      "correctionMode": "data",
+      "imageRequired": false,
+      "tableRequired": true,
+      "assessmentRequired": true,
+      "assessmentBlocking": false,
+      "assessmentMaxScore": 20,
+      "assessmentCriteria": [
+        "参考峰配对正确，标明能量单位。",
+        "给出定标式和残差，说明可用的定标范围。"
+      ],
+      "dataFields": [
+        {
+          "key": "reference_channel",
+          "label": "参考峰道址 CH",
+          "type": "number",
+          "unit": "道",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "reference_energy",
+          "label": "参考能量",
+          "type": "number",
+          "unit": "MeV",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "fitted_energy",
+          "label": "拟合能量",
+          "type": "number",
+          "unit": "MeV",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "calibration_residual",
+          "label": "参考能量减拟合能量",
+          "type": "number",
+          "unit": "MeV",
+          "required": true,
+          "photoAssist": false
+        }
+      ],
+      "tut": {
+        "steps": [
+          "按课堂参考表逐行登记峰位 CH 及其参考能量，检查道址和能量能否一一对应。",
+          "以 CH 为横轴、参考能量为纵轴拟合 E = a + b·CH。将截距 a 和斜率 b 写入说明，并在表中列出各点的拟合值和残差。"
+        ],
+        "warnings": [
+          "统一参考能量的单位。不要把峰顶计数当作峰位道址，也不要把仿真的定标系数代入实测谱。"
+        ]
+      }
+    },
+    "3": {
+      "title": "逐点读取 β 能谱",
+      "desc": "按位置记录 β 谱峰位，换算探测动能，核对修正项与磁场数据。",
+      "dataSource": "manual",
+      "correctionMode": "data",
+      "imageRequired": false,
+      "tableRequired": true,
+      "assessmentRequired": true,
+      "assessmentBlocking": false,
+      "assessmentMaxScore": 20,
+      "assessmentCriteria": [
+        "各行位置、峰位和磁场值与原始记录对应。",
+        "正确应用定标式，区分探测动能与修正量。"
+      ],
+      "dataFields": [
+        {
+          "key": "position",
+          "label": "测量位置 x",
+          "type": "number",
+          "unit": "mm",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "reference_position",
+          "label": "参考坐标 x₀",
+          "type": "number",
+          "unit": "mm",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "beta_channel",
+          "label": "β 峰道址",
+          "type": "number",
+          "unit": "道",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "magnetic_field",
+          "label": "磁感应强度大小 B",
+          "type": "number",
+          "unit": "T",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "detected_energy",
+          "label": "探测动能",
+          "type": "number",
+          "unit": "MeV",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "film_loss",
+          "label": "膜损失",
+          "type": "number",
+          "unit": "MeV",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        }
+      ],
+      "tut": {
+        "steps": [
+          "将各位置的实测谱与坐标记录配对。逐行抄录位置 x、参考坐标 x₀ 和 β 峰道址，记录对应磁感应强度的取值方法。",
+          "将峰位代入本组定标式，算出探测动能。依据教师提供的修正资料记录膜损失，注明是否已由仪器软件修正。"
+        ],
+        "warnings": [
+          "不确定修正量时先向教师核实，保留未修正的实测值。不要对已经修正的数据重复加上膜损失。"
+        ]
+      }
+    },
+    "4": {
+      "title": "比较动能与动量关系",
+      "desc": "由位置差和磁场推算动量，在同一坐标系比较实测动能与两种理论值。",
+      "dataSource": "manual",
+      "correctionMode": "data",
+      "imageRequired": false,
+      "tableRequired": true,
+      "assessmentRequired": true,
+      "assessmentBlocking": false,
+      "assessmentMaxScore": 20,
+      "assessmentCriteria": [
+        "半径、动量及能量换算正确，磁场口径清楚。",
+        "同一动量下列出两种理论动能与实测修正动能。"
+      ],
+      "dataFields": [
+        {
+          "key": "point_position",
+          "label": "测量位置 x",
+          "type": "number",
+          "unit": "mm",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "radius",
+          "label": "轨迹半径 R",
+          "type": "number",
+          "unit": "m",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "pc",
+          "label": "动量乘光速 pc",
+          "type": "number",
+          "unit": "MeV",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "corrected_energy",
+          "label": "修正动能 K",
+          "type": "number",
+          "unit": "MeV",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "classical_energy",
+          "label": "经典动能",
+          "type": "number",
+          "unit": "MeV",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "relativistic_energy",
+          "label": "相对论动能",
+          "type": "number",
+          "unit": "MeV",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        }
+      ],
+      "tut": {
+        "steps": [
+          "按仪器对应的几何关系求半径。半圆轨迹近似下 R = |x − x₀|/2，换成米后以 p = |e|BR 求动量大小，换算为以 MeV 表示的 pc。",
+          "根据记录得到修正动能 K。逐点计算同一 pc 下的经典与相对论动能，以 pc 为横轴、K 为纵轴，绘制实验点、误差棒和两条理论曲线。"
+        ],
+        "warnings": [
+          "磁场采用平均场或等效场时要标清口径，分别成组。比较两种模型时必须使用同一组动量数据。"
+        ]
+      }
+    },
+    "5": {
+      "title": "检验模型与讨论偏差",
+      "desc": "根据残差与测量不确定度，说明实验在哪些区间能区分两种模型。",
+      "dataSource": "manual",
+      "correctionMode": "vision",
+      "imageRequired": false,
+      "tableRequired": false,
+      "assessmentRequired": true,
+      "assessmentBlocking": false,
+      "assessmentMaxScore": 20,
+      "assessmentCriteria": [
+        "用具体测量点和不确定度支持模型比较。",
+        "说明至少一项偏差来源及其对结果的影响。"
+      ],
+      "dataFields": [],
+      "tut": {
+        "steps": [
+          "选取代表性测量点，用修正动能分别减去两种理论值。附上许可使用的比较图或注明图号、坐标和主要结果。",
+          "结合定标残差、位置读数、磁场及膜损失的不确定度解释差异。核对各步记录后结束实操，在报告中提交比较结论和依据。"
+        ],
+        "warnings": [
+          "若两种模型的差异小于实验不确定度，应说明分辨能力有限。不得以仿真预习结果代替实测数据。"
+        ]
+      }
     }
   },
   "dataCollection": {
-    "enabled": false
+    "enabled": true
   },
   "simulation": {
     "url": "/physics-lab/relativity/index.html",
     "required": true,
-    "standalone": true,
+    "standalone": false,
+    "engine": "physics-lab",
     "title": "相对论效应实验",
     "guideSteps": [
       {

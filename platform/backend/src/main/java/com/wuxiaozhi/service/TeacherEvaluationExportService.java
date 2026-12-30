@@ -20,7 +20,14 @@ public class TeacherEvaluationExportService {
     private final TeacherService teachers;
     private final TeacherTeachingContextService contexts;
     private final ReportAttachmentService attachments;
-    public TeacherEvaluationExportService(TeacherService teachers, TeacherTeachingContextService contexts, ReportAttachmentService attachments) {
+    private final ExperimentConfigService experiments;
+    private final PhysicsLabService simulations;
+
+    public TeacherEvaluationExportService(TeacherService teachers, TeacherTeachingContextService contexts,
+                                          ReportAttachmentService attachments, ExperimentConfigService experiments,
+                                          PhysicsLabService simulations) {
+        this.experiments = experiments;
+        this.simulations = simulations;
         this.teachers = teachers; this.contexts = contexts; this.attachments = attachments;
     }
     private List<TeacherReportItemDto> reports(User teacher, String code) {
@@ -46,13 +53,74 @@ public class TeacherEvaluationExportService {
                         report == null ? "" : time(report.getReportSubmittedAt()), student.getSessionId() == null ? "" : student.getMinutesOnSession(),
                         report == null ? null : report.getTeacherScore(), report == null ? null : report.getAiReviewScore(),
                         report == null ? student.getProcessScore() : report.getProcessScore(), report != null && report.isGradingCompleted() ? "已批改" : submitted ? "待批改" : "未提交"};
-                var row = sheet.createRow(sheet.getLastRowNum() + 1);
-                for (int col = 0; col < values.length; col++) { var cell = row.createCell(col); if (values[col] instanceof Number number) cell.setCellValue(number.doubleValue()); else cell.setCellValue(values[col] == null ? "" : values[col].toString()); }
+                addRow(sheet, values);
             }
             sheet.createFreezePane(0, 1); sheet.setAutoFilter(new CellRangeAddress(0, sheet.getLastRowNum(), 0, headers.length - 1));
+            if (experiments.getByCode(code).hasPhysicsLab()) {
+                appendPrelab(book, style, rows, simulations.list(teacher, code, null));
+            }
             book.write(output); return output.toByteArray();
         }
     }
+    /** Export virtual attempts separately. They never substitute for a practical or report mark. */
+    private void appendPrelab(XSSFWorkbook book, CellStyle style, List<TeacherClassroomStudentDto> students,
+                              List<PhysicsLabService.Summary> attempts) {
+        var summary = book.createSheet("仿真预习成绩");
+        var history = book.createSheet("预习历次记录");
+        addRow(summary, "实验", "教学班", "学号", "姓名", "预习结果", "预习得分", "计分记录", "提交时间", "尝试次数", "最近状态");
+        addRow(history, "实验", "教学班", "学号", "姓名", "第几次", "状态", "得分", "是否计分", "完成步骤", "总步骤",
+                "测量次数", "违规次数", "用时（秒）", "开始时间", "更新时间", "提交时间");
+        record StudentKey(Long userId, String studentClass) {}
+        var grouped = attempts.stream().collect(java.util.stream.Collectors.groupingBy(
+                a -> new StudentKey(a.userId(), a.studentClass())));
+        var order = Comparator.comparing(PhysicsLabService.Summary::passed).reversed()
+                .thenComparing(PhysicsLabService.Summary::score, Comparator.reverseOrder())
+                .thenComparingInt(PhysicsLabService.Summary::attemptNo);
+        for (var student : students) {
+            var cls = student.getStudentClass();
+            var rows = grouped.getOrDefault(new StudentKey(student.getUserId(), cls), List.of()).stream()
+                    .sorted(Comparator.comparingInt(PhysicsLabService.Summary::attemptNo).reversed()).toList();
+            var best = rows.stream().filter(a -> a.score() != null && "SUBMITTED".equals(a.status().name()))
+                    .min(order).orElse(null);
+            addRow(summary, student.getExperimentName(), cls, student.getUsername(), student.getStudentName(),
+                    best == null ? (rows.isEmpty() ? "未参加" : "未提交") : attemptState(best),
+                    best == null ? null : best.score(), best == null ? null : best.attemptNo(),
+                    best == null ? null : time(best.submittedAt()), rows.size(), rows.isEmpty() ? "未参加" : attemptState(rows.get(0)));
+            for (var a : rows) {
+                addRow(history, student.getExperimentName(), cls, student.getUsername(), student.getStudentName(),
+                        a.attemptNo(), attemptState(a), a.score(), a.equals(best) ? "是" : "否",
+                        a.completedSteps(), a.totalSteps(), a.recordCount(), a.violationCount(), a.durationSeconds(),
+                        time(a.startedAt()), time(a.updatedAt()), time(a.submittedAt()));
+            }
+        }
+        for (Sheet sheet : List.of(summary, history)) {
+            var header = sheet.getRow(0);
+            for (var cell : header) {
+                cell.setCellStyle(style);
+                sheet.setColumnWidth(cell.getColumnIndex(), (cell.getColumnIndex() == 0 ? 34 : 22) * 256);
+            }
+            sheet.createFreezePane(0, 1);
+            sheet.setAutoFilter(new CellRangeAddress(0, sheet.getLastRowNum(), 0, header.getLastCellNum() - 1));
+        }
+    }
+
+    private String attemptState(PhysicsLabService.Summary attempt) {
+        return switch (attempt.status()) {
+            case ACTIVE -> "进行中";
+            case ENDED -> "已结束未提交";
+            case SUBMITTED -> attempt.passed() ? "已通过" : "未通过";
+        };
+    }
+
+    private void addRow(Sheet sheet, Object... values) {
+        Row row = sheet.createRow(sheet.getPhysicalNumberOfRows());
+        for (int i = 0; i < values.length; i++) {
+            Cell cell = row.createCell(i);
+            if (values[i] instanceof Number number) cell.setCellValue(number.doubleValue());
+            else cell.setCellValue(Objects.toString(values[i], ""));
+        }
+    }
+
     public Path reportArchive(User teacher, String code) throws Exception {
         var reports = reports(teacher, code);
         if (reports.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "当前实验暂无已提交的报告");

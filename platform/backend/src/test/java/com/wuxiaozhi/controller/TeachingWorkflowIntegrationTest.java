@@ -39,7 +39,7 @@ class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
         if(body!=null)request.content(json.writeValueAsString(body));
         var result=mvc.perform(request).andExpect(status().is(status)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);return result.isBlank()?json.nullNode():json.readTree(result);
     }
-    @Test void oneAccountTwoClassesOneCurrentTaskAndIndependentReports() throws Exception {
+    @Test void oneAccountTwoClassesCanStartEitherTaskAndSubmitIndependentReports() throws Exception {
         teacher("workflow-admin","");teacher("workflow-teacher-b","实验二班");
         String admin=token("workflow-admin"),teacherB=token("workflow-teacher-b");
         for(String cls:List.of("实验一班","实验二班"))call("POST","/api/teacher/students/import",admin,Map.of("className",cls,"defaultPassword","test-secret","students",List.of(Map.of("username","workflow-student","displayName","测试同学","studentClass",cls))),200);
@@ -47,16 +47,37 @@ class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
         assertThat(student.getStudentClass()).isEqualTo("实验一班");
         var roster=call("GET","/api/teacher/students",admin,null,200);
         assertThat(roster.findValuesAsText("username").stream().filter("workflow-student"::equals)).hasSize(2);
-        call("POST","/api/teacher/students/assignments/bulk",admin,Map.of("userIds",List.of(student.getId()),"experimentCodes",List.of("newton_rings"),"className","实验一班","mode","append","instructions","测量两次并说明误差"),200);
+        call("POST","/api/teacher/students/assignments/bulk",admin,Map.of("userIds",List.of(student.getId()),"experimentCodes",List.of("newton_rings"),"className","实验一班","mode","append","startAt",java.time.LocalDateTime.now().minusMinutes(1),"instructions","测量两次并说明误差"),200);
         call("POST","/api/teacher/students/assignments/bulk",admin,Map.of("userIds",List.of(student.getId()),"experimentCodes",List.of("air_wedge_thickness"),"className","实验二班","mode","append"),200);
         call("POST","/api/teacher/students/assignments/bulk",admin,Map.of("userIds",List.of(student.getId()),"experimentCodes",List.of("newton_rings"),"className","实验二班","mode","append"),409);
         String login=token("workflow-student");
         var queue=call("GET","/api/student/experiments/progress",login,null,200);
-        assertThat(queue.findValuesAsText("taskState")).containsExactly("CURRENT","QUEUED");
+        assertThat(queue.findValuesAsText("taskState")).containsExactly("CURRENT","SCHEDULED");
+        assertThat(queue.at("/1/currentTask").asBoolean(true)).isFalse();
+        assertThat(queue.at("/1/startAt").isNull()).isTrue();
+        assertThat(queue.at("/1/serverTime").asText()).isNotBlank();
+        var availability = call("GET","/api/student/experiments/availability",login,null,200);
+        assertThat(availability.at("/assignments/1/open").asBoolean(true)).isFalse();
+        assertThat(availability.at("/assignments/1/experimentCode").asText()).isEqualTo("air_wedge_thickness");
+        assertThat(availability.at("/assignments/0/open").asBoolean()).isTrue();
+        assertThat(availability.findValues("instructions")).isEmpty();
+        assertThat(call("GET","/api/student/learning",login,null,200).at("/summary/records/1/state").asText()).isEqualTo("SCHEDULED");
         call("POST","/api/sessions",login,Map.of("experimentCode","air_wedge_thickness","studentName","测试同学","studentClass","伪造班级"),409);
         call("POST","/api/student/experiments/air_wedge_thickness/progress/simulation",login,null,409);
+        call("POST","/api/student/experiments/air_wedge_thickness/progress/pre-lab",login,null,409);
+        call("POST","/api/teacher/students/assignments/open-now",teacherB,Map.of("className","实验二班","userIds",List.of(student.getId()),"experimentCode","air_wedge_thickness"),200);
+        queue=call("GET","/api/student/experiments/progress",login,null,200);
+        assertThat(queue.findValuesAsText("taskState")).containsExactly("CURRENT","CURRENT");
+        assertThat(queue.findValuesAsText("currentTask")).containsExactly("true","true");
+        assertThat(call("GET","/api/student/experiments/availability",login,null,200).at("/assignments/1/open").asBoolean()).isTrue();
+        var second=call("POST","/api/sessions",login,Map.of("experimentCode","air_wedge_thickness","studentName","测试同学","studentClass","实验一班"),200);
+        Long secondId=second.get("id").asLong();assertThat(second.get("studentClass").asText()).isEqualTo("实验二班");
         var lab=call("POST","/api/sessions",login,Map.of("experimentCode","newton_rings","studentName","测试同学","studentClass","伪造班级"),200);
         Long id=lab.get("id").asLong();assertThat(lab.get("studentClass").asText()).isEqualTo("实验一班");
+        var active=call("GET","/api/student/experiments/progress",login,null,200);
+        assertThat(active.at("/0/activeSessionId").asLong()).isEqualTo(id);
+        assertThat(active.at("/1/activeSessionId").asLong()).isEqualTo(secondId);
+        assertThat(active.findValuesAsText("currentTask")).containsExactly("true","true");
         call("POST","/api/student/experiments/newton_rings/progress/report",login,Map.of("sessionId",id,"sections",Map.of("results","未结束实操的报告")),409);
         completeProcessFixture(id);
         call("POST","/api/sessions/"+id+"/finish",login,null,200);
@@ -74,8 +95,6 @@ class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
         restored=call("GET","/api/student/experiments/newton_rings/progress",login,null,200);assertThat(restored.get("gradingCompleted").asBoolean()).isTrue();assertThat(restored.at("/reportSections/results").asText()).isEqualTo("正式提交的报告");
         call("PUT","/api/student/experiments/newton_rings/progress/report/draft",login,Map.of("sessionId",id,"sections",Map.of("results","不得覆盖")),409);
         call("DELETE","/api/teacher/students/"+student.getId()+"/experiments/newton_rings",admin,null,409);
-        var second=call("POST","/api/sessions",login,Map.of("experimentCode","air_wedge_thickness","studentName","测试同学","studentClass","实验一班"),200);
-        Long secondId=second.get("id").asLong();assertThat(second.get("studentClass").asText()).isEqualTo("实验二班");
         completeProcessFixture(secondId);
         call("POST","/api/sessions/"+secondId+"/finish",login,null,200);
         call("POST","/api/student/experiments/air_wedge_thickness/progress/report",login,Map.of("sessionId",id,"sections",Map.of("results","串实验的报告")),409);
@@ -96,6 +115,39 @@ class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
         call("PATCH", "/api/teacher/reports/" + id + "/grade", admin, Map.of("score", -1.0), 400);
     }
 
+    @Test void futureExperimentCannotBeStartedThroughAnotherEntry() throws Exception {
+        teacher("window-teacher","时间班");
+        String teacherToken = token("window-teacher");
+        var start = java.time.LocalDateTime.now().plusDays(2).withNano(0);
+        call("POST","/api/teacher/students/import",teacherToken,Map.of("className","时间班",
+                "defaultPassword","test-secret","students",List.of(Map.of("username","window-student",
+                "displayName","定时同学","studentClass","时间班")),"experimentCodes", List.of("newton_rings"),
+                "startAt",start),200);
+        String studentToken = token("window-student");
+        Long id = users.findByUsername("window-student").orElseThrow().getId();
+        String path = "/api/student/experiments/newton_rings";
+        var item = call("GET", path + "/progress", studentToken, null, 200);
+        assertThat(item.at("/taskState").asText()).isEqualTo("SCHEDULED");
+        assertThat(java.time.LocalDateTime.parse(item.get("startAt").asText())).isEqualTo(start);
+        assertThat(item.at("/steps/0/status").asText()).isEqualTo("pending");
+        var sessionRequest = Map.of("experimentCode","newton_rings","studentName","定时同学");
+        call("POST","/api/sessions",studentToken,sessionRequest,409);
+        call("POST",path + "/progress/simulation",studentToken,null,409);
+        call("POST",path + "/progress/recap",studentToken,null,409);
+        // Legacy request formats are rejected by the controller before reaching the schedule check.
+        call("PUT",path + "/simulation-result",studentToken,Map.of("version",3),400);
+        call("PUT",path + "/simulation-result",studentToken,Map.of("version",4),409);
+        assertThat(sessions.findByUserIdOrderByStartTimeDesc(id)).isEmpty();
+        assertThat(progress.findByUserIdAndExperimentCode(id,"newton_rings")).isEmpty();
+
+        // Simulate reaching the planned time with no manual-open call or restart.
+        var assignment = assignments.findByUserIdAndExperimentCode(id,"newton_rings").orElseThrow();
+        assignment.setStartAt(java.time.LocalDateTime.now().minusSeconds(1));
+        assignments.saveAndFlush(assignment);
+        assertThat(call("GET",path + "/progress",studentToken,null,200).get("currentTask").asBoolean()).isTrue();
+        call("POST","/api/sessions",studentToken,sessionRequest,200);
+    }
+
     @Test void legacyMissingClassesAreGroupedWithoutChangingSavedHistory() throws Exception {
         teacher("legacy-admin", "");
         teacher("legacy-teacher-a", "兼容一班");
@@ -105,6 +157,7 @@ class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
         student.setUsername("legacy-student");student.setDisplayName("旧记录同学");student.setStudentClass("兼容一班");
         student.setPasswordHash(encoder.encode("test-secret"));student.setRole("STUDENT");student = users.save(student);
         var assignment = new StudentExperimentAssignment();
+        assignment.setWaitForTeacher(null); // Existing row before schedule columns were added.
         assignment.setUserId(student.getId());assignment.setExperimentCode("newton_rings");
         assignment.setAssignedByUserId(users.findByUsername("legacy-admin").orElseThrow().getId());assignments.save(assignment);
         LabSession blank = new LabSession();
@@ -157,7 +210,7 @@ class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
                     "displayName","仿真测试","studentClass",cls))),200);
             Long id=users.findByUsername(username).orElseThrow().getId();
             call("POST","/api/teacher/students/assignments/bulk",admin,Map.of("userIds",List.of(id),
-                    "experimentCodes",List.of(code),"className",cls,"mode","append"),200);
+                    "experimentCodes",List.of(code),"className",cls,"mode","append","startAt",java.time.LocalDateTime.now().minusMinutes(1)),200);
             String login=token(username);
             String student="/api/student/experiments/"+code;
             input.put("startedAt",100L).put("revision",70100L).put("durationSeconds",65).put("totalScore",2);

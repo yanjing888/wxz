@@ -20,12 +20,14 @@ function mount(path, deps = {}, props = {}) {
 const settle = async () => { for (let i = 0; i < 12; i++) { await Promise.resolve(); await Vue.nextTick() } }
 const records = [
   { code: 'current', name: '当前实验', state: 'CURRENT', currentTask: true, points: 10 },
-  { code: 'queued', name: '待开始', state: 'QUEUED', points: 0 },
+  { code: 'scheduled', name: '待开放', state: 'SCHEDULED', points: 0 },
   { code: 'report', name: '待交报告', state: 'REPORT_PENDING', finished: true, points: 20 },
   { code: 'feedback', name: '待订正', state: 'GRADED', finished: true, submitted: true, graded: true, reflectionCurrent: false, feedbackRevision: 'revision-1', points: 80 },
   { code: 'done', name: '已订正', state: 'GRADED', finished: true, submitted: true, graded: true, reflectionCurrent: true, points: 90 }
 ]
 assert.deepEqual(pendingLearning(records).map(r => r.code), ['current', 'report', 'feedback'])
+assert.equal(recordRoute(records[1]).name, 'experiments')
+assert.equal(recordRoute({ ...records[1], simulationScore: 98 }).name, 'experiments')
 assert.equal(recordRoute(records[0]).name, 'lab'); assert.equal(recordRoute(records[2]).name, 'after-center')
 const dashboard = { className: '一班', classes: ['一班'], summary: { records, dimensions: [], totalPoints: 200 }, leaderboard: [], selfRank: 1 }
 let resolveOld, rejectSave = true, saved
@@ -34,6 +36,7 @@ let first = true
 const utils = await import('../src/utils/learning.js')
 const student = mount('../src/views/MyLearningView.vue', {
   'vue-router': { useRouter: () => ({ push() {} }) },
+  '../stores/tasks': { useTaskStore: () => Vue.reactive({ items: [] }) },
   '../utils/learning': utils,
   '../api/learning': { learningError: e => e.message, learningApi: {
     student: async () => { if (first) { first = false; return old }; return { data: dashboard } },
@@ -67,26 +70,25 @@ const personalPromise = teacher.state.openDetail({ userId: 20, name: '李同学'
 assert.equal(requestedStudent, 20, 'details use the clicked student ID')
 detailResolve({ data: { userId: 20, name: '李同学', username: '002', totalPoints: 30, records: [{ code: 'newton_rings', prepared: true, finished: true, submitted: false, graded: false }] } }); await personalPromise
 assert.equal(teacher.state.detail.userId, 20); assert.equal(teacher.state.detail.totalPoints, 30); assert.equal(teacher.state.selectedRanking.rank, 2)
-assert.equal(teacher.state.simulationRecord, undefined, 'regular experiments use the report grade')
 assert.equal(teacher.state.recordMilestones(teacher.state.detail.records[0]).find(s => s.label === '实验报告').status, '未提交', 'personal detail does not infer submission from experiment completion')
 assert.equal(teacher.state.recordMilestones({ submitted: true, graded: false }).find(s => s.label === '实验报告').status, '待批阅')
 assert.equal(teacher.state.recordMilestones({ submitted: true, graded: true }).find(s => s.label === '实验报告').status, '已批阅')
 teacher.props.experimentCode = 'air_wedge_thickness'; await settle(); assert.equal(requestedExperiment, 'air_wedge_thickness', 'switching experiments reloads statistics in the same scope')
 assert.equal(teacher.state.detailOpen, false, 'changing experiment closes the previous student detail')
 for (const [code, simulationScore, finished, expected] of [
-  ['gamma', 0, false, '仿真未通过'],
-  ['relativity', 86, true, '仿真已通过'],
-  ['gamma', null, false, '当前任务']
+  ['gamma', 0, false, '已开放'],
+  ['relativity', 86, true, '待交报告'],
+  ['gamma', null, false, '已开放']
 ]) {
   teacher.props.experimentCode = code; await settle()
   const request = teacher.state.openDetail({ userId: 20 }); await settle()
   assert.equal(detailExperiment, code)
-  const record = { code, simulationOnly: true, simulationScore, finished, currentTask: !finished }
+  const record = { code, state: finished ? 'REPORT_PENDING' : 'CURRENT', simulationScore, finished, currentTask: !finished }
   detailResolve({ data: { averageScore: null, records: [record], dimensions: [{ key: 'execution' }, { key: 'report' }] } })
   await request
-  assert.equal(teacher.state.simulationRecord.simulationScore, simulationScore)
+  assert.equal(teacher.state.detail.records[0].simulationScore, simulationScore)
   assert.equal(teacher.state.recordStatus(record), expected)
-  assert.deepEqual(teacher.state.detailDimensions.map(item => item.key), ['execution'])
+  assert.deepEqual(teacher.state.detailDimensions.map(item => item.key), ['execution', 'report'])
 }
 teacher.app.unmount()
 
@@ -109,13 +111,25 @@ radar.props.dimensions = dimensions.map(d => ({ ...d, value: 0 })); await settle
 assert.equal(radar.state.hasArea, false, 'all-zero measurements must not be expanded to a fictitious area')
 radar.app.unmount()
 
-const tab = mount('../src/components/layout/StudentTabBar.vue', {
-  'vue-router': { useRoute: () => ({ name: 'my-learning', query: {}, params: {} }) },
-  '../../stores/tasks': { useTaskStore: () => ({ current: { experimentCode: 'newton_rings' } }) },
-  '../../api': { studentExperimentApi: { getProgress: async () => ({ data: { labCompleted: false } }) } },
-  '../../utils/experimentFlow': { lastExperiment: () => '' },
-  '../../utils/prepSimulation': { simulationPrepRoute: code => ({ name: 'prep-simulation', params: { code } }) }
-})
-await settle(); assert(tab.state.tabs.some(t => t.key === 'learning')); assert(tab.state.tabs.some(t => t.key === 'lab')); assert(tab.state.isActive({ key: 'learning' }))
-tab.app.unmount()
+const prep = await import('../src/utils/prepSimulation.js')
+for (const [experimentCode, physicsLab, simulationUrl, expected] of [
+  ['gamma', true, '/physics-lab/gamma/index.html', 'physics-lab'],
+  ['relativity', true, '/physics-lab/relativity/index.html', 'physics-lab'],
+  ['newton_rings', false, '/physics-lab/optics/index.html?mode=rings', 'prep-simulation'],
+  ['no-simulation', false, null, 'prep-ready']
+]) {
+  const item = { experimentCode, physicsLab, simulationUrl, currentTask: true, simulationCompleted: true }
+  const tab = mount('../src/components/layout/StudentTabBar.vue', {
+    'vue-router': { useRoute: () => ({ name: 'my-learning', query: {}, params: {} }) },
+    '../../stores/tasks': { useTaskStore: () => ({ current: item, items: [item] }) },
+    '../../utils/prepSimulation': prep
+  })
+  await settle()
+  assert.deepEqual(tab.state.tabs.map(t => t.key), ['experiments','simulation','lab','report','learning'])
+  assert.equal(tab.state.tabs.find(t => t.key === 'simulation').to.name, expected)
+  assert.equal(tab.state.tabs.find(t => t.key === 'report').to.params.code, experimentCode)
+  assert.equal(tab.state.tabs.find(t => t.key === 'lab').to.query.exp, experimentCode)
+  assert(tab.state.isActive({ key: 'learning' }))
+  tab.app.unmount()
+}
 console.log('Passed: learning tasks and routes, stale dashboard/detail protection, feedback revision handling, missing radar evidence, and learning navigation without simulation gating.')

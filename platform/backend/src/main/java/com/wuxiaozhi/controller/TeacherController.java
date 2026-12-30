@@ -162,6 +162,13 @@ public class TeacherController {
         return Map.of("updated", count);
     }
 
+    @PostMapping("/students/assignments/open-now")
+    public Map<String, Integer> openAssignmentsNow(@Valid @RequestBody OpenAssignmentsRequest request,
+                                                   Authentication authentication) {
+        User teacher = teacherService.requireTeacher(AuthSupport.currentUserId(authentication));
+        return Map.of("count", teacherService.openAssignmentsNow(teacher, request));
+    }
+
     @DeleteMapping("/students/{userId}/experiments/{experimentCode}")
     public ResponseEntity<Void> unassignExperiment(@PathVariable Long userId,
                                                    @PathVariable String experimentCode,

@@ -1,29 +1,279 @@
 {
   "code": "gamma",
   "name": "γ射线吸收实验",
-  "category": "近代物理",
-  "description": "记录不同材料的吸收数据，绘制吸收曲线并分析误差。",
+  "category": "modern_physics",
+  "description": "辨认 γ 能谱特征，用不同厚度下的实测净计数率求材料的线性吸收系数，分析计数涨落和本底对结果的影响。",
   "menuLabels": [
-    "仿真实验"
+    "核对实测谱图与材料",
+    "确定无片基准",
+    "整理厚度与净计数率",
+    "分材料拟合吸收系数",
+    "复核曲线与误差"
   ],
   "commonDataFields": [],
-  "reportKnowledge": [],
-  "reportPath": [],
+  "reportKnowledge": [
+    "由全能峰净面积 N 和有效测量时间 t 求净计数率 I = N/t。无片基准 I₀ 与对应材料的数据须来自相同测量条件。",
+    "在指数衰减模型下，ln(I/I₀) = −μx。以累计厚度 x 为横轴，μ 为拟合斜率的相反数。厚度用 mm 时，μ 的单位为 mm⁻¹。",
+    "在报告中保留原始谱图、峰区与本底估计依据、分材料数据表、拟合图及残差。仿真预习结果单独保存。"
+  ],
+  "reportPath": [
+    "若各组有效测量时间不同，直接比较净峰面积会怎样影响拟合？",
+    "哪个厚度点的残差最大？结合对应的净峰面积和本底估计，判断可能的原因。"
+  ],
   "steps": {
     "1": {
-      "title": "仿真实验",
-      "desc": "从仿真任务进入，按页面指引完成各项操作，结束后提交本次记录。",
-      "assessmentRequired": false,
-      "imageRequired": false
+      "title": "核对实测谱图与材料",
+      "desc": "确认本次课堂记录来源，辨认谱图横纵轴和拟分析的全能峰。",
+      "dataSource": "manual",
+      "correctionMode": "vision",
+      "imageRequired": false,
+      "tableRequired": false,
+      "assessmentRequired": true,
+      "assessmentBlocking": false,
+      "assessmentMaxScore": 20,
+      "assessmentCriteria": [
+        "说明记录来源、材料分组与厚度单位。",
+        "正确辨认全能峰并说明横纵轴含义。"
+      ],
+      "dataFields": [],
+      "tut": {
+        "steps": [
+          "在教师授权和监督下，查看仪器只读界面或教师发放的实测谱图，记下记录编号、材料名称和厚度单位。",
+          "在图中注明道址与计数轴，指出全能峰并说明辨认依据。可附获准使用的标注图或在说明中记录图号。"
+        ],
+        "warnings": [
+          "遵守学校实验室规程。现场设备由授权教师管理，学生不得照搬仿真操作。"
+        ]
+      }
+    },
+    "2": {
+      "title": "确定无片基准",
+      "desc": "按材料核对无片参考谱，记录全能峰面积、本底估计和有效测量时间。",
+      "dataSource": "manual",
+      "correctionMode": "data",
+      "imageRequired": false,
+      "tableRequired": true,
+      "assessmentRequired": true,
+      "assessmentBlocking": false,
+      "assessmentMaxScore": 20,
+      "assessmentCriteria": [
+        "同组基准与测量谱条件一致，注明本底估计方法。",
+        "按有效时间换算净计数率，基准可追溯。"
+      ],
+      "dataFields": [
+        {
+          "key": "reference_net_area",
+          "label": "基准净峰面积",
+          "type": "number",
+          "unit": "计数",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "reference_time_s",
+          "label": "基准有效时间",
+          "type": "number",
+          "unit": "s",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "reference_rate",
+          "label": "基准计数率 I₀",
+          "type": "number",
+          "unit": "s⁻¹",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "reference_material",
+          "label": "材料或组号",
+          "type": "text",
+          "unit": "",
+          "required": true,
+          "photoAssist": false
+        }
+      ],
+      "tut": {
+        "steps": [
+          "核对教师指定的峰区和本底估计口径。分别抄录各组峰区总计数和已折算到同一峰区、同一时长的本底计数。",
+          "相减得到净峰面积，再除以有效测量时间，求各组基准计数率 I₀。在表格中写明材料与参考谱的对应关系。"
+        ],
+        "warnings": [
+          "仪器若已输出净峰面积，不要再次扣除本底。缺少原始计数时向教师核对数据口径，不能补造读数。"
+        ]
+      }
+    },
+    "3": {
+      "title": "整理厚度与净计数率",
+      "desc": "按材料逐行记录累计厚度、净峰面积和有效测量时间，计算各点净计数率。",
+      "dataSource": "manual",
+      "correctionMode": "data",
+      "imageRequired": false,
+      "tableRequired": true,
+      "assessmentRequired": true,
+      "assessmentBlocking": false,
+      "assessmentMaxScore": 20,
+      "assessmentCriteria": [
+        "每个厚度点均有材料、净峰面积与有效时间。",
+        "计算结果量纲正确，保留异常点和复测记录。"
+      ],
+      "dataFields": [
+        {
+          "key": "thickness_mm",
+          "label": "累计厚度 x",
+          "type": "number",
+          "unit": "mm",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "net_area",
+          "label": "净峰面积 N",
+          "type": "number",
+          "unit": "计数",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "live_time_s",
+          "label": "有效测量时间 t",
+          "type": "number",
+          "unit": "s",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "net_rate",
+          "label": "净计数率 I",
+          "type": "number",
+          "unit": "s⁻¹",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "material",
+          "label": "材料或组号",
+          "type": "text",
+          "unit": "",
+          "required": true,
+          "photoAssist": false
+        }
+      ],
+      "tut": {
+        "steps": [
+          "对照本组实测谱及厚度记录，逐行核对材料和累计厚度 x。原始数据分组保存，保留重复测量。",
+          "按基准谱相同的取峰和本底口径记录净峰面积 N，计算 I = N/t。对照本组 I₀ 检查随厚度变化的趋势。"
+        ],
+        "warnings": [
+          "注意区分单片厚度和累计厚度。净计数率为零或负值时保留原始记录，标注原因，不对其取对数。"
+        ]
+      }
+    },
+    "4": {
+      "title": "分材料拟合吸收系数",
+      "desc": "分别拟合 ln(I/I₀) 与累计厚度 x 的关系，给出线性吸收系数及拟合不确定度。",
+      "dataSource": "manual",
+      "correctionMode": "data",
+      "imageRequired": false,
+      "tableRequired": true,
+      "assessmentRequired": true,
+      "assessmentBlocking": false,
+      "assessmentMaxScore": 20,
+      "assessmentCriteria": [
+        "各组拟合使用正确的基准和累计厚度。",
+        "斜率符号、单位及标准误差正确，说明异常点处理。"
+      ],
+      "dataFields": [
+        {
+          "key": "slope",
+          "label": "拟合斜率",
+          "type": "number",
+          "unit": "mm⁻¹",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "intercept",
+          "label": "拟合截距",
+          "type": "number",
+          "unit": "",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "attenuation",
+          "label": "线性吸收系数 μ",
+          "type": "number",
+          "unit": "mm⁻¹",
+          "required": true,
+          "photoAssist": false
+        },
+        {
+          "key": "slope_se",
+          "label": "斜率标准误差",
+          "type": "number",
+          "unit": "mm⁻¹",
+          "required": true,
+          "photoAssist": false,
+          "min": 0
+        },
+        {
+          "key": "fit_material",
+          "label": "材料或组号",
+          "type": "text",
+          "unit": "",
+          "required": true,
+          "photoAssist": false
+        }
+      ],
+      "tut": {
+        "steps": [
+          "仅在 I 和对应的 I₀ 均为正时计算 ln(I/I₀)。按材料作图，标出实验点、拟合直线和坐标单位。",
+          "记录斜率、截距及斜率标准误差，由 μ = −斜率求吸收系数。检查截距是否与零相容，并查看残差有无系统趋势。"
+        ],
+        "warnings": [
+          "不要合并不同材料的点拟合一条直线，也不要为得到预期结果而删除偏离点。"
+        ]
+      }
+    },
+    "5": {
+      "title": "复核曲线与误差",
+      "desc": "核对实测记录与拟合结果，结合不确定度比较各材料的衰减作用。",
+      "dataSource": "manual",
+      "correctionMode": "vision",
+      "imageRequired": false,
+      "tableRequired": false,
+      "assessmentRequired": true,
+      "assessmentBlocking": false,
+      "assessmentMaxScore": 20,
+      "assessmentCriteria": [
+        "复算结果与图表一致，说明比较结论的依据。",
+        "误差讨论引用具体测量点并提出核查方法。"
+      ],
+      "dataFields": [],
+      "tut": {
+        "steps": [
+          "选一个厚度点，从原始计数复算净计数率和对数比，核对图表。附上许可使用的拟合图或说明图表编号及结果。",
+          "解释残差较大的一点，区分计数涨落、选区和厚度误差的影响。核对各步记录后结束实操，在报告中提交结果与讨论。"
+        ],
+        "warnings": [
+          "正式报告应说明实测数据来源。仿真预习分数、模拟读数和虚拟操作记录单独保留。"
+        ]
+      }
     }
   },
   "dataCollection": {
-    "enabled": false
+    "enabled": true
   },
   "simulation": {
     "url": "/physics-lab/gamma/index.html",
     "required": true,
-    "standalone": true,
+    "standalone": false,
+    "engine": "physics-lab",
     "title": "γ射线吸收实验",
     "guideSteps": [
       {

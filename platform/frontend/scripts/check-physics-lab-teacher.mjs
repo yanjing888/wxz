@@ -71,11 +71,12 @@ const ReportTable = compile('TeacherReportTable.vue', {
   './SimulationHistoryDialog.vue': HistoryDialog,
   './PhysicsLabProgress.vue': compile('PhysicsLabProgress.vue', {}, true),
   '../common/ListPagination.vue': () => null,
+  '../ai/AiContentNotice.vue': () => null,
   '../experiment/ProcessRecordDownload.vue': () => Vue.h('button', '下载过程记录')
 }, true)
 const textOf = html => html.replace(/<[^>]*>/g, '').replace(/[\s↕↑↓]/g, '')
 const cells = (html, tag) => [...html.matchAll(new RegExp('<' + tag + '\\b[^>]*>([\\s\\S]*?)</' + tag + '>', 'g'))].map(match => match[1])
-async function evaluation(standalone) {
+async function evaluation(physicsLab) {
   const saved = [
     { quizDone: true, totalScore: 95, hasResult: true, passed: true },
     { quizDone: true, totalScore: null, hasResult: true, passed: false },
@@ -84,12 +85,12 @@ async function evaluation(standalone) {
   const regularRows = rows.map(({ userId, username, studentName, studentClass }, index) => ({
     userId, username, studentName, studentClass, simulation: saved[index]
   }))
-  const html = await renderToString(Vue.h(ReportTable, { rows: standalone ? rows : regularRows, standalone, hasSimulation: true }))
+  const html = await renderToString(Vue.h(ReportTable, { rows: physicsLab ? rows : regularRows, physicsLab, hasSimulation: true }))
   assert.doesNotMatch(html, /预习题/)
-  assert.match(html, /查看仿真详情|查看计分记录/)
-  const empty = await renderToString(Vue.h(ReportTable, { rows: [], standalone }))
+  assert.match(html, /查看仿真详情|查看预习计分记录/)
+  const empty = await renderToString(Vue.h(ReportTable, { rows: [], physicsLab }))
   const [groupHeader, fieldHeader] = cells(html, 'tr')
-  assert.deepEqual(cells(groupHeader, 'th').map(textOf), ['学生信息', '仿真记录', '实验过程', '实验报告'])
+  assert.deepEqual(cells(groupHeader, 'th').map(textOf), ['学生信息', '仿真预习', '实验过程', '实验报告'])
   const spans = [...groupHeader.matchAll(/colspan="(\d+)"/g)].map(m => Number(m[1]))
   assert.deepEqual(spans, [2, 4, 3, 5])
   assert.doesNotMatch(textOf(html), /第\d+次|提交次数|历次得分/, 'Keep history out of the main roster')
@@ -109,7 +110,7 @@ const lab = await evaluation(true)
 assert.equal(regular.records.length, rows.length)
 assert.deepEqual(regular.headings, ['姓名/学号', '教学班', '开始/用时', '仿真进度', '最近得分', '仿真详情',
   '开始/用时', '过程考核', '过程操作', '提交时间', '批改状态', '教师评分', 'AI评分', '报告操作'])
-assert.deepEqual(lab.headings, regular.headings.map(name => name === '最近得分' ? '计入成绩' : name))
+assert.deepEqual(lab.headings, regular.headings.map(name => name === '最近得分' ? '预习成绩' : name))
 assert.match(regular.records[0]['姓名/学号'], /^01.*0001/)
 assert.equal(lab.records[0].教学班, '一班')
 assert.deepEqual(regular.toolbar, ['全部3', '待批改0', '已批改0', '未提交3', '导出成绩', '导出全部报告', '批量批改'])
@@ -120,7 +121,7 @@ for (const list of [regular, lab]) {
 }
 assert.deepEqual(regular.records.map(row => row.仿真进度), ['已通过', '待提交挑战', '未通过'])
 assert.deepEqual(regular.records.map(row => row.最近得分), ['95', '—', '0'])
-assert.deepEqual(lab.records.map(row => row.计入成绩), ['90', '—', '0'])
+assert.deepEqual(lab.records.map(row => row.预习成绩), ['90', '—', '0'])
 assert.deepEqual(regular.records.map(row => row.仿真详情), ['查看详情', '查看详情', '查看详情'])
 assert.deepEqual(lab.records.map(row => row.仿真详情), ['查看详情', '—', '查看详情'])
 assert.match(lab.records[0].仿真进度, /2\/8/)
@@ -145,21 +146,21 @@ const times = {
   latest: { ...first, startedAt: '2026-12-02T08:15:00', durationSeconds: 180 },
   submitted: true, report: { reportSubmittedAt: '2026-12-04T11:20:00' }
 }
-for (const standalone of [true, false]) {
-  const html = await renderToString(Vue.h(ReportTable, { rows: [times], standalone }))
-  const names = standalone ? lab.headings : regular.headings
+for (const physicsLab of [true, false]) {
+  const html = await renderToString(Vue.h(ReportTable, { rows: [times], physicsLab }))
+  const names = physicsLab ? lab.headings : regular.headings
   const record = cells(html, 'td').map(textOf)
-  assert.equal(record[names.indexOf('开始/用时')], standalone ? '2026-12-0208:15:0000:03:00' : '2026-12-0107:08:09')
+  assert.equal(record[names.indexOf('开始/用时')], physicsLab ? '2026-12-0208:15:0000:03:00' : '2026-12-0107:08:09')
   assert.equal(record[names.lastIndexOf('开始/用时')], '2026-12-0309:10:0031分钟')
   assert.equal(record[names.indexOf('提交时间')], '2026-12-0411:20:00')
 }
 
 // A history can contain failed scores, an unfinished run and a different counted result.
-const renderHistory = (row, standalone) => renderToString(Vue.h(HistoryDialog, { row, standalone, experimentName: '测试实验' }))
+const renderHistory = (row, physicsLab) => renderToString(Vue.h(HistoryDialog, { row, physicsLab, experimentName: '测试实验' }))
 const labHistory = await renderHistory(rows[0], true)
 assert.match(textOf(labHistory), /共3次仿真已提交2次/)
 assert.deepEqual(cells(labHistory, 'tr').slice(1).map(textOf),
-  ['第3次—进行中—查看', '第2次—未通过98查看', '第1次计分—已通过90查看'])
+  ['第3次—进行中—查看', '第2次—未通过98查看', '第1次预习计分—已通过90查看'])
 assert.match(textOf(await renderHistory(rows[2], true)), /未通过0查看/)
 const optics = { ...student, simulation: { hasResult: true, totalScore: 86, attempts: [
   { revision: 401, score: 0, passed: false }, { revision: 510, score: 86, passed: true }
@@ -177,12 +178,12 @@ const drillDown = mount('TeacherReportTable.vue', {
 drillDown.state.historyRow = optics
 drillDown.state.openAttempt(optics.simulation.attempts[0])
 assert.equal(selectedSimulation.initialRevision, 401)
-drillDown.props.standalone = true
+drillDown.props.physicsLab = true
 drillDown.state.historyRow = rows[0]
 drillDown.state.openAttempt(rows[0].attempts[1])
 assert.deepEqual(selectedLab, [1, 'two'])
 drillDown.app.unmount()
-const order = mount('TeacherReportTable.vue', { standalone: true, rows: [times, {
+const order = mount('TeacherReportTable.vue', { physicsLab: true, rows: [times, {
   ...times, userId: 5, startTime: '2026-12-01T02:00:00', latest: { ...first, startedAt: '2026-12-05T01:00:00' }
 }] })
 order.state.sort('simulationStartedAt')
@@ -192,8 +193,7 @@ assert.equal(order.state.visibleRows[0].userId, 1)
 order.app.unmount()
 
 const settle = async () => { await Vue.nextTick(); await Promise.resolve(); await Vue.nextTick() }
-let exported
-const table = mount('TeacherReportTable.vue', { standalone: true, rows, onExportGrades: selection => { exported = selection } })
+const table = mount('TeacherReportTable.vue', { physicsLab: true, rows })
 await settle()
 const retake = table.state.reportItems[0]
 assert.equal(retake.latest.id, 'three')
@@ -218,35 +218,30 @@ table.state.status = 'all'
 table.state.sort('totalScore')
 assert.deepEqual(table.state.reportItems.map(row => row.username), ['0001', '0003', '0002'])
 table.state.reportSize = 1
-table.state.exportGrades()
-assert.equal(exported.rows.length, 3, 'Export includes every filtered page')
+assert.equal(table.state.visibleRows.length, 3, 'Filtering keeps all pages')
 table.state.search = '0001'
-table.state.exportGrades()
-assert.deepEqual(exported.rows.map(row => row.best.id), ['one'])
+assert.deepEqual(table.state.visibleRows.map(row => row.best.id), ['one'])
 table.state.search = ''
 table.state.className = '三班'
 assert.equal(table.state.reportTotal, 1)
-table.state.exportGrades()
-assert.equal(exported.scope, '三班')
-assert.deepEqual(exported.rows.map(row => row.userId), [3])
-exported = null
-table.props.simulationError = '仿真暂时不可用'
-table.state.exportGrades()
-assert.equal(exported, null, 'Do not export stale scores while simulation data is unavailable')
-table.props.simulationError = ''
-table.props.loadError = '名单加载失败'
+assert.deepEqual(table.state.visibleRows.map(row => row.userId), [3])
 table.props.rows = []
 await settle()
-table.state.exportGrades()
-assert.equal(exported, null)
 assert.deepEqual(table.state.classes, ['三班'])
 table.props.rows = rows
-table.props.loadError = ''
 await settle()
-table.state.exportGrades()
-assert.equal(exported.scope, '三班')
-assert.deepEqual(exported.rows.map(row => row.userId), [3])
+assert.deepEqual(table.state.visibleRows.map(row => row.userId), [3])
 table.state.className = ''
+const fullCourse = await renderToString(Vue.h(ReportTable, { physicsLab: true, rows: [{
+  ...rows[0], sessionId: 720, status: 'FINISHED', startTime: '2026-12-03T08:15:00', processScore: 73,
+  submitted: true, report: { sessionId: 720, gradingCompleted: true, teacherScore: 84, aiReviewScore: 81 }
+}] }))
+const values = cells(fullCourse, 'td').map(textOf)
+assert.equal(values[lab.headings.indexOf('预习成绩')], '90')
+assert.equal(values[lab.headings.indexOf('过程考核')], '73')
+assert.equal(values[lab.headings.indexOf('教师评分')], '84')
+assert.equal(values[lab.headings.indexOf('批改状态')], '已批改')
+assert.match(values[lab.headings.indexOf('报告操作')], /查看报告/)
 let complete
 const waiting = new Promise(resolve => { complete = resolve })
 const detail = mount('PhysicsLabDetail.vue', { row: { ...retake, current: retake.best }, experimentName: '仿真' },

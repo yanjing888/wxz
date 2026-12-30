@@ -150,7 +150,7 @@ class StoredUploadIntegrationTest extends MySqlIntegrationTestSupport {
 
     @Test void capturingAnImageForTheComposerDoesNotPersistIt() throws Exception {
         String auth = token();
-        var assignment = new StudentExperimentAssignment();
+        var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1));
         assignment.setUserId(loggedInUserId);
         assignment.setExperimentCode("newton_rings");
         assignment.setAssignedByUserId(loggedInUserId);

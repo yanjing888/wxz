@@ -435,12 +435,37 @@ class GatewayTest(unittest.TestCase):
         self.assertFalse(self.uploads)
         self.remote.send.assert_not_awaited()
 
+    def test_guard_rollout_accepts_compatible_stable_patch_versions(self):
+        manifest = Path(__file__).parent / "classroom-guard" / "plugin.yaml"
+        current = next(line.split(":", 1)[1].strip() for line in manifest.read_text(encoding="utf-8").splitlines()
+                       if line.startswith("version:"))
+        for version in ("1.3.0", "1.3.1", "1.3.2", "1.3.101", current):
+            with self.subTest(version=version), patch.dict(self.guard, version=version):
+                self.assertEqual(self.client.get(BASE + "/capabilities", headers=AUTH).status_code, 200)
+                self.assertEqual(self.chat()["type"], "user_turn")
+        for version in ("1.2.99", "1.4.0", "2.3.0", "1.30.1", "1.3", "1.3.", "1.3.02", "1.3.2.1",
+                        "1.3.2-dev", "1.3.2+build", "1.3.2\n", " 1.3.2", "1.3.２", "", None, True, 1.3, {}):
+            with self.subTest(version=version), patch.dict(self.guard, version=version):
+                self.assertEqual(self.client.get(BASE + "/capabilities", headers=AUTH).status_code, 503)
+
+    def test_guard_registration_must_be_unique_and_unambiguous(self):
+        guard = {**self.guard, "version": "1.3.2"}
+        other = {"id": "other-plugin"}
+        self.assertTrue(self.gateway.guard_ready([other, guard]))
+        for plugins in (None, {}, [], [other], [guard, None], [guard, self.guard],
+                        [guard, {**guard, "loaded": False}], [{**guard, "enabled": 1}],
+                        [{**guard, "loaded": "true"}], [{"id": guard["id"]}]):
+            with self.subTest(plugins=plugins):
+                self.assertFalse(self.gateway.guard_ready(plugins))
+
     def test_live_memory_guard_and_explicit_opt_out(self):
         new = {**self.scope, "X-Conversation-Id": str(uuid4())}
         for obj, failure, reason in (
                 (self.memory, {"memory_enabled": True}, self.gateway.MEMORY_MESSAGE),
                 (self.memory, {"memory_enabled": 0}, self.gateway.MEMORY_MESSAGE),
                 (self.guard, {"version": "0.9.9"}, self.gateway.GUARD_MESSAGE),
+                (self.guard, {"version": "1.4.0"}, self.gateway.GUARD_MESSAGE),
+                (self.guard, {"version": "1.3.2", "enabled": False}, self.gateway.GUARD_MESSAGE),
                 (self.guard, {"loaded": False}, self.gateway.GUARD_MESSAGE),
                 (self.guard, {"enabled": False}, self.gateway.GUARD_MESSAGE),
                 (self.guard, {"kind": "other"}, self.gateway.GUARD_MESSAGE)):

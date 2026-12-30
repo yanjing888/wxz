@@ -56,7 +56,7 @@ class ReportAttachmentIntegrationTest extends MySqlIntegrationTestSupport {
         return result.isBlank() ? json.nullNode() : json.readTree(result);
     }
     LabSession session(User pupil, User teacher, String state) {
-        var assignment = new StudentExperimentAssignment(); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
+        var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
         assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName(pupil.getStudentClass()); assignments.saveAndFlush(assignment);
         var s = new LabSession(); s.setUserId(pupil.getId()); s.setStudentName(pupil.getDisplayName()); s.setStudentClass(pupil.getStudentClass());
         s.setExperimentCode("newton_rings"); s.setExperimentName("牛顿环实验"); s.setStatus(state);

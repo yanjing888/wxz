@@ -140,7 +140,7 @@ public class PhysicsLabService {
     }
 
     public List<Summary> list(User teacher, String code, String className) {
-        requireStandalone(code);
+        requirePhysicsPrelab(code);
         String scope = roster.scope(teacher, className);
         var ids = roster.students(teacher, scope).stream().map(User::getId).toList();
         if (ids.isEmpty()) return List.of();
@@ -164,9 +164,8 @@ public class PhysicsLabService {
         users.lockById(userId).filter(u -> u.isEnabled() && UserRole.STUDENT.equals(u.getRole()))
                 .orElseThrow(() -> new ResponseStatusException(FORBIDDEN, "需要有效的学生账号"));
         var task = assignment(userId, code);
-        boolean passed = progress.findByUserIdAndExperimentCode(userId, code)
-                .map(StudentExperimentProgress::standalonePassed).orElse(false);
-        if (!passed) access.requireCurrentIfStudent(userId, code);
+        // A passed simulation can be repeated. Every attempt must still be open.
+        StudentExperimentAccessService.requireOpen(task);
         return task;
     }
 
@@ -174,27 +173,28 @@ public class PhysicsLabService {
         var task = assignments.findByUserIdAndExperimentCode(userId, code)
                 .filter(a -> code.equals(a.getExperimentCode()))
                 .orElseThrow(() -> new ResponseStatusException(FORBIDDEN, "该实验未分配给您"));
-        requireStandalone(code);
+        requirePhysicsPrelab(code);
         return task;
     }
 
-    private void requireStandalone(String code) {
-        if (!experiments.getByCode(code).simulationOnly()) {
-            throw new ResponseStatusException(BAD_REQUEST, "该任务不属于独立仿真实验");
+    private void requirePhysicsPrelab(String code) {
+        if (!experiments.getByCode(code).hasPhysicsLab()) {
+            throw new ResponseStatusException(BAD_REQUEST, "该实验未配置此类仿真预习");
         }
     }
 
     private void updateBest(PhysicsLabAttempt row, Grade grade) {
-        var p = progress.findByUserIdAndExperimentCode(row.getUserId(), row.getExperimentCode())
+        var p = progress.lockByUserAndCode(row.getUserId(), row.getExperimentCode())
                 .orElseGet(StudentExperimentProgress::new);
-        boolean passed = p.standalonePassed();
+        boolean passed = p.physicsPrelabPassed();
         if (passed && !grade.passed()) return;
         if (passed == grade.passed() && p.getSimulationScore() != null && p.getSimulationScore() >= grade.score()) return;
         p.setUserId(row.getUserId());
         p.setExperimentCode(row.getExperimentCode());
         p.setSimulationCompleted(grade.passed());
         p.setSimulationScore(grade.score());
-        p.setUpdatedAt(row.getSubmittedAt());
+        // 复习不能改写已提交报告的更新时间。
+        if (!p.isReportCompleted() && p.getReportSessionId() == null) p.setUpdatedAt(row.getSubmittedAt());
         progress.save(p);
     }
 

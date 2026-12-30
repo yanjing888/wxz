@@ -13,12 +13,17 @@ import com.wuxiaozhi.repository.UserRepository;
 import com.wuxiaozhi.security.JwtUtil;
 import com.wuxiaozhi.support.MySqlIntegrationTestSupport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.nio.charset.StandardCharsets;
@@ -47,41 +52,88 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired StudentExperimentProgressRepository progress;
     @Autowired com.wuxiaozhi.service.PhysicsLabService simulationService;
 
+    @Autowired PlatformTransactionManager transactions;
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void prelabAndGradingKeepBothResultsRegardlessOfCommitOrder(boolean gradeFirst) {
+        var student = user("overlap-" + gradeFirst, UserRole.STUDENT, "overlap");
+        var record = new StudentExperimentProgress();
+        record.setUserId(student.getId());
+        record.setExperimentCode("gamma");
+        record.setReportCompleted(true);
+        record.setReportSectionsJson("{}");
+        Long id = progress.saveAndFlush(record).getId();
+
+        var tx = new TransactionTemplate(transactions);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        // Two independent snapshots, with the first reader deliberately committing last.
+        tx.executeWithoutResult(outer -> {
+            var earlier = progress.findById(id).orElseThrow();
+            tx.executeWithoutResult(inner -> writeResult(progress.findById(id).orElseThrow(), gradeFirst));
+            writeResult(earlier, !gradeFirst);
+        });
+
+        var saved = progress.findById(id).orElseThrow();
+        assertThat(saved.getSimulationScore()).isEqualTo(96);
+        assertThat(saved.physicsPrelabPassed()).isTrue();
+        assertThat(saved.getTeacherScore()).isEqualTo(83.0);
+        assertThat(saved.getGradingCompleted()).isTrue();
+        assertThat(saved.getReportSectionsJson()).isEqualTo("{}");
+    }
+
+    private void writeResult(StudentExperimentProgress row, boolean grading) {
+        if (grading) {
+            row.setTeacherScore(83.0);
+            row.setTeacherScoreMax(100.0);
+            row.setGradingCompleted(true);
+        } else {
+            row.setSimulationScore(96);
+            row.setSimulationCompleted(true);
+        }
+        progress.saveAndFlush(row);
+    }
+
     @Test
-    void newtonPrelabDoesNotReleaseThePracticalTaskAndUntouchedSimulationCanBeRemoved() throws Exception {
+    void aScheduledSimulationIsLockedAndCanBeRemovedWhilePracticalIsOpen() throws Exception {
         User teacher = user("prelab-teacher", UserRole.TEACHER, "prelab-A");
         User student = user("prelab-student", UserRole.STUDENT, "prelab-A");
-        assign(teacher, List.of(student.getId()), List.of("newton_rings", "gamma"));
+        assign(teacher, List.of(student.getId()), List.of("newton_rings"));
+        call(teacher, post("/api/teacher/students/assignments/bulk"), Map.of("userIds", List.of(student.getId()),
+                "experimentCodes", List.of("gamma"), "className", teacher.getStudentClass(),
+                "startAt", java.time.LocalDateTime.now().plusDays(1)), 200);
         var prelab = new StudentExperimentProgress();
         prelab.setUserId(student.getId());
         prelab.setExperimentCode("newton_rings");
         prelab.setSimulationCompleted(true);
         progress.save(prelab);
-        var tasks = queue(student, "CURRENT", "QUEUED");
+        var tasks = taskStates(student, "CURRENT", "SCHEDULED");
         assertThat(tasks.at("/0/simulationCompleted").asBoolean()).isTrue();
         assertThat(tasks.at("/0/simulationOnly").asBoolean()).isFalse();
         call(student, post(ROOT + "newton_rings/physics-lab"), null, 400);
         call(student, post(GAMMA), null, 409);
         call(teacher, delete("/api/teacher/students/" + student.getId() + "/experiments/gamma"), null, 204);
         call(student, get(GAMMA), null, 403);
-        queue(student, "CURRENT");
+        taskStates(student, "CURRENT");
     }
 
     @Test
-    void simulationIsResumableAndOnlyAPassingSubmissionAdvancesTheQueue() throws Exception {
+    void openSimulationsAreIndependentAndOnlyPassingSubmissionsCompleteEachTask() throws Exception {
         User teacher = user("lab-teacher", UserRole.TEACHER, "lab-A");
         User student = user("lab-student", UserRole.STUDENT, "lab-A");
         call(student, post(GAMMA), null, 403);
         assign(teacher, List.of(student.getId()), List.of("gamma", "relativity", "newton_rings"));
-        var initial = queue(student, "CURRENT", "QUEUED", "QUEUED");
-        assertThat(initial.at("/0/simulationOnly").asBoolean()).isTrue();
+        var initial = taskStates(student, "CURRENT", "CURRENT", "CURRENT");
+        assertThat(initial.at("/0/simulationOnly").asBoolean(true)).isFalse();
+        assertThat(initial.at("/0/physicsLab").asBoolean()).isTrue();
+        assertThat(initial.at("/0/steps").findValuesAsText("key")).containsExactly("lab","data","report","recap");
         assertThat(initial.at("/0/simulationUrl").asText()).isEqualTo("/physics-lab/gamma/index.html");
         assertThat(initial.at("/0/simulationScore").isNull()).isTrue();
         assertThat(initial.at("/2/simulationOnly").asBoolean()).isFalse();
-        call(student, post(RELATIVITY), null, 409);
+        String relFirst = call(student, post(RELATIVITY), null, 200).get("id").asText();
         call(student, post(ROOT + "gamma/progress/simulation"), null, 409);
-        call(student, post(ROOT + "gamma/progress/pre-lab"), null, 409);
-        call(student, post("/api/sessions"), Map.of("experimentCode", "gamma", "studentName", "同学"), 409);
+        call(student, post(ROOT + "gamma/progress/pre-lab"), null, 200);
+        call(student, post("/api/sessions"), Map.of("experimentCode", "gamma", "studentName", "同学"), 200);
 
         var first = call(student, post(GAMMA), null, 200);
         assertThat(first.path("result").isNull()).isTrue();
@@ -97,7 +149,7 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         call(student, put(path), save(1, draft, true), 409);
         var active = call(student, put(path), save(1, draft, false), 200);
         assertThat(active.path("status").asText()).isEqualTo("ACTIVE");
-        assertThat(queue(student, "CURRENT", "QUEUED", "QUEUED").at("/0/latestSimulation/status").asText())
+        assertThat(taskStates(student, "CURRENT", "CURRENT", "CURRENT").at("/0/latestSimulation/status").asText())
                 .isEqualTo("ACTIVE");
         assertThat(call(student, put(path), save(1, draft, false), 200)).isEqualTo(active);
         assertThat(call(student, post(GAMMA), null, 200).path("id").asText()).isEqualTo(id);
@@ -109,7 +161,7 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         call(student, put(path), save(1, endedResult, false), 409);
         var ended = call(student, put(path), save(2, endedResult, false), 200);
         assertThat(ended.path("status").asText()).isEqualTo("ENDED");
-        var pending = queue(student, "CURRENT", "QUEUED", "QUEUED").at("/0/latestSimulation");
+        var pending = taskStates(student, "CURRENT", "CURRENT", "CURRENT").at("/0/latestSimulation");
         assertThat(pending.path("status").asText()).isEqualTo("ENDED");
         assertThat(pending.path("totalSteps").asInt()).isEqualTo(8);
         assertThat(ended.path("score").isNull()).isTrue();
@@ -130,7 +182,7 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         assertThat(failed.path("status").asText()).isEqualTo("SUBMITTED");
         assertThat(failed.get("score").asInt()).isLessThan(100);
         assertThat(failed.get("passed").asBoolean()).isFalse();
-        queue(student, "CURRENT", "QUEUED", "QUEUED");
+        taskStates(student, "CURRENT", "CURRENT", "CURRENT");
         assertThat(call(student, get(GAMMA), null, 200).path("active").isNull()).isTrue();
 
         String second = call(student, post(GAMMA), null, 200).get("id").asText();
@@ -139,34 +191,80 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         var ready = call(student, put(GAMMA + "/" + second), save(1, complete, false), 200);
         assertThat(ready.path("score").isNull()).isTrue();
         assertThat(ready.path("completedSteps").asInt()).isEqualTo(8);
-        queue(student, "CURRENT", "QUEUED", "QUEUED");
+        taskStates(student, "CURRENT", "CURRENT", "CURRENT");
         var submitted = call(student, put(GAMMA + "/" + second), save(2, complete, true), 200);
         assertThat(submitted.get("score").asInt()).isEqualTo(100);
         assertThat(submitted.get("passed").asBoolean()).isTrue();
         assertThat(submitted.get("rubric").size()).isEqualTo(8);
         assertThat(call(student, put(GAMMA + "/" + second), save(2, complete, true), 200)).isEqualTo(submitted);
         call(student, put(GAMMA + "/" + second), save(3, complete, true), 409);
-        var advanced = queue(student, "SIMULATION_PASSED", "CURRENT", "QUEUED");
+        var advanced = taskStates(student, "CURRENT", "CURRENT", "CURRENT");
         assertThat(advanced.at("/0/simulationCompleted").asBoolean()).isTrue();
         assertThat(advanced.at("/0/simulationPassed").asBoolean()).isTrue();
         assertThat(advanced.at("/0/labCompleted").asBoolean()).isFalse();
         var learning = call(student, get("/api/student/learning"), null, 200);
-        assertThat(learning.at("/summary/records/0/state").asText()).isEqualTo("SIMULATION_PASSED");
+        assertThat(learning.at("/summary/records/0/state").asText()).isEqualTo("CURRENT");
+        assertThat(learning.at("/summary/records/0/prepared").asBoolean()).isTrue();
+        assertThat(learning.at("/summary/records/0/simulationScore").asInt()).isEqualTo(100);
+        assertThat(learning.at("/summary/finishedCount").asInt(-1)).isZero();
         assertThat(learning.at("/summary/records/1/currentTask").asBoolean()).isTrue();
 
         String third = call(student, post(GAMMA), null, 200).get("id").asText();
         call(student, put(GAMMA + "/" + third), save(1, endWithoutMeasurements(fixture("gamma-start", third)), true), 200);
-        assertThat(queue(student, "SIMULATION_PASSED", "CURRENT", "QUEUED").at("/0/simulationScore").asInt()).isEqualTo(100);
+        assertThat(taskStates(student, "CURRENT", "CURRENT", "CURRENT").at("/0/simulationScore").asInt()).isEqualTo(100);
         var history = call(student, get(GAMMA), null, 200);
         assertThat(history.get("attempts").findValuesAsText("id")).containsExactly(third, second, id);
         assertThat(history.get("attempts").findValues("result")).isEmpty();
         String relId = call(student, post(RELATIVITY), null, 200).get("id").asText();
-        call(student, put(RELATIVITY + "/" + relId), save(1, fixture("relativity-pass", relId), true), 200);
-        queue(student, "SIMULATION_PASSED", "SIMULATION_PASSED", "CURRENT");
+        assertThat(relId).isEqualTo(relFirst);
+        var rel = fixture("relativity-pass", relId);
+        call(student, put(RELATIVITY + "/" + relId), save(1, rel, false), 200);
+        call(student, put(RELATIVITY + "/" + relId), save(2, rel, true), 200);
+        taskStates(student, "CURRENT", "CURRENT", "CURRENT");
         var summaries = call(teacher, get(TEACHER + "?experimentCode=gamma"), null, 200);
         assertThat(summaries.findValuesAsText("id")).containsExactly(third, second, id);
         assertThat(summaries.findValues("result")).isEmpty();
         assertThat(call(teacher, get(TEACHER + "/" + second), null, 200).path("result")).isEqualTo(complete);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"gamma", "relativity"})
+    void passedPrelabStillRequiresPracticalReportAndEvaluation(String code) throws Exception {
+        var teacher = user("flow-teacher-" + code, UserRole.TEACHER, "flow-" + code);
+        var student = user("flow-student-" + code, UserRole.STUDENT, "flow-" + code);
+        assign(teacher, List.of(student.getId()), List.of(code));
+        String path = ROOT + code;
+        String attemptsPath = path + "/physics-lab";
+        String id = call(student, post(attemptsPath), null, 200).get("id").asText();
+        var submission = call(student, put(attemptsPath + "/" + id), save(1, fixture(code + "-pass", id), true), 200);
+        assertThat(submission.get("passed").asBoolean()).isTrue();
+        var ready = taskStates(student, "CURRENT").get(0);
+        assertThat(ready.get("simulationPassed").asBoolean()).isTrue();
+        assertThat(ready.get("labCompleted").asBoolean()).isFalse();
+        assertThat(ready.get("reportCompleted").asBoolean()).isFalse();
+        call(student, post(path + "/progress/report"), Map.of("sections", Map.of("results", "预习不是实操")), 409);
+        var session = call(student, post("/api/sessions"), Map.of("experimentCode", code, "studentName", "实操同学"), 200);
+        long sid = session.get("id").asLong();
+        completeProcessFixture(sid);
+        call(student, post("/api/sessions/" + sid + "/finish"), null, 200);
+        taskStates(student, "REPORT_PENDING");
+        call(student, post(path + "/progress/report"), Map.of("sessionId",sid,"sections",Map.of("results","实操报告")), 200);
+        taskStates(student, "SUBMITTED");
+        call(teacher, patch("/api/teacher/reports/" + sid + "/grade"), Map.of("score", 83.0, "comment", "已核对实操"), 200);
+        var result = taskStates(student, "GRADED").get(0);
+        assertThat(result.get("teacherScore").asDouble()).isEqualTo(83.0);
+        assertThat(result.get("simulationScore").asInt()).isEqualTo(submission.get("score").asInt());
+        assertThat(result.at("/reportSections/results").asText()).isEqualTo("实操报告");
+        assertThat(call(student, get("/api/student/learning"), null, 200).at("/summary/records/0/state").asText()).isEqualTo("GRADED");
+        assertThat(call(student, get(attemptsPath), null, 200).at("/attempts/0/id").asText()).isEqualTo(id);
+        String token = jwt.generateToken(teacher.getId(), teacher.getUsername(), teacher.getRole());
+        byte[] xlsx = mvc.perform(get("/api/teacher/evaluation/exports/grades").param("experimentCode", code)
+                .header("Authorization","Bearer " + token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx))) {
+            assertThat(book.getSheet("实验评价").getRow(1).getCell(7).getNumericCellValue()).isEqualTo(83.0);
+            assertThat(book.getSheet("仿真预习成绩").getRow(1).getCell(5).getNumericCellValue()).isEqualTo(submission.get("score").asDouble());
+            assertThat(book.getSheet("预习历次记录").getRow(1).getCell(7).getStringCellValue()).isEqualTo("是");
+        }
     }
 
     @Test
@@ -213,10 +311,11 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
 
     private void assign(User teacher, List<Long> students, List<String> codes) throws Exception {
         call(teacher, post("/api/teacher/students/assignments/bulk"), Map.of("userIds", students,
-                "experimentCodes", codes, "className", teacher.getStudentClass(), "mode", "append"), 200);
+                "experimentCodes", codes, "className", teacher.getStudentClass(), "mode", "append",
+                "startAt", java.time.LocalDateTime.now().minusMinutes(1)), 200);
     }
 
-    private JsonNode queue(User student, String... expected) throws Exception {
+    private JsonNode taskStates(User student, String... expected) throws Exception {
         var items = call(student, get(ROOT + "progress"), null, 200);
         assertThat(items.findValuesAsText("taskState")).containsExactly(expected);
         return items;

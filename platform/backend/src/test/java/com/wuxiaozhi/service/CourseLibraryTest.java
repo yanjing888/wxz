@@ -21,16 +21,16 @@ class CourseLibraryTest {
         var published = catalog.listAll();
         assertThat(catalog.listAssigned(Set.of("sound_velocity", "linear_expansion", "general")))
                 .extracting(ExperimentConfig::getCode).containsExactlyInAnyOrder("sound_velocity", "linear_expansion");
-        assertThat(published.stream().filter(ExperimentConfig::simulationOnly))
+        assertThat(published.stream().filter(ExperimentConfig::hasPhysicsLab))
                 .extracting(ExperimentConfig::getCode).containsExactlyInAnyOrder("gamma", "relativity");
         var all = published.stream().filter(exp -> !exp.simulationOnly()).toList();
-        assertThat(all).hasSize(45);
+        assertThat(all).hasSize(47);
         assertThat(all).extracting(ExperimentConfig::getCode).doesNotHaveDuplicates()
                 .doesNotContain("general", "sound_velocity", "tensile_steel");
         assertThat(all).extracting(ExperimentConfig::getName).doesNotHaveDuplicates();
         assertThat(all.stream().collect(Collectors.groupingBy(ExperimentConfig::getCategory, Collectors.counting())))
                 .containsExactlyInAnyOrderEntriesOf(Map.of("optics", 14L, "electromagnetism", 14L,
-                        "thermal", 6L, "modern_physics", 7L, "electronics", 4L));
+                        "thermal", 6L, "modern_physics", 9L, "electronics", 4L));
         var validator = new DataValidationService();
         for (var exp : all) {
             String code = exp.getCode();
@@ -45,7 +45,10 @@ class CourseLibraryTest {
             if (exp.getReportGuidePath() != null) continue; // legacy markdown workflows
             assertThat(exp.getSteps().keySet()).as(code).containsExactly("1", "2", "3", "4", "5");
             assertThat(exp.getSteps().values().stream().mapToDouble(StepConfig::getAssessmentMaxScore).sum()).isEqualTo(100);
-            assertThat(exp.getSimulation()).as(code).isNull();
+            if (exp.hasPhysicsLab()) {
+                assertThat(exp.getSimulation().getUrl()).isEqualTo("/physics-lab/" + code + "/index.html");
+                assertThat(exp.getSimulation().isStandalone()).isFalse();
+            } else assertThat(exp.getSimulation()).as(code).isNull();
             assertThat(exp.getReportPath()).as(code).hasSizeGreaterThanOrEqualTo(2);
             assertThat(dataSteps).as(code).hasSize(3);
             for (var step : exp.getSteps().values()) {

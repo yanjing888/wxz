@@ -7,7 +7,7 @@
         <span>{{
           reportsOnly
             ? "实操结束后可离开实验室，在这里继续写作和提交报告。"
-            : "一次专注一个实验。已结束实验的报告可以稍后提交。"
+            : "已开放的实验可以独立开始。已结束实验的报告可以稍后提交。"
         }}</span>
       </div>
       <button
@@ -21,45 +21,27 @@
     <p v-if="tasks.error" class="task-error" role="alert">{{ tasks.error }}</p>
     <div v-else-if="!tasks.loaded" class="task-empty">正在加载实验安排…</div>
     <template v-else>
-      <section v-if="!reportsOnly" class="current-task">
-        <template v-if="tasks.current"
-          ><div class="current-label">
-            当前实验
-            <span>{{ tasks.current.className || "教学班待确认" }}</span>
+      <template v-if="!reportsOnly">
+        <section v-for="item in tasks.available" :key="item.experimentCode" class="current-task">
+          <div class="current-label">
+            已开放
+            <span>{{ item.className || "教学班待确认" }}</span>
           </div>
-          <h2>{{ tasks.current.experimentName }}</h2>
-          <p v-if="!tasks.current.simulationOnly">{{ currentHint }}</p>
-          <p v-if="tasks.current.instructions" class="teacher-note">
-            <b>本班要求</b>{{ tasks.current.instructions }}
+          <h2>{{ item.experimentName }}</h2>
+          <p v-if="item.instructions" class="teacher-note">
+            <b>本班要求</b>{{ item.instructions }}
           </p>
           <div class="current-footer">
             <span>{{
-              tasks.current.simulationOnly
-                ? "独立仿真"
-                : tasks.current.reportDueAt
-                ? "报告截止：" + time(tasks.current.reportDueAt)
+              item.reportDueAt
+                ? "报告截止：" + time(item.reportDueAt)
                 : "教师未设置报告截止时间"
             }}</span
-            ><router-link class="task-primary" :to="currentRoute">{{
-              tasks.current.simulationOnly
-                ? "进入仿真"
-                : tasks.current.activeSessionId
-                  ? "继续实验"
-                  : "进入实验台"
-            }}</router-link>
-          </div></template
-        >
-        <template v-else
-          ><h2>当前没有待进行的实验</h2>
-          <p>
-            {{
-              tasks.pendingReports.length
-                ? "实操已完成，下面还有待提交的实验报告。"
-                : "教师分配实验后会显示在这里。"
-            }}
-          </p></template
-        >
-      </section>
+            ><router-link class="task-primary" :to="experimentAction(item).to">{{ experimentAction(item).label }}</router-link>
+          </div>
+        </section>
+        <p v-if="!tasks.available.length" class="task-empty">当前没有可开始的实验。</p>
+      </template>
       <section class="task-section">
         <div class="section-heading">
           <h2>
@@ -140,17 +122,17 @@
         </div>
         <ListPagination v-model:page="taskPage" v-model:page-size="taskSize" :total="taskTotal" />
       </section>
-      <section v-if="!reportsOnly && queued.length" class="task-section">
+      <section v-if="!reportsOnly && scheduled.length" class="task-section">
         <div class="section-heading">
           <h2>
-            后续实验 <small>{{ queued.length }}</small>
+            待开放实验 <small>{{ scheduled.length }}</small>
           </h2>
-          <span>完成当前实验后依次开放</span>
+          <span>按计划时间或由教师手动开放</span>
         </div>
         <ol class="queued-list">
           <li v-for="item in queueItems" :key="item.experimentCode">
             <span>{{ item.experimentName }}</span
-            ><span>{{ item.className || "未分班" }} · 等待当前实验完成</span>
+            ><span>{{ item.className || "未分班" }} · {{ item.startAt ? time(item.startAt) + ' 开放' : '待教师开放' }}</span>
           </li>
         </ol>
         <ListPagination v-model:page="queuePage" v-model:page-size="queueSize" :total="queueTotal" />
@@ -166,6 +148,7 @@ import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { ref } from "vue";
 import { useTaskStore } from "../stores/tasks";
+import { experimentAction } from "../utils/experimentOverview";
 const route = useRoute(),
   tasks = useTaskStore(),
   reportFilter = ref("pending");
@@ -181,19 +164,7 @@ const rows = computed(() =>
       )
     : tasks.pendingReports,
 );
-const queued = computed(() => tasks.queued);
-const currentRoute = computed(() =>
-  tasks.current?.simulationOnly
-    ? { name: "physics-lab", params: { code: tasks.current.experimentCode } }
-    : { name: "lab", query: { exp: tasks.current?.experimentCode } },
-);
-const currentHint = computed(() =>
-  tasks.current?.simulationOnly
-    ? "进入仿真，完成测量并提交实验记录。"
-    : tasks.current?.activeSessionId
-      ? "你已经开始本次实操，可继续完成并保存数据。"
-      : "可直接进入实验台，也可以先进行仿真预习。",
-);
+const scheduled = computed(() => tasks.scheduled);
 const time = (value) =>
   new Date(value).toLocaleString("zh-CN", {
     month: "2-digit",
@@ -212,7 +183,7 @@ async function load() {
 }
 onMounted(load);
 const { page: taskPage, pageSize: taskSize, total: taskTotal, items: taskItems } = usePagination(rows, [reportsOnly])
-const { page: queuePage, pageSize: queueSize, total: queueTotal, items: queueItems } = usePagination(queued, [])
+const { page: queuePage, pageSize: queueSize, total: queueTotal, items: queueItems } = usePagination(scheduled, [])
 </script>
 <style scoped>
 .task-center {

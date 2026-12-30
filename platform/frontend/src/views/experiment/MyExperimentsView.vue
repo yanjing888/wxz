@@ -20,29 +20,31 @@
           <li v-for="item in visible" :key="item.experimentCode" class="experiment-card" :class="{ 'is-current': experimentState(item) === 'current' }">
             <div class="card-top"><span class="state" :class="`state-${experimentState(item)}`">{{ stateLabel(item) }}</span><span class="class-name">{{ item.className || '未标注教学班' }}</span></div>
             <h2>{{ item.experimentName }}</h2>
-            <div v-if="item.simulationOnly" class="simulation-score">
-              <span>仿真成绩</span>
-              <span v-if="item.simulationScore != null"><strong>{{ item.simulationScore }}</strong> 分</span>
-              <span v-else>—</span>
-            </div>
-            <p v-else class="card-description">{{ description(item) }}</p>
-            <ol v-if="!item.simulationOnly" class="milestones" aria-label="实验进度">
-              <li :class="{ complete: item.preLabCompleted || item.simulationCompleted }">预习</li>
+            <p class="card-description">{{ description(item) }}</p>
+            <ol class="milestones" aria-label="实验进度">
+              <li :class="{ complete: item.physicsLab || item.simulationUrl ? item.simulationCompleted : item.preLabCompleted }">{{ item.physicsLab || item.simulationUrl ? '仿真预习' : '预习' }}</li>
               <li :class="{ complete: item.labCompleted, active: item.currentTask }">实操</li>
               <li :class="{ complete: item.reportCompleted }">报告</li><li :class="{ complete: item.gradingCompleted }">评价</li>
             </ol>
-            <p v-if="!item.simulationOnly && item.reportDueAt" class="due">报告截止：{{ dateText(item.reportDueAt) }}</p>
+            <p v-if="item.physicsLab && (item.latestSimulation || item.simulationScore != null)" class="preparation-summary">
+              <span v-if="item.simulationScore != null">预习成绩 <strong>{{ item.simulationScore }}</strong> 分 · {{ item.simulationPassed ? '已通过' : '未通过' }}</span>
+              <span v-if="item.latestSimulation && item.latestSimulation.status !== 'SUBMITTED'">
+                第 {{ item.latestSimulation.attemptNo }} 次预习{{ item.latestSimulation.status === 'ENDED' ? '待提交' : '进行中' }}
+                · 必做项 {{ item.latestSimulation.completedSteps }}/{{ item.latestSimulation.totalSteps }}
+              </span>
+            </p>
+            <p v-if="item.startAt" class="start-time">
+              {{ experimentState(item) === 'scheduled' ? '计划开放' : '开放时间' }}
+              <time :datetime="item.startAt">{{ dateText(item.startAt) }}</time>
+            </p>
+            <p v-if="item.reportDueAt" class="due">报告截止：{{ dateText(item.reportDueAt) }}</p>
             <details v-if="item.instructions" class="instructions"><summary>老师的补充要求</summary><p>{{ item.instructions }}</p></details>
             <div class="card-footer">
-              <span v-if="item.latestSimulation" class="simulation-type">
-                第 {{ item.latestSimulation.attemptNo }} 次 · 必做项 {{ item.latestSimulation.completedSteps }}/{{ item.latestSimulation.totalSteps }}
-              </span>
-              <span v-else-if="item.simulationOnly" class="simulation-type">独立仿真</span>
-              <span v-else-if="item.gradingCompleted" class="footer-hint">报告成绩 <strong>{{ item.teacherScore ?? '—' }}</strong></span>
-              <router-link v-else-if="item.currentTask && item.simulationUrl" :to="{ name: 'prep-simulation', params: { code: item.experimentCode } }" class="card-action">仿真预习</router-link>
-              <span v-else class="footer-hint">{{ item.currentTask ? '当前可以开展' : item.labCompleted ? '实操已结束' : '完成前序实验后开放' }}</span>
+              <router-link v-if="preparationAction(item)" :to="preparationAction(item).to" class="card-action">{{ preparationAction(item).label }}</router-link>
+              <span v-if="item.gradingCompleted" class="footer-hint">报告成绩 <strong>{{ item.teacherScore ?? '—' }}</strong></span>
+              <span v-else-if="!preparationAction(item)" class="footer-hint">{{ item.labCompleted ? '实操已结束' : item.startAt ? '教师可提前开放' : '未设置开放时间' }}</span>
               <router-link v-if="experimentAction(item)" :to="experimentAction(item).to" class="card-action" :class="{ primary: item.currentTask }">{{ experimentAction(item).label }} <span aria-hidden="true">→</span></router-link>
-              <button v-else type="button" class="waiting" disabled>等待开始</button>
+              <button v-else type="button" class="waiting" disabled>{{ item.startAt ? '待开放' : '待教师开放' }}</button>
             </div>
           </li>
         </ul>
@@ -52,11 +54,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useTaskStore } from '../../stores/tasks'
-import { EXPERIMENT_FILTERS, experimentState, experimentAction, orderedExperiments } from '../../utils/experimentOverview'
+import { EXPERIMENT_FILTERS, experimentState, experimentAction, preparationAction, orderedExperiments } from '../../utils/experimentOverview'
 const tasks = useTaskStore()
 const selected = ref('all'), search = ref('')
+// 等待中的实验开放后仍然留在视野内，避免学生看到列表突然变空。
+watch(() => tasks.items, (next, previous) => {
+  if (selected.value !== 'scheduled') return
+  const waiting = new Set(previous.filter(item => experimentState(item) === 'scheduled').map(item => item.experimentCode))
+  if (next.some(item => item.currentTask && waiting.has(item.experimentCode))) selected.value = 'current'
+})
 const counts = computed(() => {
   const result = Object.fromEntries(EXPERIMENT_FILTERS.map(f => [f.key, 0]))
   result.all = tasks.items.length
@@ -67,29 +75,28 @@ const visible = computed(() => orderedExperiments(tasks.items).filter(item =>
   (selected.value === 'all' || selected.value === experimentState(item)) && item.experimentName.includes(search.value.trim())))
 function stateLabel(item) {
   const state = experimentState(item)
-  if (item.latestSimulation?.status === 'ENDED') return '待提交'
-  if (item.latestSimulation?.status === 'ACTIVE') return item.simulationPassed ? '重做中' : '进行中'
-  if (item.simulationOnly && state !== 'queued') return item.simulationPassed ? '已通过' : item.simulationScore != null ? '未通过' : '当前实验'
-  if (state === 'current') return item.activeSessionId ? '正在进行' : '当前待开始'
+  if (state === 'scheduled') return item.startAt ? '待开放' : '待教师开放'
+  if (state === 'current') return item.activeSessionId ? '正在进行' : '已开放'
   return EXPERIMENT_FILTERS.find(f => f.key === state).label
 }
 function description(item) {
   const state = experimentState(item)
-  if (state === 'current') return item.activeSessionId ? '继续上次的实验操作，按步骤记录数据并提交检查。' : '已轮到这个实验，可以进入实验台开始操作。'
-  return { queued: '已分配到你的任务列表，等待前序实验完成。', report: '实操已结束，请整理数据并完成实验报告。', submitted: '报告已提交，等待老师批阅与反馈。', done: '报告已批阅，可以查看成绩、评语与实验记录。' }[state]
+  if (state === 'current') return item.activeSessionId ? '继续上次的实验操作，按步骤记录数据并提交检查。' : '进入实验台，按步骤完成操作并记录实验数据。'
+  return { scheduled: item.startAt ? '到达计划时间后自动开放。' : '老师开放后即可进入实验台。', report: '实操已结束，请整理数据并完成实验报告。', submitted: '报告已提交，等待老师批阅与反馈。', done: '报告已批阅，可以查看成绩、评语与实验记录。' }[state]
 }
 function dateText(value) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+  return value ? value.replace('T', ' ').slice(0, 16) : '—'
 }
 async function load() { try { await tasks.load() } catch { /* Store exposes retryable errors. */ } }
 onMounted(load)
 </script>
 
 <style scoped>
-.simulation-type, .simulation-score { color:var(--text-muted); font-size:13px; }
-.simulation-score { display:flex; justify-content:space-between; align-items:center; margin:16px 0; min-height:36px; font-variant-numeric:tabular-nums; }
-.simulation-score strong { font-size:24px; font-weight:600; color:var(--text-strong); }
+.start-time { display:flex; flex-wrap:wrap; gap:5px; font-size:12px; color:#516380; margin-bottom:10px; font-variant-numeric:tabular-nums; }
+.start-time time { white-space:nowrap; font-weight:600; }
+.state-scheduled { background:#fff4df; color:#925514; }
+.experiment-card .card-footer { flex-wrap:wrap; }
+.preparation-summary { display:grid; gap:4px; margin-bottom:10px; color:#516380; font-size:12px; font-variant-numeric:tabular-nums; }
 .overview { flex:1; min-height:0; overflow-y:auto; background:#f5f7fb; color:#17243b; }
 .overview-inner { width:100%; max-width:1320px; margin:0 auto; padding:32px 32px 48px; }
 .toolbar { margin-top:0; margin-bottom:22px; }

@@ -1,5 +1,7 @@
 import { defineStore } from "pinia";
 import { studentExperimentApi } from "../api";
+import { lastExperiment } from "../utils/experimentFlow";
+import { isScheduled } from "../utils/prepSimulation";
 let pending = null;
 export const useTaskStore = defineStore("tasks", {
   state: () => ({
@@ -10,15 +12,18 @@ export const useTaskStore = defineStore("tasks", {
     owner: "",
   }),
   getters: {
-    current: (s) =>
-      s.items.find((x) => x.currentTask) ||
-      (s.items.some((x) => "currentTask" in x)
-        ? null
-        : s.items.find((x) => !x.labCompleted && !(x.simulationOnly && x.simulationPassed))),
+    available: (s) => s.items.filter((item) => item.currentTask),
+    // 只用于导航默认值，所有已开放的未完成实验都可独立进入。
+    current() {
+      const last = lastExperiment();
+      return this.available.find((item) => item.experimentCode === last) ||
+        this.available.find((item) => item.activeSessionId || item.latestSimulation?.status === "ACTIVE") ||
+        this.available[0] || null;
+    },
     pendingReports: (s) =>
-      s.items.filter((x) => !x.simulationOnly && x.labCompleted && !x.reportCompleted),
-    reports: (s) => s.items.filter((x) => !x.simulationOnly && x.labCompleted),
-    queued: (s) => s.items.filter((x) => !x.labCompleted && !x.currentTask && !(x.simulationOnly && x.simulationPassed)),
+      s.items.filter((x) => x.labCompleted && !x.reportCompleted),
+    reports: (s) => s.items.filter((x) => x.labCompleted),
+    scheduled: (s) => s.items.filter(isScheduled),
   },
   actions: {
     async load() {

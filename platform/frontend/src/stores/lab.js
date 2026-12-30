@@ -56,14 +56,16 @@ const WELCOME_MESSAGE = `<div class="welcome-guide">
   <p class="welcome-guide-hello">你好，我是你的实验台助教。</p>
   <p class="welcome-guide-title">卡住就直接问我，或拍一张现场照片——不用先选工具。</p>
   <div class="welcome-guide-row"><strong>操作</strong><span>描述现象或拍照，我告诉你下一步怎么做。</span></div>
-  <div class="welcome-guide-row"><strong>读数</strong><span>左侧可「拍照获取读数」，确认后再记入。</span></div>
-  <div class="welcome-guide-row"><strong>数据</strong><span>左侧「检查读数」会把刻度记录发给 AI 核对；「保存为实验数据」才进报告。</span></div>
+  <div class="welcome-guide-row"><strong>采集</strong><span>在已开放仪器拍照的步骤，点击左侧「数据采集」可拍摄仪器画面。</span></div>
+  <div class="welcome-guide-row"><strong>记录</strong><span>在「步骤检查」提交图片、表格和说明后，到「我的数据」按步骤查看。</span></div>
   <p class="welcome-guide-foot">你也可以点上方推荐问题开始。</p>
 </div>`
 
 const DIFY_STATUS_UNAVAILABLE_INTERVAL = 2 * 60 * 1000
 const DIFY_STATUS_AVAILABLE_INTERVAL = 5 * 60 * 1000
 const DIFY_STATUS_CRITICAL_STALE_MS = 60 * 1000
+// 快速跨实验导航时，后一次进入必须等前一次的会话恢复或创建结束。
+let labEntry = Promise.resolve()
 
 function welcomeChatMessage() {
   return { role: 'ai', text: WELCOME_MESSAGE, localWelcome: true, ts: 0 }
@@ -323,16 +325,18 @@ export const useLabStore = defineStore('lab', {
       this.experiment = data
     },
     async loadSessionHistory(experimentCode = '') {
+      const session = this.session?.id
       this.sessionHistoryLoading = true
       try {
         const params = experimentCode ? { experimentCode } : {}
         const { data } = await sessionApi.list(params)
+        if (session !== this.session?.id || (experimentCode && this.experiment?.code !== experimentCode)) return []
         this.sessionHistory = data || []
         this.updateCurrentSessionHistoryTitle()
         await this.hydrateMissingHistoryTitles()
         return this.sessionHistory
       } finally {
-        this.sessionHistoryLoading = false
+        if (session === this.session?.id) this.sessionHistoryLoading = false
       }
     },
     async loadLabProgress(experimentCode = '') {
@@ -542,33 +546,35 @@ export const useLabStore = defineStore('lab', {
       this.envHint = '智能安全巡检服务不可用'
       this.envSuggestion = ''
     },
-    async switchExperiment(experimentCode) {
-      const code = (experimentCode || '').trim()
-      if (!code || code === this.experiment?.code) return false
-
-      this.switchingExperiment = true
-      this.stopEnvTimer()
-      try {
-        localStorage.setItem('wxz_exp', code)
-        const name = localStorage.getItem('wxz_displayName') || this.session?.studentName || '学生'
-        await this.loadExperiment(code)
-        await this.loadLabProgress(code)
-        const restored = await this.restoreSessionForExperiment(code)
-        if (!restored && !this.labCompleted) {
-          await this.startSession(code, name, '')
-        } else if (!restored) {
+    async switchExperiment(code, { progress, isCurrent, restart, studentName, studentClass }) {
+      const enter = labEntry.then(async () => {
+        if (!isCurrent()) return
+        this.switchingExperiment = true
+        this.stopEnvTimer()
+        try {
+          if (!progress || progress.experimentCode !== code) throw new Error('实验进度与所选实验不一致')
           this.resetLabUi()
           this.session = null
-          this.messages = [welcomeChatMessage()]
-          await this.loadSessionHistory(code)
+          this.sessionHistory = []
+          this.activeStep = 1
+          this.labCompleted = !!(progress.labCompleted || progress.finishedSessionId)
+          this.finishedSessionId = progress.finishedSessionId || null
+          await this.loadExperiment(code)
+          if (!isCurrent()) return
+          localStorage.setItem('wxz_exp', code)
+          const restored = await this.restoreSessionForExperiment(code, { forceNew: restart && !this.labCompleted })
+          if (restored || !isCurrent()) return
+          if (!this.labCompleted) await this.startSession(code, studentName, studentClass)
+          else {
+            this.messages = [welcomeChatMessage()]
+            await this.loadSessionHistory(code)
+          }
+        } finally {
+          this.switchingExperiment = false
         }
-        if (!this.labCompleted) this.startEnvTimer()
-        return true
-      } catch (e) {
-        throw e
-      } finally {
-        this.switchingExperiment = false
-      }
+      })
+      labEntry = enter.catch(() => {})
+      return enter
     },
     async startSession(experimentCode, studentName, studentClass = '') {
       if (await this.loadLabProgress(experimentCode)) {
@@ -580,7 +586,6 @@ export const useLabStore = defineStore('lab', {
       this.activeStep = data.activeStep || 1
       this.resetLabUi()
       persistStoredSessionId(this.session)
-      await this.loadSessionData()
       this.messages = [welcomeChatMessage()]
       if (this.useDeviceData) {
         await this.prepareDeviceStep()
@@ -595,18 +600,12 @@ export const useLabStore = defineStore('lab', {
         : (await sessionApi.get(sessionOrId)).data
       if (!session?.id) return false
 
-      if (session.experimentCode && session.experimentCode !== this.experiment?.code) {
-        await this.loadExperiment(session.experimentCode)
-        localStorage.setItem('wxz_exp', session.experimentCode)
-      }
-
-      if (session.historyArchived) return false
+      if (session.experimentCode !== this.experiment?.code || session.historyArchived) return false
 
       this.resetLabUi()
       this.session = session
       this.activeStep = session.activeStep || 1
       persistStoredSessionId(this.session)
-      await this.loadSessionData()
       await this.loadMessages()
       if (this.useDeviceData && session.status === 'ACTIVE') {
         await this.prepareDeviceStep()

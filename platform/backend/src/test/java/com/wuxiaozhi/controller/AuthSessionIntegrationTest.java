@@ -370,7 +370,7 @@ class AuthSessionIntegrationTest extends MySqlIntegrationTestSupport {
 
     private void assignExperiments(Long userId, String... experimentCodes) {
         for (String code : experimentCodes) {
-            StudentExperimentAssignment assignment = new StudentExperimentAssignment();
+            StudentExperimentAssignment assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1));
             assignment.setUserId(userId);
             assignment.setExperimentCode(code);
             assignment.setAssignedByUserId(userId);
