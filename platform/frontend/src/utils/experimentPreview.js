@@ -19,8 +19,8 @@ const simulationStages = {
   ]
 }
 
-function simulationFlow(item) {
-  const { guideSteps = [], rubric = [] } = item.simulation
+export function simulationFlow(item) {
+  const { guideSteps = [], rubric = [] } = item.simulation || {}
   const stages = simulationStages[item.code] || []
   const remaining = new Map(rubric.map(rule => [rule.label, rule]))
   const rows = guideSteps.map((step, index) => {
@@ -42,7 +42,6 @@ function simulationFlow(item) {
 }
 
 export function experimentFlow(item) {
-  if (item.simulation?.standalone) return simulationFlow(item)
   const rows = Object.entries(item.steps || {}).map(([id, step]) => {
     const reading = step.dataSource === 'device' || !!step.dataFields?.length
     const data = step.dataSource === 'device' ? '仪器采集' : step.dataSource === 'image' ? '图像读数' : '手动记录'

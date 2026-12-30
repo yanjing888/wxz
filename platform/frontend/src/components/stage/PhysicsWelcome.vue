@@ -37,9 +37,9 @@ import { computed } from 'vue'
 const props = defineProps({ expertName: String, disabled: Boolean, experimentName: String, stepId: Number,
   stepTitle: String, collection: Object, simulation: Boolean })
 const collectionHint = computed(() => {
-  if (props.collection.ccdCapture) return '可拍摄仪器图像 · 读数由你核对后填写'
+  if (props.collection.ccdCapture) return '可拍摄仪器图像 · 在“步骤检查”提交材料'
   if (props.collection.simulatedDevice) return '仅供模拟练习'
-  return props.collection.manualEntry ? '手工录入 · 由你决定是否分享已保存的读数' : '本步无需录入读数'
+  return props.collection.manualEntry ? '可在“步骤检查”的表格中手工录入数据' : '在“步骤检查”查看本步要求'
 })
 defineEmits(['choose'])
 

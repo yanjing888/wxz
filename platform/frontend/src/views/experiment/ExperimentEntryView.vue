@@ -43,7 +43,8 @@ async function resolveEntry() {
     syncSubmittedReportDrafts()
 
     const remembered = lastExperiment()
-    const row = rows.find((r) => r.experimentCode === remembered) || rows[0]
+    const row = rows.find((r) => r.currentTask && r.experimentCode === remembered) || rows.find(r => r.currentTask)
+    if (!row) return router.replace({ name: 'experiments' })
     const code = row.experimentCode
 
     const simBlock = labEntryBlockedRoute(row, code)

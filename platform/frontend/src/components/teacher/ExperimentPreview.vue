@@ -6,15 +6,13 @@
       <span v-if="simulation" class="simulation">{{ simulation }}</span>
       <div class="actions">
         <button type="button" :disabled="loading" @click="$emit('open', false)">查看详情</button>
-        <template v-if="item.simulation?.standalone">
+        <template v-if="item.simulation?.url">
           <button type="button" :disabled="loading" @click="$emit('simulation', 'report')">查看成绩</button>
           <button type="button" :disabled="loading" @click="$emit('simulation', 'students')">分配实验</button>
         </template>
-        <template v-else>
-          <button type="button" :disabled="loading" @click="$emit('open', true)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L21 6a1.4 1.4 0 0 0 0-2l-1-1a1.4 1.4 0 0 0-2 0L5 16z"/></svg>编辑实验
-          </button>
-        </template>
+        <button type="button" :disabled="loading" @click="$emit('open', true)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L21 6a1.4 1.4 0 0 0 0-2l-1-1a1.4 1.4 0 0 0-2 0L5 16z"/></svg>编辑实验
+        </button>
       </div>
     </header>
     <div class="body">
@@ -33,7 +31,7 @@
         <div><dt>教师评分</dt><dd>{{ reviewCount }} <small>步</small></dd></div>
       </dl>
       <section class="flow">
-        <header><h3>实验流程</h3><span>采集与提交</span><span>过程分值</span></header>
+        <header><h3>实操步骤</h3><span>采集与提交</span><span>过程分值</span></header>
         <details v-for="step in steps" :key="step.id">
           <summary>
             <span class="step"><span class="number">{{ step.id }}</span>{{ step.title }}</span>
@@ -46,11 +44,6 @@
           </summary>
           <div class="instructions">
             <p v-if="step.desc">{{ step.desc }}</p>
-            <p v-if="step.record"><strong>记录与检查</strong>{{ step.record }}</p>
-            <p v-for="rule in step.rules" :key="rule.label" class="criterion">
-              <strong>{{ rule.label }}</strong>{{ rule.maxPoints }} 分
-              <span v-if="rule.qualityLabel">（其中 {{ rule.qualityPoints }} 分要求{{ rule.qualityLabel }}）</span>
-            </p>
             <p v-if="step.dataFields?.length"><strong>读数字段</strong>{{ step.dataFields.map(fieldLabel).join('、') }}</p>
             <p v-if="step.assessmentCriteria?.length"><strong>评分要点</strong>{{ step.assessmentCriteria.join('、') }}</p>
             <p v-if="step.assessmentBlocking">本步需教师通过后才能继续。</p>
@@ -58,20 +51,37 @@
           </div>
         </details>
       </section>
-      <template v-if="item.simulation?.standalone">
-        <p v-for="rule in flow.extraRules" :key="rule.label">{{ rule.label }}（{{ rule.maxPoints }} 分）</p>
+      <section v-if="preparation.rows.length" class="flow">
+        <header><h3>仿真预习</h3><span>记录与检查</span><span>预习分值</span></header>
+        <details v-for="stage in preparation.rows" :key="stage.id">
+          <summary>
+            <span class="step"><span class="number">{{ stage.id }}</span>{{ stage.title }}</span>
+            <span class="requirements">{{ stage.submission }}</span>
+            <span class="score">{{ stage.points == null ? stage.scoreNote : stage.points + ' 分' }}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="instructions">
+            <p>{{ stage.desc }}</p>
+            <p><strong>记录与检查</strong>{{ stage.record }}</p>
+            <p v-for="rule in stage.rules" :key="rule.label" class="criterion">
+              <strong>{{ rule.label }}</strong>{{ rule.maxPoints }} 分
+              <span v-if="rule.qualityLabel">（其中 {{ rule.qualityPoints }} 分要求{{ rule.qualityLabel }}）</span>
+            </p>
+          </div>
+        </details>
+        <p v-for="rule in preparation.extraRules" :key="rule.label">{{ rule.label }}（{{ rule.maxPoints }} 分）</p>
         <p class="note">
-          <template v-if="rubric.length">系统按 {{ rubric.length }} 个必做项评分，满分 {{ rubricTotal }} 分。</template>
-          学生完成全部必做项并提交后才能通过，无需另交实验报告。
+          <template v-if="rubric.length">仿真预习有 {{ rubric.length }} 个必做项，满分 {{ rubricTotal }} 分。</template>
+          预习单独记录成绩。学生需完成实操并提交实验报告，教师根据实验过程和报告进行评价。
         </p>
-      </template>
+      </section>
     </div>
   </article>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { experimentFlow } from '../../utils/experimentPreview'
+import { experimentFlow, simulationFlow } from '../../utils/experimentPreview'
 import { categoryLabel } from '../../utils/experimentCategories'
 
 const props = defineProps({ item: { type: Object, required: true }, loading: Boolean })
@@ -82,11 +92,11 @@ const preview = computed(() => ({
 })[props.item.code])
 const simulation = computed(() => {
   const sim = props.item.simulation
-  if (sim?.standalone) return '仿真实验'
-  if (sim?.url?.trim()) return sim.required ? '仿真预习必修' : '仿真预习选修'
+  if (sim?.url?.trim()) return '含仿真预习'
   return ''
 })
 const flow = computed(() => experimentFlow(props.item))
+const preparation = computed(() => simulationFlow(props.item))
 const steps = computed(() => flow.value.rows)
 const rubric = computed(() => props.item.simulation?.rubric || [])
 const rubricTotal = computed(() => rubric.value.reduce((sum, rule) => sum + rule.maxPoints, 0))

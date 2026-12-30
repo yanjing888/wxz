@@ -81,7 +81,7 @@ class ProcessAssessmentIntegrationTest extends MySqlIntegrationTestSupport {
         User teacher = user("image-teacher", "TEACHER", "图片测试班");
         User pupil = user("image-student", "STUDENT", "图片测试班");
         User outsider = user("image-other-student", "STUDENT", "其他班");
-        var assignment = new StudentExperimentAssignment(); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
+        var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
         assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName("图片测试班"); assignments.save(assignment);
         String student = token(pupil), staff = token(teacher), otherStudent = token(outsider);
         long id = call("POST", "/api/sessions", student, Map.of("experimentCode", "newton_rings", "studentName", "图片测试学生"), 200).get("id").asLong();
@@ -132,7 +132,7 @@ class ProcessAssessmentIntegrationTest extends MySqlIntegrationTestSupport {
     @Test void imagesAloneAllowProgressAndFinishingButMissingImagesAreRejected() throws Exception {
         User teacher = user("optional-table-teacher", "TEACHER", "选填测试班");
         User pupil = user("optional-table-student", "STUDENT", "选填测试班");
-        var assignment = new StudentExperimentAssignment(); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
+        var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
         assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName("选填测试班"); assignments.save(assignment);
         String student = token(pupil);
         long id = call("POST", "/api/sessions", student, Map.of("experimentCode", "newton_rings", "studentName", "选填测试学生"), 200).get("id").asLong();
@@ -151,7 +151,7 @@ class ProcessAssessmentIntegrationTest extends MySqlIntegrationTestSupport {
         User otherTeacher = user("process-outsider-teacher", "TEACHER", "实验二班");
         User pupil = user("process-student", "STUDENT", "实验一班");
         User outsider = user("process-other-student", "STUDENT", "实验二班");
-        var assignment = new StudentExperimentAssignment(); assignment.setUserId(pupil.getId());
+        var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId());
         assignment.setExperimentCode("newton_rings"); assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName("实验一班"); assignments.save(assignment);
         String student = token(pupil), staff = token(teacher), otherStaff = token(otherTeacher), otherStudent = token(outsider);
         long id = call("POST", "/api/sessions", student, Map.of("experimentCode", "newton_rings", "studentName", "过程测试学生"), 200).get("id").asLong();

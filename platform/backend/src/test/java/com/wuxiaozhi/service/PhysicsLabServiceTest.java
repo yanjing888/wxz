@@ -47,6 +47,7 @@ class PhysicsLabServiceTest {
         var users = mock(UserRepository.class);
         when(users.lockById(1L)).thenReturn(Optional.of(new User()));
         var assignment = new StudentExperimentAssignment();
+        assignment.setWaitForTeacher(null); // Legacy assignment with an existing ended attempt.
         assignment.setId(2L);
         assignment.setExperimentCode("gamma");
         var assignments = mock(StudentExperimentAssignmentRepository.class);
@@ -54,7 +55,7 @@ class PhysicsLabServiceTest {
         var attempts = mock(PhysicsLabAttemptRepository.class);
         when(attempts.findByIdAndAssignmentId(id, 2L)).thenReturn(Optional.of(row));
         var config = mock(ExperimentConfig.class);
-        when(config.simulationOnly()).thenReturn(true);
+        when(config.hasPhysicsLab()).thenReturn(true);
         var experiments = mock(ExperimentConfigService.class);
         when(experiments.getByCode("gamma")).thenReturn(config);
         var service = new PhysicsLabService(users, assignments, mock(StudentExperimentProgressRepository.class),

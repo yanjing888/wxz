@@ -30,10 +30,9 @@ public class SimulationResultService {
     public ObjectNode save(Long userId, String code, JsonNode input) {
         if (!OpticsPreparation.supports(code)) throw bad("该实验暂不支持仿真结果同步");
         users.lockById(userId).orElseThrow(() -> bad("用户不存在"));
-        access.requireAssignedIfStudent(userId, code);
+        access.requireCurrentIfStudent(userId, code);
         boolean optics = input != null && input.path("version").asInt()==4;
         if (!optics && !"newton_rings".equals(code)) throw bad("请使用新版仿真");
-        if (optics) access.requireCurrentIfStudent(userId, code);
         ObjectNode result = optics ? OpticsPreparation.grade(code, input, mapper) : normalize(input);
         var p = progress.findByUserIdAndExperimentCode(userId, code).orElseGet(() -> {
             var value = new StudentExperimentProgress(); value.setUserId(userId); value.setExperimentCode(code); return value;

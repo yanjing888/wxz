@@ -7,6 +7,8 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
+// 仿真重做和报告批阅可能并发提交，仅写入当前事务更改的字段。
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "student_experiment_progress",
         uniqueConstraints = @UniqueConstraint(columnNames = {"userId", "experimentCode"}))
 @Getter
@@ -30,10 +32,10 @@ public class StudentExperimentProgress {
     @Column(nullable = false)
     private boolean simulationCompleted;
 
-    /** 独立仿真优先取已通过的最高分；未提交时为空。 */
+    /** 三维仿真预习优先取已通过的最高分；未提交时为空。 */
     private Integer simulationScore;
 
-    public boolean standalonePassed() {
+    public boolean physicsPrelabPassed() {
         return simulationCompleted && simulationScore != null;
     }
 

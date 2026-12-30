@@ -15,8 +15,11 @@ public class ExperimentProgressDto {
     private String instructions;
     private java.time.LocalDateTime reportDueAt;
     private java.time.LocalDateTime assignedAt;
+    private java.time.LocalDateTime startAt;
+    private java.time.LocalDateTime serverTime;
+    /** 本实验已开放且尚未完成，同一学生可同时拥有多个可进入的实验。 */
     private boolean currentTask;
-    /** CURRENT | QUEUED | REPORT_PENDING | SUBMITTED | GRADED | SIMULATION_PASSED */
+    /** CURRENT | SCHEDULED | REPORT_PENDING | SUBMITTED | GRADED */
     private String taskState;
     private Double teacherScore;
     private Map<String, Object> processAssessment;
@@ -34,7 +37,9 @@ public class ExperimentProgressDto {
     private boolean preLabCompleted;
     /** 虚拟仿真预习已完成 */
     private boolean simulationCompleted;
+    /** 旧客户端兼容字段。仿真不再单独完成教学任务。 */
     private boolean simulationOnly;
+    private boolean physicsLab;
     private boolean simulationPassed;
     private Integer simulationScore;
     public record AttemptProgress(int attemptNo, String status, int completedSteps, int totalSteps) {}

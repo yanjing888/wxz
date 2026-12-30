@@ -265,9 +265,13 @@ public class OctopPreviewController {
         if (q.labSessionId() != null) {
             turn.put("lab_context", labs.expertContext(q.labSessionId(), userId, q.stepId(), readings, q.message()));
         } else if (q.experimentCode() != null) {
-            String context = labs.expertStudyContext(userId, q.experimentCode(), q.message());
-            if (q.attemptId() != null)
-                context += simulations.mentorProgress(userId, q.experimentCode(), q.attemptId().toString(), progress);
+            String context;
+            if (q.attemptId() != null) {
+                String summary = simulations.mentorProgress(userId, q.experimentCode(), q.attemptId().toString(), progress);
+                context = labs.expertSimulationContext(userId, q.experimentCode(), q.message()) + summary;
+            } else {
+                context = labs.expertStudyContext(userId, q.experimentCode(), q.message());
+            }
             turn.put("lab_context", context);
         }
         var grants = MentorDataTurn.permissions(userId, q, mode, capture);

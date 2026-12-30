@@ -10,6 +10,7 @@ import com.wuxiaozhi.repository.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -554,19 +555,20 @@ public class TeacherService {
     public List<TeacherStudentItemDto> listStudents(User teacher,String experimentCode,String className){
         String scope=roster.scope(teacher,className);List<TeacherStudentItemDto> rows=new ArrayList<>();
         var students=roster.students(teacher,scope);var classesByUser=roster.classMap(students);
+        LocalDateTime now = LocalDateTime.now();
         for(User u:students){
             var assigned=assignmentRepository.findByUserIdOrderByAssignedAtAscIdAsc(u.getId());
             for(String cls:classesByUser.get(u.getId())){
                 if(!scope.isBlank()&&!scope.equals(cls))continue;
-                var codes=assigned.stream().filter(a->cls.equals(assignmentClass(a,u))).map(StudentExperimentAssignment::getExperimentCode).toList();
-                if(experimentCode!=null&&!experimentCode.isBlank()&&!codes.contains(experimentCode.trim()))continue;
-                var item=toStudentItem(u,codes);item.setStudentClass(cls);rows.add(item);
+                var item = toStudentItem(u, cls, assigned, now);
+                if(experimentCode!=null&&!experimentCode.isBlank()&&!item.getAssignedExperimentCodes().contains(experimentCode.trim()))continue;
+                rows.add(item);
             }
         }
         rows.sort(Comparator.comparing(TeacherStudentItemDto::getStudentClass).thenComparing(TeacherStudentItemDto::getUsername));return rows;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TeacherStudentItemDto createStudent(User teacher, CreateStudentRequest req) {
         ImportStudentRow row = new ImportStudentRow();
         row.setUsername(req.getUsername());
@@ -577,6 +579,9 @@ public class TeacherService {
         ImportStudentsRequest importReq = new ImportStudentsRequest();
         importReq.setStudents(List.of(row));
         importReq.setExperimentCodes(req.getExperimentCodes());
+        importReq.setInstructions(req.getInstructions());
+        importReq.setStartAt(req.getStartAt());
+        importReq.setReportDueAt(req.getReportDueAt());
         importReq.setAssignMode(req.isAppendExperiments() ? "append" : "replace");
 
         ImportStudentsResult result = importStudents(teacher, importReq);
@@ -586,13 +591,12 @@ public class TeacherService {
         }
         User student = userRepository.findByUsername(req.getUsername().trim())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "创建学生失败"));
-        List<String> codes = assignmentRepository.findByUserIdOrderByExperimentCodeAsc(student.getId()).stream()
-                .map(StudentExperimentAssignment::getExperimentCode)
-                .toList();
-        return toStudentItem(student, codes);
+        String cls = roster.scope(teacher, req.getStudentClass());
+        return toStudentItem(student, cls, assignmentRepository.findByUserIdOrderByExperimentCodeAsc(student.getId()),
+                LocalDateTime.now());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ImportStudentsResult importStudents(User teacher,ImportStudentsRequest req){
         List<ImportStudentRow> rows=new ArrayList<>();if(req.getCsv()!=null&&!req.getCsv().isBlank())rows.addAll(parseCsv(req.getCsv()));if(req.getStudents()!=null)rows.addAll(req.getStudents());
         if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"请提供学生名单");
@@ -606,6 +610,7 @@ public class TeacherService {
             var existing=userRepository.findByUsername(username);User user;
             if(existing.isPresent()){
                 user=existing.get();if(!UserRole.STUDENT.equalsIgnoreCase(user.getRole())||!name.equals(user.getDisplayName())){result.setSkipped(result.getSkipped()+1);result.getErrors().add(username+"：账号已存在，请核对姓名和身份；未覆盖原账号");continue;}
+                if (!codes.isEmpty()) userRepository.lockById(user.getId()).orElseThrow();
                 if(user.getStudentClass()==null||user.getStudentClass().isBlank()){user.setStudentClass(cls);userRepository.save(user);}
                 result.setUpdated(result.getUpdated()+1);
             }else{
@@ -615,27 +620,78 @@ public class TeacherService {
             }
             roster.join(teacher,user,cls);affected.add(user.getId());
             if(!codes.isEmpty()){
-                applyAssignments(teacher,user,codes,"replace".equalsIgnoreCase(req.getAssignMode()),cls,null,null);result.setAssigned(result.getAssigned()+1);
+                var mode = "replace".equalsIgnoreCase(req.getAssignMode()) ? AssignmentMode.REPLACE : AssignmentMode.APPEND;
+                applyAssignments(teacher,user,codes,mode,cls,
+                        req.getInstructions(),req.getStartAt(),req.getReportDueAt());
+                result.setAssigned(result.getAssigned()+1);
             }
         }
         result.setUserIds(affected.stream().distinct().toList());return result;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TeacherStudentItemDto assignExperiments(User teacher,Long userId,AssignExperimentsRequest req){
         User student=requireStudentForTeacher(teacher,userId);
-        String cls=applyAssignments(teacher,student,normalizeExperimentCodes(req.getExperimentCodes()),true,req.getClassName(),req.getInstructions(),req.getReportDueAt());
-        return listStudents(teacher,null,cls).stream().filter(r->r.getUserId().equals(userId)).findFirst().orElseThrow();
+        String cls=applyAssignments(teacher,student,normalizeExperimentCodes(req.getExperimentCodes()),AssignmentMode.REPLACE,
+                req.getClassName(),req.getInstructions(),req.getStartAt(),req.getReportDueAt());
+        return toStudentItem(student, cls, assignmentRepository.findByUserIdOrderByAssignedAtAscIdAsc(userId),
+                LocalDateTime.now());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public int bulkAssignExperiments(User teacher,BulkAssignExperimentsRequest req){
         List<String> codes=normalizeExperimentCodes(req.getExperimentCodes());
-        for(Long userId:new LinkedHashSet<>(req.getUserIds()))applyAssignments(teacher,requireStudentForTeacher(teacher,userId),codes,!"append".equalsIgnoreCase(req.getMode()),req.getClassName(),req.getInstructions(),req.getReportDueAt());
-        return new LinkedHashSet<>(req.getUserIds()).size();
+        var mode = "append".equalsIgnoreCase(req.getMode()) ? AssignmentMode.APPEND : AssignmentMode.REPLACE;
+        LocalDateTime start = req.getStartAt();
+        if (req.isOpenImmediately()) {
+            if (start != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "立即开放时不能同时设置开始时间");
+            if (mode != AssignmentMode.APPEND || codes.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分配并立即开放只能追加未分配的实验");
+            }
+            mode = AssignmentMode.CREATE_ONLY;
+            start = LocalDateTime.now();
+        }
+        var ids = new TreeSet<>(req.getUserIds());
+        for(Long userId:ids) {
+            applyAssignments(teacher,requireStudentForTeacher(teacher,userId),codes,mode,
+                    req.getClassName(),req.getInstructions(),start,req.getReportDueAt());
+        }
+        return ids.size();
     }
 
-    private String applyAssignments(User teacher,User student,List<String> codes,boolean replace,String requested,String instructions,LocalDateTime due){
+    /** 只提前开放本班已有的指定任务。禁止通过此接口补分配、跨班或覆盖报告要求。 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public int openAssignmentsNow(User teacher, OpenAssignmentsRequest request) {
+        String cls = roster.scope(teacher, request.className());
+        String code = normalizeExperimentCodes(List.of(request.experimentCode())).get(0);
+        List<StudentExperimentAssignment> selected = new ArrayList<>();
+        for (Long userId : new TreeSet<>(request.userIds())) {
+            User student = requireStudentForTeacher(teacher, userId);
+            if (!roster.member(student, cls)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "学生不属于该教学班");
+            }
+            var assignment = assignmentRepository.findByUserIdAndExperimentCode(userId, code)
+                    .filter(a -> cls.equals(assignmentClass(a, student)))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                            student.getDisplayName() + "在该班尚未分配本实验，请刷新名单后重试"));
+            selected.add(assignment);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int count = 0;
+        for (var assignment : selected) {
+            if (!assignment.isOpenAt(now)) {
+                assignment.setStartAt(now);
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private enum AssignmentMode { APPEND, REPLACE, CREATE_ONLY }
+
+    private String applyAssignments(User teacher,User student,List<String> codes,AssignmentMode mode,String requested,
+                                    String instructions,LocalDateTime start,LocalDateTime due){
+        boolean replace = mode == AssignmentMode.REPLACE;
         String cls=roster.scope(teacher,requested);
         if(cls.isBlank()){
             var classes=roster.classes(student);if(classes.size()!=1)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"该学生有多个教学班，请先选择本次分配的班级");cls=classes.iterator().next();
@@ -645,6 +701,10 @@ public class TeacherService {
         var existing=assignmentRepository.findByUserIdOrderByAssignedAtAscIdAsc(student.getId());
         // Validate the entire change before deleting anything.
         for(var assignment:existing){
+            if (mode == AssignmentMode.CREATE_ONLY && codes.contains(assignment.getExperimentCode())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        student.getDisplayName() + "已分配该实验，请刷新名单后重试");
+            }
             String owner=assignmentClass(assignment,student);
             if(codes.contains(assignment.getExperimentCode())&&!cls.equals(owner))throw new ResponseStatusException(HttpStatus.CONFLICT,student.getDisplayName()+"已在“"+owner+"”分配此实验，不能跨班重复分配同一实验");
             if(replace&&cls.equals(owner)&&!codes.contains(assignment.getExperimentCode()))requireUnstarted(assignment);
@@ -652,20 +712,48 @@ public class TeacherService {
         if(replace)for(var assignment:existing)if(cls.equals(assignmentClass(assignment,student))&&!codes.contains(assignment.getExperimentCode()))assignmentRepository.delete(assignment);
         for(String code:codes){
             var assignment=existing.stream().filter(x->code.equals(x.getExperimentCode())).findFirst().orElse(null);
-            if(assignment==null){assignment=new StudentExperimentAssignment();assignment.setUserId(student.getId());assignment.setExperimentCode(code);assignment.setAssignedByUserId(teacher.getId());}
-            assignment.setClassName(cls);if(instructions!=null)assignment.setInstructions(instructions.trim());if(due!=null)assignment.setReportDueAt(due);assignmentRepository.save(assignment);
+            if (assignment == null) {
+                assignment = new StudentExperimentAssignment();
+                assignment.setUserId(student.getId());
+                assignment.setExperimentCode(code);
+                assignment.setAssignedByUserId(teacher.getId());
+            }
+            applySchedule(assignment, start, due);
+            assignment.setClassName(cls);
+            if(instructions!=null)assignment.setInstructions(instructions.trim());
+            assignmentRepository.save(assignment);
         }
         return cls;
     }
+    private void applySchedule(StudentExperimentAssignment assignment, LocalDateTime start, LocalDateTime due) {
+        LocalDateTime effectiveStart = start == null ? assignment.getStartAt() : start;
+        LocalDateTime effectiveDue = due == null ? assignment.getReportDueAt() : due;
+        if (effectiveStart != null && effectiveDue != null && effectiveStart.isAfter(effectiveDue)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "报告截止时间不能早于实验开始时间");
+        }
+        if (start != null && start.isAfter(LocalDateTime.now()) && !start.equals(assignment.getStartAt())) {
+            Long id = assignment.getUserId();
+            String code = assignment.getExperimentCode();
+            boolean hasProgress = progressRepository.findByUserIdAndExperimentCode(id, code)
+                    .map(p -> p.isPreLabCompleted() || p.isSimulationCompleted() || p.isReportCompleted()
+                            || Boolean.TRUE.equals(p.getGradingCompleted())).orElse(false);
+            if (hasProgress || !sessionRepository.findByUserIdAndExperimentCodeOrderByStartTimeDesc(id, code).isEmpty()
+                    || assignment.getId() != null && physicsLabAttempts.findFirstByAssignmentIdOrderByAttemptNoDesc(assignment.getId()).isPresent()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "该实验已有学习记录，不能推迟到未来，请仅选择尚未开始的学生");
+            }
+        }
+        // 旧任务没有 startAt 且已开放。省略开始时间时不能重置其兼容标记。
+        if (start != null) assignment.setStartAt(start);
+        if (due != null) assignment.setReportDueAt(due);
+    }
+
     private void requireUnstarted(StudentExperimentAssignment assignment){
-        // Serialize removal with creation of the first simulation attempt.
-        userRepository.lockById(assignment.getUserId());
         if (physicsLabAttempts.findFirstByAssignmentIdOrderByAttemptNoDesc(assignment.getId()).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "该实验已有仿真记录，不能移除");
         }
         if(!sessionRepository.findByUserIdAndExperimentCodeOrderByStartTimeDesc(assignment.getUserId(),assignment.getExperimentCode()).isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"该实验已有实操记录，不能移除；其报告和历史记录需要保留");
     }
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void unassignExperiment(User teacher,Long userId,String experimentCode){
         User student=requireStudentForTeacher(teacher,userId);var assignment=assignmentRepository.findByUserIdAndExperimentCode(userId,experimentCode).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"分配不存在"));
         roster.scope(teacher,assignmentClass(assignment,student));requireUnstarted(assignment);assignmentRepository.delete(assignment);
@@ -729,7 +817,8 @@ public class TeacherService {
     }
 
     private User requireStudentForTeacher(User teacher, Long userId) {
-        User student = userRepository.findById(userId)
+        // 与学生开始实验共用同一把行锁。批量修改按 id 顺序锁定，取得锁后再读取任务和进度。
+        User student = userRepository.lockById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "学生不存在"));
         if (!UserRole.STUDENT.equalsIgnoreCase(student.getRole())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "目标用户不是学生");
@@ -761,7 +850,16 @@ public class TeacherService {
         return new ArrayList<>(normalized);
     }
 
-    private TeacherStudentItemDto toStudentItem(User user, List<String> codes) {
+    private TeacherStudentItemDto toStudentItem(User user, String cls, List<StudentExperimentAssignment> assigned,
+                                               LocalDateTime now) {
+        var schedules = new LinkedHashMap<String, TeacherStudentItemDto.AssignmentSchedule>();
+        for (var assignment : assigned) {
+            if (cls.equals(assignmentClass(assignment, user))) {
+                schedules.put(assignment.getExperimentCode(),
+                        new TeacherStudentItemDto.AssignmentSchedule(assignment.getStartAt(), assignment.isOpenAt(now)));
+            }
+        }
+        var codes = new ArrayList<>(schedules.keySet());
         List<String> names = codes.stream()
                 .map(code -> {
                     try {
@@ -775,9 +873,10 @@ public class TeacherService {
                 user.getId(),
                 user.getUsername(),
                 user.getDisplayName(),
-                safeClass(user.getStudentClass()),
-                new ArrayList<>(codes),
-                new ArrayList<>(names)
+                cls,
+                codes,
+                new ArrayList<>(names),
+                schedules
         );
     }
 

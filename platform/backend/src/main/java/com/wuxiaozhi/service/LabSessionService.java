@@ -100,16 +100,12 @@ public class LabSessionService {
     @Transactional
     public LabSession startSession(StartSessionRequest req, Long userId) {
         if (userId != null && userId > GUEST_USER_ID) {
-            accessService.requireAssignedIfStudent(userId, req.getExperimentCode());
             accessService.requireCurrentIfStudent(userId,req.getExperimentCode());
         }
         if (isLabCompleted(userId != null ? userId : GUEST_USER_ID, req.getExperimentCode())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "实验已结束，仅可查看历史对话");
         }
         ExperimentConfig exp = experimentConfigService.getByCode(req.getExperimentCode());
-        if (exp.simulationOnly()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "请从仿真任务进入，该实验无需打开实物实验台");
-        }
         LabSession session = new LabSession();
         session.setUserId(userId != null ? userId : GUEST_USER_ID);
         session.setExperimentCode(exp.getCode());
@@ -221,6 +217,14 @@ public class LabSessionService {
         return session;
     }
 
+    public String expertSimulationContext(Long userId, String code, String question) {
+        var exp = experimentConfigService.getByCode(code);
+        if (Boolean.FALSE.equals(exp.getEnabled()) || !exp.hasPhysicsLab())
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "仿真预习未启用");
+        accessService.requireAssignedIfStudent(userId, code);
+        return teachingContext.simulation(exp, question);
+    }
+
     public String expertStudyContext(Long userId, String code, String question) {
         accessService.requireAssignedIfStudent(userId, code);
         ExperimentConfig exp = experimentConfigService.getByCode(code);
@@ -255,7 +259,7 @@ public class LabSessionService {
         }
         ExperimentConfig exp = experimentConfigService.getByCode(session.getExperimentCode());
         StepConfig step = resolveStep(exp, stepId);
-        if (step == null || exp.simulationOnly()) {
+        if (step == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "无效的现场实验步骤");
         }
         processAssessment.requireAccessible(session, stepId);

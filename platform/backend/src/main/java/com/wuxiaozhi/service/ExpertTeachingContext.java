@@ -21,10 +21,16 @@ final class ExpertTeachingContext {
     }
 
     String study(ExperimentConfig exp, String question) {
-        String mode = exp.simulationOnly() ? "独立仿真" : "原理答疑";
-        return header(exp) + "场景：" + mode + "\n"
+        return header(exp) + "场景：原理答疑\n"
                 + "无现场步骤、操作记录、设备状态或读数。仅解释课程、说明方案或依据学生本轮提供的现象复盘，不推断进度。\n"
                 + excerpt(exp, null, question, 2400);
+    }
+
+    String simulation(ExperimentConfig exp, String question) {
+        // Keep the existing gateway scene key. Only an owned attempt can select this scene.
+        return header(exp) + "场景：独立仿真\n"
+                + "本轮仅为仿真预习。只讨论虚拟场景和本轮仿真记录，不推断现场步骤、真实读数或实操完成情况。\n"
+                + materials.simulationGuide(exp, question, 2400);
     }
 
     String evidence(ExperimentConfig exp, int stepId, List<DataFieldConfig> fields,
@@ -39,6 +45,9 @@ final class ExpertTeachingContext {
         StringBuilder out = new StringBuilder(header(exp))
                 .append("第 ").append(stepId).append(" 步：").append(line(step.getTitle(), 120)).append('\n')
                 .append("现场指导。所选步骤不证明已完成操作。禁止要求或引导学生返回仿真。只用本轮提供的证据。\n");
+        if (exp.hasPhysicsLab()) {
+            out.append("当前为实操，仿真分数、计数和虚拟操作不能作为现场证据。只指导记录与分析，现场操作须由学校授权教师按规程指导。\n");
+        }
         var collection = config.collectionFor(exp, step);
         if (collection != null) out.append("采集条件：").append(collection.guidance()).append('\n');
         if (!fields.isEmpty()) {

@@ -29,6 +29,11 @@ public class StudentExperimentController {
         return studentProfileService.summary(AuthSupport.currentUserId(authentication));
     }
 
+    @GetMapping("/availability")
+    public StudentExperimentService.Availability availability(Authentication authentication) {
+        return studentExperimentService.availability(AuthSupport.currentUserId(authentication));
+    }
+
     @GetMapping("/progress")
     public List<ExperimentProgressDto> listProgress(Authentication authentication) {
         return studentExperimentService.listAssignedProgress(AuthSupport.currentUserId(authentication));

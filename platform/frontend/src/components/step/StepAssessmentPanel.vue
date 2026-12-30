@@ -1,5 +1,5 @@
 <template>
-  <section class="assessment" aria-label="本步过程考核">
+  <section ref="assessment" class="assessment" tabindex="-1" aria-label="本步过程考核">
     <header><h3>步骤检查</h3><button type="button" :disabled="loading || busy" @click="refresh">刷新</button></header>
     <p v-if="error || loadingError" ref="errorBox" class="error" role="alert" tabindex="-1">{{ error || loadingError }}</p>
     <template v-if="current">
@@ -39,7 +39,13 @@ import ProcessEvidenceTable from '../experiment/ProcessEvidenceTable.vue'
 import { validProcessTable } from '../../utils/processAssessment'
 import TabletCameraCapture from '../camera/TabletCameraCapture.vue'
 const props = defineProps({ sessionId: Number, stepId: Number, readOnly: Boolean })
-const emit = defineEmits(['state', 'select-step'])
+const emit = defineEmits(['state', 'load-error', 'select-step'])
+const assessment = ref(null)
+function focusMaterials() {
+  assessment.value?.focus({ preventScroll: true })
+  assessment.value?.scrollIntoView({ block: 'start' })
+}
+defineExpose({ refresh, focusMaterials })
 const summary = ref(null), loading = ref(false), busy = ref(false), error = ref(''), note = ref('')
 const loadingError = ref(''), errorBox = ref(null)
 const pendingImages = ref([]), fileInput = ref(null), cameraOpen = ref(false), preparing = ref(false)
@@ -85,7 +91,11 @@ async function refresh() {
   if (!id || loading.value || busy.value) return
   loading.value = true
   try { const { data } = await sessionApi.process(id); if (token !== generation) return; summary.value = data; loadingError.value = ''; emit('state', data) }
-  catch (e) { if (token === generation) loadingError.value = e.response?.data?.message || '检查状态加载失败' }
+  catch (e) {
+    if (token !== generation) return
+    loadingError.value = e.response?.data?.message || '检查状态加载失败'
+    emit('load-error', loadingError.value)
+  }
   finally { if (token === generation) loading.value = false }
 }
 async function complete() {
@@ -97,7 +107,7 @@ async function complete() {
   try {
     const { data } = await sessionApi.completeStep(id, step, { note: note.value, table: table.value }, pendingImages.value.map(image => image.file))
     if (token !== generation) return
-    summary.value = data; clearDraft(key); emit('state', data)
+    summary.value = data; loadingError.value = ''; clearDraft(key); emit('state', data)
   } catch (e) { if (token === generation) error.value = e.response?.data?.message || (e.response?.status === 413 ? '图片总大小超出限制，请减少图片后重试' : '提交失败，请重试') }
   finally { if (token === generation) busy.value = false }
 }

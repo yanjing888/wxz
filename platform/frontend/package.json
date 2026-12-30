@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:experiment-overview": "node scripts/check-experiment-overview.mjs",
+    "test:teacher-schedule": "node scripts/check-teacher-schedule.mjs",
     "test:teacher-catalog": "node scripts/check-teacher-catalog.mjs",
     "test:physics-lab": "node scripts/check-physics-lab-student.mjs && node scripts/check-physics-lab-teacher.mjs && node scripts/check-physics-lab-samples.mjs && node scripts/check-relativity-preparation.mjs",
     "test:assistant-availability": "node scripts/check-assistant-availability.mjs",

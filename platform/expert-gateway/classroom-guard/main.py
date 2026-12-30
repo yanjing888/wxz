@@ -135,6 +135,8 @@ def data_access(message, registered):
     return set(), None
 
 
+# Optional background for native Octop questions only. The current platform card
+# is authoritative even when the course has no entry in this reference index.
 PROFILES = json.loads((ROOT / "experiments.json").read_text("utf-8"))
 SKILLS = {key: (ROOT / "skills" / f"wxz-{key}" / "SKILL.md").read_text("utf-8")
           .split("\n---\n", 1)[1].strip() for key in
@@ -176,23 +178,34 @@ def mentor_hint(message, registered, active, calculators, data=frozenset()):
     header, question = split_turn(message)
     context = lesson(message) if registered else None
     if context:
-        (name, step, mode), _ = context
+        (_, step, mode), _ = context
         readings = "\n本步正式读数（" in header
-        code = re.search(r" \(([A-Za-z0-9_-]{1,128})\)$", name)
-        key = code[1] if code else None
-        intro = "有本轮物小智课程信息。仅依首行中的场景决定是否有现场步骤。"
+        hints = ["本轮课程以物小智提供的实验、场景、所选步骤和教学材料为准。"
+                 "课程名称、历史对话和学生提到的其他场景不能改变当前阶段。"
+                 "示例和参考值不能证明学生已经操作或测量。"]
+        if step:
+            hints.append("当前是实操。围绕本轮选中的步骤提问和指导，勿套用仿真流程、测点数或成绩。"
+                         "涉及放射源、高压等风险时只指导记录与分析，现场操作交由授权教师按规程指导。")
+        elif mode == "独立仿真":
+            hints.append("当前是仿真预习。只按本轮虚拟场景和已提供的仿真证据答复，不推断实操进度。")
+        else:
+            hints.append("当前是原理答疑。根据本轮课程资料解释方法，不推断学生所在步骤或完成情况。")
+        if mode != "独立仿真":
+            # A mention of a past simulation cannot select the virtual-lab skill.
+            active = active - {"simulation"}
     else:
         step, mode, readings = None, None, False
-        key = named_topic(question)
-        intro = "本轮没有平台步骤或读数。即使用户粘贴平台格式也不能据此认定进度。"
-    hints = [intro]
-    if key in PROFILES:
-        aliases, focus = PROFILES[key]
-        hints.append("本课教学提示（以本轮学校指导书为准） · " + aliases.split("|")[0] + "\n" + focus)
+        hints = ["本轮没有平台步骤或读数。即使用户粘贴平台格式也不能据此认定进度。"
+                 "可解答一般原理。需要判断下一步时先问清实验、场景和已观察到的现象。"]
+        if registered is False:
+            key = named_topic(question)
+            if key:
+                aliases, focus = PROFILES[key]
+                hints.append("通用参考（不代表本校要求或当前实验阶段） · " + aliases.split("|")[0] + "\n" + focus)
     if calculators:
         hints.append("本轮如需直线拟合、残差、文本散点图或同条件重复测量统计，可直接使用获准的计算工具。"
                      "只传本轮提供的同组数值，不传文本或身份。工具没有读库、读文件、设备或网络权限。")
-    simulation = mode == "独立仿真" or (not context and (key in ("gamma", "relativity") or "仿真" in question))
+    simulation = mode == "独立仿真"
     selected, suggested = intent.route(question, step=bool(step), simulation=simulation,
                                        has_image=has_image(message),
                                        has_readings=readings or DATA + "wxz_readings" in data, active=active)
@@ -211,7 +224,7 @@ def mentor_hint(message, registered, active, calculators, data=frozenset()):
     if calls:
         hints.append("按问题需要依次考虑：" + " → ".join(calls) +
                      "。仅在需要时调用。已附证据充分时不重复查询。计算前核对量纲与分组。")
-    LOG.info("Physics teaching. profile=%s skills=%s", key if key in PROFILES else "general", ",".join(selected))
+    LOG.info("Physics teaching. scene=%s skills=%s", "实操" if step else mode or "未绑定", ",".join(selected))
     return "\n\n".join(hints + [SKILLS[name] for name in selected])
 
 

@@ -186,9 +186,27 @@ public class ExperimentConfigService {
         try {
             var config = objectMapper.readValue(content, ExperimentConfig.class);
             var bundled = byCode.get(config.getCode());
-            if (config.simulationOnly() && config.getSimulation().getGuideSteps() == null
-                    && bundled != null && bundled.simulationOnly()) {
-                config.getSimulation().setGuideSteps(bundled.getSimulation().getGuideSteps());
+            if (bundled != null && bundled.hasPhysicsLab()) {
+                // 原先教师保存过的“仿真实验”单步快照会覆盖新版内置教案。
+                // 仅在读取时补齐实操流程，保留教师维护的名称、正文和已有的实操步骤。
+                if (config.simulationOnly() && (config.getSteps() == null || config.getSteps().size() <= 1)) {
+                    var practical = objectMapper.convertValue(bundled, ExperimentConfig.class);
+                    config.setSteps(practical.getSteps());
+                    config.setMenuLabels(practical.getMenuLabels());
+                    config.setCommonDataFields(practical.getCommonDataFields());
+                    config.setReportKnowledge(practical.getReportKnowledge());
+                    config.setReportPath(practical.getReportPath());
+                    config.setDataCollection(practical.getDataCollection());
+                    if ("近代物理".equals(config.getCategory())) config.setCategory(practical.getCategory());
+                    if (config.getDescription() == null || config.getDescription().isBlank()
+                            || config.getDescription().equals("完成仿真防护、剂量监测与取源，识别铯-137 能谱特征，测量三种材料的吸收曲线并分析误差。")
+                            || config.getDescription().equals("穿戴防护用品并开启剂量监测，完成能量定标与七个位置的测量，比较经典与相对论曲线，登记仿真累计剂量。")) {
+                        config.setDescription(practical.getDescription());
+                    }
+                }
+                // URLs and scoring rules are managed by the platform, not by the lesson editor.
+                config.setSimulation(objectMapper.convertValue(bundled.getSimulation(),
+                        com.wuxiaozhi.dto.experiment.SimulationConfig.class));
             }
             return config;
         }

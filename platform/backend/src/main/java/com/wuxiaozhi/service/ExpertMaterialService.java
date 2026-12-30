@@ -31,14 +31,24 @@ public final class ExpertMaterialService {
             add(chunks, "实验简介", exp.getDescription());
             if (active) add(chunks, "操作要点", exp.getSteps().get(stepId.toString()).getDesc());
         }
-        // The simulation task ID is not a cursor into its guide. Match by topic only.
-        if (exp.simulationOnly() && exp.getSimulation().getGuideSteps() != null) {
+        return rankedGuide(chunks, question, maxChars);
+    }
+
+    String simulationGuide(ExperimentConfig exp, String question, int maxChars) {
+        if (exp == null || !exp.hasPhysicsLab() || maxChars <= 0) return "";
+        var chunks = new ArrayList<Chunk>();
+        // Only a simulation turn can use virtual instructions. Never match on physical step number.
+        if (exp.getSimulation().getGuideSteps() != null) {
             for (var item : exp.getSimulation().getGuideSteps()) {
                 if (item == null || item.instruction() == null) continue;
                 String record = item.record() == null ? "" : " 记录项：" + item.record();
                 add(chunks, "仿真操作 · " + Objects.toString(item.title(), ""), item.instruction() + record);
             }
         }
+        return rankedGuide(chunks, question, maxChars);
+    }
+
+    private String rankedGuide(List<Chunk> chunks, String question, int maxChars) {
         String query = Objects.toString(question, "");
         var terms = terms(query);
         var ranked = chunks.stream()

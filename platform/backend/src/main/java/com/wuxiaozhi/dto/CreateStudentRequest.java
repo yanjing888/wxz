@@ -19,6 +19,9 @@ public class CreateStudentRequest {
     private String password;
 
     private String studentClass;
+    private String instructions;
+    private java.time.LocalDateTime startAt;
+    private java.time.LocalDateTime reportDueAt;
 
     /** 创建后立即分配的实验 code 列表 */
     private List<String> experimentCodes = new ArrayList<>();

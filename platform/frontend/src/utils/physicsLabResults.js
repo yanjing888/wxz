@@ -44,7 +44,6 @@ export function studentResults(classroom, attempts, code) {
     return {
       ...student,
       studentClass: student.studentClass || '未分班',
-      startTime: student.startTime ?? latest?.startedAt,
       attempts: list, latest, best,
       // A new attempt changes progress immediately, but only a submission can change the grade.
       latestStatus: statusOf(latest),

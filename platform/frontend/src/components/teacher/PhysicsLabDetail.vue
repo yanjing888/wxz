@@ -7,7 +7,7 @@
       </div>
       <select v-model="id" aria-label="选择仿真记录">
         <option v-for="attempt in row.attempts" :key="attempt.id" :value="attempt.id">
-          第 {{ attempt.attemptNo }} 次 · {{ statusLabels[statusOf(attempt)] }}{{ attempt.score == null ? '' : ' · ' + attempt.score + ' 分' }}{{ attempt.id === row.best?.id ? '（计分）' : '' }}
+          第 {{ attempt.attemptNo }} 次 · {{ statusLabels[statusOf(attempt)] }}{{ attempt.score == null ? '' : ' · ' + attempt.score + ' 分' }}{{ attempt.id === row.best?.id ? '（预习计分）' : '' }}
         </option>
       </select>
       <button class="close" autofocus type="button" @click="dialog.close()">关闭</button>

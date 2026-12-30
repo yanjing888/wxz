@@ -3,10 +3,9 @@ import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router
 import { useAuthStore } from '../stores/auth'
 import { studentExperimentApi } from '../api'
 import { useTaskStore } from '../stores/tasks'
-import { lastExperiment } from '../utils/experimentFlow'
 import {
   experimentCodeFromRoute,
-  labEntryBlockedRoute,
+  isScheduled,
   physicsLabRoute,
   SIMULATION_GATED_ROUTE_NAMES
 } from '../utils/prepSimulation'
@@ -26,8 +25,9 @@ const routes = [
         path: 'reports',
         name: 'student-reports',
         redirect: () => {
-          const code = useTaskStore().current?.experimentCode || lastExperiment() || localStorage.getItem('wxz_exp')
-          return code ? { name: 'after-center', params: { code }, query: { tab: 'report' } } : { name: 'lab' }
+          const tasks = useTaskStore()
+          const code = (tasks.pendingReports[0] || tasks.reports.at(-1) || tasks.current)?.experimentCode
+          return code ? { name: 'after-center', params: { code }, query: { tab: 'report' } } : { name: 'experiments' }
         },
         meta: studentMeta
       },
@@ -163,38 +163,28 @@ router.beforeEach(async (to) => {
   if (role && auth.role !== role) {
     return auth.homeRoute()
   }
-  // Resolve the current assignment inside the original experiment page.
+  // 没有指定实验时才选默认项；显式指定的未开放实验不能被换成其他实验。
   if (['lab', 'lab-monitor'].includes(String(to.name)) && !to.query.exp && auth.token && !auth.isTeacher) {
     try {
       const tasks = useTaskStore()
       await tasks.load()
       const code = tasks.current?.experimentCode || tasks.reports.at(-1)?.experimentCode
       if (code) return { name: to.name, query: { ...to.query, exp: code } }
-    } catch { /* The experiment page shows connection errors. */ }
+    } catch { /* 我的实验提供重试入口。 */ }
+    return { name: 'experiments' }
   }
   const gated = [...SIMULATION_GATED_ROUTE_NAMES, 'prep-simulation'].includes(String(to.name))
   const experimentPage = ['prep-ready', 'after-center', 'after-review', 'after-report', 'physics-lab'].includes(String(to.name))
   if ((gated || experimentPage) && auth.token && !auth.isTeacher) {
-    const code = experimentCodeFromRoute(to, lastExperiment())
+    const code = experimentCodeFromRoute(to)
     if (code) {
       try {
         const { data: progress } = await studentExperimentApi.getProgress(code)
-        if (progress?.simulationOnly) {
-          if (!progress.currentTask && !progress.simulationPassed) return { name: 'experiments' }
-          return to.name === 'physics-lab' || physicsLabRoute(code)
-        }
-        if (to.name === 'physics-lab') return { name: 'experiments' }
-        if (!gated) return true
-        if (progress?.currentTask === false && !progress.labCompleted) {
-          const tasks = useTaskStore()
-          await tasks.load()
-          return tasks.current
-            ? { name: 'lab', query: { exp: tasks.current.experimentCode } }
-            : { name: 'student-reports' }
-        }
-        const simBlock = labEntryBlockedRoute(progress, code)
-        if (simBlock && to.name !== 'prep-simulation') return simBlock
-      } catch {
+        if (isScheduled(progress)) return { name: 'experiments' }
+        if (to.name === 'prep-simulation' && progress?.physicsLab) return physicsLabRoute(code)
+        if (to.name === 'physics-lab' && !progress?.physicsLab) return { name: 'experiments' }
+      } catch (error) {
+        if ([403, 404].includes(error.response?.status)) return { name: 'experiments' }
         // 进度拉取失败时不阻断，由目标页自行提示
       }
     }

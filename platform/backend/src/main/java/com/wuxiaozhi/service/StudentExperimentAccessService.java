@@ -4,7 +4,6 @@ import com.wuxiaozhi.entity.StudentExperimentAssignment;
 import com.wuxiaozhi.entity.User;
 import com.wuxiaozhi.entity.UserRole;
 import com.wuxiaozhi.repository.StudentExperimentAssignmentRepository;
-import com.wuxiaozhi.repository.StudentExperimentProgressRepository;
 import com.wuxiaozhi.repository.UserRepository;
 import com.wuxiaozhi.repository.LabSessionRepository;
 import jakarta.annotation.PostConstruct;
@@ -12,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,15 +32,12 @@ public class StudentExperimentAccessService {
     private final StudentExperimentAssignmentRepository assignmentRepository;
     private final UserRepository userRepository;
     private final LabSessionRepository sessions;
-    private final StudentExperimentProgressRepository progress;
 
     public StudentExperimentAccessService(StudentExperimentAssignmentRepository assignmentRepository,
-                                          UserRepository userRepository, LabSessionRepository sessions,
-                                          StudentExperimentProgressRepository progress) {
+                                          UserRepository userRepository, LabSessionRepository sessions) {
         this.assignmentRepository = assignmentRepository;
         this.userRepository = userRepository;
         this.sessions=sessions;
-        this.progress=progress;
     }
 
     @PostConstruct
@@ -63,28 +61,26 @@ public class StudentExperimentAccessService {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    /** 多个实验按分配顺序排队；已开始的未完成实验优先，报告不占实操队列。 */
-    public java.util.Optional<StudentExperimentAssignment> currentAssignment(Long userId) {
-        var assigned=assignmentRepository.findByUserIdOrderByAssignedAtAscIdAsc(userId);
-        var history=sessions.findByUserIdOrderByStartTimeDesc(userId);
-        var finished=history.stream().filter(s->"FINISHED".equals(s.getStatus())).map(com.wuxiaozhi.entity.LabSession::getExperimentCode).collect(Collectors.toSet());
-        // Only a passed standalone simulation releases the queue. Ordinary pre-labs never do.
-        finished.addAll(progress.passedStandaloneCodes(userId));
-        var pending=assigned.stream().filter(a->!finished.contains(a.getExperimentCode())).toList();
-        for(var session:history)if("ACTIVE".equals(session.getStatus())){
-            var active=pending.stream().filter(a->a.getExperimentCode().equals(session.getExperimentCode())).findFirst();
-            if(active.isPresent())return active;
+    /** 只校验请求中的任务，不读取或依赖其他实验的完成情况。 */
+    @org.springframework.transaction.annotation.Transactional
+    public void requireCurrentIfStudent(Long userId, String code) {
+        User user = userRepository.lockById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在"));
+        if (!UserRole.STUDENT.equalsIgnoreCase(user.getRole())) return;
+        var assignment = assignmentRepository.findByUserIdAndExperimentCode(userId, code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "该实验未分配给您，请联系教师"));
+        requireOpen(assignment);
+        if (sessions.existsByUserIdAndExperimentCodeAndStatus(userId, code, "FINISHED")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该实验已结束，请查看实验记录");
         }
-        return pending.stream().findFirst();
     }
 
-    @org.springframework.transaction.annotation.Transactional
-    public void requireCurrentIfStudent(Long userId,String code) {
-        User user=userRepository.lockById(userId).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"用户不存在"));
-        if(!UserRole.STUDENT.equalsIgnoreCase(user.getRole()))return;
-        requireAssignedIfStudent(userId,code);
-        var current=currentAssignment(userId);
-        if(current.isEmpty()||!current.get().getExperimentCode().equals(code))throw new ResponseStatusException(HttpStatus.CONFLICT,"请先完成当前实验，其他已分配实验按顺序等待；待交报告可在报告中心继续提交");
+    public static void requireOpen(StudentExperimentAssignment assignment) {
+        if (assignment.isOpenAt(LocalDateTime.now())) return;
+        var start = assignment.getStartAt();
+        throw new ResponseStatusException(HttpStatus.CONFLICT, start == null
+                ? "该实验尚未开放，请等待教师开放"
+                : "该实验将于 " + start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " 开放，可联系教师提前开放");
     }
 
     public String assignmentClass(Long userId,String code) {

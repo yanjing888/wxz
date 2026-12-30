@@ -18,7 +18,7 @@ public class TeacherExperimentManagementController {
         AuthSupport.requireTeacher(auth);
         var items = configs.listAll();
         for (var item : items) {
-            if (item.simulationOnly()) {
+            if (item.hasPhysicsLab()) {
                 item.getSimulation().setRubric(PhysicsLabScoring.criteria(item.getCode()));
             }
         }

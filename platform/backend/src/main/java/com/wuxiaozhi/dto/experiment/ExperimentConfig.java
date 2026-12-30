@@ -30,6 +30,10 @@ public class ExperimentConfig {
     /** 虚拟仿真预习（可独立于实物实验开展） */
     private SimulationConfig simulation;
 
+    public boolean hasPhysicsLab() {
+        return simulation != null && "physics-lab".equals(simulation.getEngine());
+    }
+
     public boolean simulationOnly() {
         return simulation != null && simulation.isStandalone();
     }
