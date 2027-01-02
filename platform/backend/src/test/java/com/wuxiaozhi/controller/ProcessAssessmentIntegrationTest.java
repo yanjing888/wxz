@@ -8,17 +8,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest @AutoConfigureMockMvc
-@TestPropertySource(properties = {"wuxiaozhi.test.database-id=process-assessment", "spring.jpa.hibernate.ddl-auto=create-drop",
+@TestPropertySource(properties = {"wuxiaozhi.test.database-id=process-assessment",
         "wuxiaozhi.jwt.secret=process-assessment-test-secret-long-enough-for-hs256"})
 class ProcessAssessmentIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired MockMvc mvc;
@@ -31,9 +33,34 @@ class ProcessAssessmentIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired StoredUploadRepository uploads;
     @Autowired ChatMessageRepository messages;
 
+    @Test void staleAssessmentUpdateCannotOverwriteCommittedScore() {
+        var student = user("version-student", "STUDENT", "版本测试班");
+        var row = new StepAssessment();
+        row.setUserId(student.getId());
+        row.setExperimentCode("newton_rings");
+        row.setSessionId(1L);
+        row.setStepId(1);
+        assessments.save(row);
+        var first = assessments.findById(row.getId()).orElseThrow();
+        var stale = assessments.findById(row.getId()).orElseThrow();
+        Long originalVersion = stale.getVersion();
+        assertThat(originalVersion).isNotNull();
+        first.setStatus("PASSED");
+        first.setScore(18.0);
+        assessments.save(first);
+
+        stale.setScore(12.0);
+        assertThatThrownBy(() -> assessments.save(stale))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        var saved = assessments.findById(row.getId()).orElseThrow();
+        assertThat(saved.getVersion()).isEqualTo(originalVersion + 1);
+        assertThat(saved.getStatus()).isEqualTo("PASSED");
+        assertThat(saved.getScore()).isEqualTo(18.0);
+    }
+
     void addChatImage(long sessionId, int step) {
         var message = new ChatMessage(); message.setSessionId(sessionId); message.setStepId(step);
-        message.setRole("user"); message.setImageUrl("/uploads/old-chat-photo.jpg"); messages.saveAndFlush(message);
+        message.setRole("user"); message.setImageUrl("/uploads/old-chat-photo.jpg"); messages.save(message);
     }
 
     User user(String name, String role, String cls) {
@@ -81,7 +108,7 @@ class ProcessAssessmentIntegrationTest extends MySqlIntegrationTestSupport {
         User teacher = user("image-teacher", "TEACHER", "图片测试班");
         User pupil = user("image-student", "STUDENT", "图片测试班");
         User outsider = user("image-other-student", "STUDENT", "其他班");
-        var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
+        var assignment = new StudentExperimentAssignment(); assignment.scheduleStart(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
         assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName("图片测试班"); assignments.save(assignment);
         String student = token(pupil), staff = token(teacher), otherStudent = token(outsider);
         long id = call("POST", "/api/sessions", student, Map.of("experimentCode", "newton_rings", "studentName", "图片测试学生"), 200).get("id").asLong();
@@ -132,7 +159,7 @@ class ProcessAssessmentIntegrationTest extends MySqlIntegrationTestSupport {
     @Test void imagesAloneAllowProgressAndFinishingButMissingImagesAreRejected() throws Exception {
         User teacher = user("optional-table-teacher", "TEACHER", "选填测试班");
         User pupil = user("optional-table-student", "STUDENT", "选填测试班");
-        var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
+        var assignment = new StudentExperimentAssignment(); assignment.scheduleStart(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
         assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName("选填测试班"); assignments.save(assignment);
         String student = token(pupil);
         long id = call("POST", "/api/sessions", student, Map.of("experimentCode", "newton_rings", "studentName", "选填测试学生"), 200).get("id").asLong();
@@ -151,7 +178,7 @@ class ProcessAssessmentIntegrationTest extends MySqlIntegrationTestSupport {
         User otherTeacher = user("process-outsider-teacher", "TEACHER", "实验二班");
         User pupil = user("process-student", "STUDENT", "实验一班");
         User outsider = user("process-other-student", "STUDENT", "实验二班");
-        var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId());
+        var assignment = new StudentExperimentAssignment(); assignment.scheduleStart(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId());
         assignment.setExperimentCode("newton_rings"); assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName("实验一班"); assignments.save(assignment);
         String student = token(pupil), staff = token(teacher), otherStaff = token(otherTeacher), otherStudent = token(outsider);
         long id = call("POST", "/api/sessions", student, Map.of("experimentCode", "newton_rings", "studentName", "过程测试学生"), 200).get("id").asLong();
@@ -168,7 +195,7 @@ class ProcessAssessmentIntegrationTest extends MySqlIntegrationTestSupport {
         call("GET", "/api/teacher/process", student, null, 403);
 
         var evidence = new SessionDataLog(); evidence.setSessionId(id); evidence.setStepId(1);
-        evidence.setValuesJson("{\"observation\":\"original\"}"); dataLogs.saveAndFlush(evidence);
+        evidence.setValuesJson("{\"observation\":\"original\"}"); dataLogs.save(evidence);
         JsonNode state = complete(id, 1, student);
         assertThat(state.at("/steps/0/status").asText()).isEqualTo("PENDING");
         assertThat(state.get("score").isNull()).isTrue();
@@ -177,7 +204,7 @@ class ProcessAssessmentIntegrationTest extends MySqlIntegrationTestSupport {
         call("PATCH", base + "/step?stepId=3", student, null, 409);
         call("POST", base + "/steps/1/complete", student, Map.of("note", "已完成操作", "table", table()), 200);
         assertThat(json.readTree(assessments.findByUserIdAndExperimentCodeAndStepId(pupil.getId(), "newton_rings", 1).orElseThrow().getHistoryJson())).hasSize(1);
-        dataLogs.delete(evidence);
+        dataLogs.deleteById(evidence.getId());
         assertThat(assessments.findByUserIdAndExperimentCodeAndStepId(pupil.getId(), "newton_rings", 1).orElseThrow().getEvidenceJson()).contains("original");
         var body = reviewBody(state, 1, 12, false);
         String review = "/api/teacher/sessions/" + id + "/steps/1/review";

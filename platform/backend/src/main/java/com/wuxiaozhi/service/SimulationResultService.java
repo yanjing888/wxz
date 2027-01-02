@@ -60,7 +60,7 @@ public class SimulationResultService {
         p.setSimulationResultJson(result.toString());
         if (result.path("passed").asBoolean()) p.setSimulationCompleted(true);
         p.setUpdatedAt(LocalDateTime.now());
-        progress.save(p);
+        progress.saveSimulationResult(p);
         return result;
     }
 

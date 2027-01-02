@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@TestPropertySource(properties = {"wuxiaozhi.test.database-id=teacher-schedule", "spring.jpa.hibernate.ddl-auto=create-drop",
+@TestPropertySource(properties = {"wuxiaozhi.test.database-id=teacher-schedule",
         "wuxiaozhi.jwt.secret=teacher-schedule-test-secret-long-enough-for-hs256"})
 class TeacherScheduleIntegrationTest extends MySqlIntegrationTestSupport {
     private static final String STUDENTS = "/api/teacher/students";
@@ -76,6 +76,7 @@ class TeacherScheduleIntegrationTest extends MySqlIntegrationTestSupport {
         assertThat(call(teacher, post(BULK), request, 200).get("updated").asInt()).isEqualTo(2);
         var opened = task(first.getId(), RINGS);
         assertThat(opened.getStartAt()).isBetween(before, LocalDateTime.now());
+        assertThat(opened.getWaitForTeacher()).isFalse();
         assertThat(task(second.getId(), RINGS).getStartAt()).isEqualTo(opened.getStartAt());
         assertThat(opened.getInstructions()).isEqualTo("测量三次");
         assertThat(opened.getReportDueAt()).isEqualTo(future);
@@ -113,6 +114,7 @@ class TeacherScheduleIntegrationTest extends MySqlIntegrationTestSupport {
         var schedules = call(teacher, get(STUDENTS), null, 200).at("/0/assignmentSchedules");
         assertThat(schedules.at("/newton_rings/open").asBoolean(true)).isFalse();
         assertThat(task(student.getId(), RINGS).getStartAt()).isNull();
+        assertThat(task(student.getId(), RINGS).getWaitForTeacher()).isTrue();
         var open = Map.of("className", "手动班", "userIds", ids, "experimentCode", RINGS);
         assertThat(call(teacher, post(OPEN), open, 200).get("count").asInt()).isOne();
         var openedAt = task(student.getId(), RINGS).getStartAt();
@@ -133,6 +135,7 @@ class TeacherScheduleIntegrationTest extends MySqlIntegrationTestSupport {
         legacy.setAssignedByUserId(teacher.getId());
         legacy.setWaitForTeacher(null);
         assignments.save(legacy);
+        assertThat(task(student.getId(), RINGS).getWaitForTeacher()).isNull();
         call(teacher, post(BULK), Map.of("userIds", List.of(student.getId()), "experimentCodes", List.of(RINGS),
                 "instructions", "补充要求"), 200);
         var edited = task(student.getId(), RINGS);

@@ -136,7 +136,8 @@ public class FileStorageService {
         upload.setData(bytes);
         upload.setSizeBytes(bytes.length);
         upload.setContentType(contentType(filename, bytes));
-        uploads.saveAndFlush(upload);
+        // Filenames are immutable. A collision must never replace a submitted attachment.
+        uploads.insert(upload);
         return "/uploads/" + filename;
     }
 

@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest @AutoConfigureMockMvc
-@TestPropertySource(properties={"wuxiaozhi.test.database-id=workstations","spring.jpa.hibernate.ddl-auto=create-drop","wuxiaozhi.jwt.secret=workstation-test-secret-long-enough-for-hs256","wuxiaozhi.workstations.scheduling-enabled=false","wuxiaozhi.lab.bootstrap-enabled=false","wuxiaozhi.lab.ip-stream-template=ws://{host}/ws/hdl/hlsram/live0.flv","wuxiaozhi.upload.dir=./.codex-logs/workstation-test-uploads"})
+@TestPropertySource(properties={"wuxiaozhi.test.database-id=workstations","wuxiaozhi.jwt.secret=workstation-test-secret-long-enough-for-hs256","wuxiaozhi.workstations.scheduling-enabled=false","wuxiaozhi.lab.bootstrap-enabled=false","wuxiaozhi.lab.ip-stream-template=ws://{host}/ws/hdl/hlsram/live0.flv"})
 class WorkstationIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -41,6 +41,8 @@ class WorkstationIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired WorkstationService workstations;
     @Autowired com.wuxiaozhi.config.LabDeploymentProperties deployment;
     @Autowired LabWorkstationRepository stations;
+    @Autowired WorkstationBindingRepository bindings;
+    @Autowired org.springframework.transaction.support.TransactionTemplate transaction;
     @MockBean DifyService dify;
     String admin,student,other,wrongClass,classTeacher;
     User pupil,peer,outsider;
@@ -87,6 +89,16 @@ class WorkstationIntegrationTest extends MySqlIntegrationTestSupport {
         call("PUT",path,classTeacher,null,Map.of("className","工位测试一班","studentIds",List.of(pupil.getId())),403);
         call("PUT",path,teacher,null,Map.of("className","工位测试一班","studentIds",List.of(outsider.getId())),400);
         call("PUT",path,teacher,null,Map.of("className","工位测试一班","studentIds",List.of(pupil.getId(),peer.getId())),200);
+        var configured = Map.of(stationId, "microscope").keySet();
+        assertThat(bindings.findCandidateIds(pupil.getId(), Set.of())).isEmpty();
+        assertThat(bindings.findCandidateIds(outsider.getId(), configured)).isEmpty();
+        var ids = bindings.findCandidateIds(pupil.getId(), configured);
+        assertThat(ids).hasSize(1);
+        transaction.executeWithoutResult(tx -> {
+            assertThat(sessions.findByIdForShare(sessionId).orElseThrow().getUserId()).isEqualTo(pupil.getId());
+            assertThat(bindings.findByIdForShare(ids.get(0)).orElseThrow().getStationId()).isEqualTo(stationId);
+            assertThat(stations.findByIdForShare(stationId).orElseThrow().getRoomId()).isEqualTo(roomId);
+        });
         var overview=call("GET","/api/teacher/workstations/overview",teacher,null,null,200);
         var row=java.util.stream.StreamSupport.stream(overview.get("stations").spliterator(),false).filter(s->s.get("id").asLong()==stationId).findFirst().orElseThrow();
         assertThat(row.get("members")).hasSize(2);
@@ -100,6 +112,8 @@ class WorkstationIntegrationTest extends MySqlIntegrationTestSupport {
         var candidates=call("GET","/api/teacher/workstations/binding-students?roomId="+roomId,teacher,null,null,200);
         assertThat(java.util.stream.StreamSupport.stream(candidates.get("students").spliterator(),false).anyMatch(s->s.get("id").asLong()==outsider.getId())).isFalse();
         call("PUT",path,teacher,null,Map.of("className","工位测试一班","studentIds",List.of(peer.getId())),200);
+        assertThat(bindings.findCandidateIds(pupil.getId(), configured)).isEmpty();
+        assertThat(bindings.findById(ids.get(0))).isEmpty();
         call("PUT","/api/teacher/workstations/"+second+"/bindings",teacher,null,Map.of("className","工位测试一班","studentIds",List.of(pupil.getId())),200);
         call("DELETE","/api/teacher/workstations/bindings?roomId="+roomId,classTeacher,null,null,403);
         call("DELETE","/api/teacher/workstations/bindings?roomId="+roomId,teacher,null,null,200);

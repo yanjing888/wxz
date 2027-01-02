@@ -1,42 +1,38 @@
 package com.wuxiaozhi.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "session_data_logs")
+@TableName("session_data_logs")
 @Getter
 @Setter
 public class SessionDataLog {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @TableId(type = IdType.AUTO)
     private Long id;
 
-    @Column(nullable = false)
     private Long sessionId;
 
-    @Column(nullable = false)
     private int stepId;
 
-    @Column(length = 128)
     private String stepTitle;
 
-    @Column(columnDefinition = "TEXT", nullable = false)
     private String valuesJson;
 
-    @Column(columnDefinition = "TEXT")
     private String validationJson;
 
-    @Column(columnDefinition = "TEXT")
     private String feedback;
 
     /** true/null: official experiment data; false: process check only, excluded from reports. */
     private Boolean officialData = true;
 
-    @Column(nullable = false, updatable = false)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime createdAt = LocalDateTime.now();
 }

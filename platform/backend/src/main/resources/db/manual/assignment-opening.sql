@@ -1,5 +1,5 @@
--- 物小智实验开放时间。仅供关闭自动建列的 MySQL 环境手动执行。
--- 先备份并选中物小智教学库。可重复执行，不更新已有分配、实操、仿真或报告。
+-- 物小智实验开放时间。仅供关闭自动初始化（spring.sql.init.mode=never）的 MySQL 环境手动执行。
+-- 先备份并在副本验证，再核对目标库。可重复执行，不更新已有分配、实操、仿真或报告。
 -- 旧分配两个字段均为 NULL。新分配由平台写入 wait_for_teacher=1 或指定 start_at。
 SET @wxz_table_exists = EXISTS (
     SELECT 1 FROM information_schema.tables

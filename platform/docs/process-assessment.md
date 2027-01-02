@@ -53,9 +53,9 @@
 
 学生实验报告页支持上传 PDF / Word（.docx）电子版报告，单文件不超过 20MB，选择文件后点击“提交文件报告”正式提交。报告需关联本人已结束的对应实验，已提交的文件和已批改的报告不能覆盖。原文件保存在现有文件存储中，教师与本人通过鉴权接口下载；PDF 可在批阅区预览，Word 下载原文件查看。电子版报告的 AI 预评使用上传的原文件，旧在线正文报告仍使用原来的导出预评流程。导出草稿不再自动标记为提交。
 
-新增 `student_experiment_progress.report_submitted_at` 和报告附件元数据列，由现有 Hibernate 更新配置创建。`ReportAttachmentIntegrationTest` 覆盖格式校验、文件原样存取、会话与班级权限、提交时间独立于评分时间、AI 使用原文件、过程总分与详情；前端报告测试覆盖列表排序筛选、零分及上传失败重试。
+默认启动时，后端会补充 `student_experiment_progress.report_submitted_at` 和报告附件元数据列。`ReportAttachmentIntegrationTest` 覆盖格式校验、文件原样存取、会话与班级权限、提交时间独立于评分时间、AI 使用原文件、过程总分与详情；前端报告测试覆盖列表排序筛选、零分及上传失败重试。
 
-新增 `step_assessments` 表。当前部署配置使用 Hibernate `ddl-auto: update`，重启后端时自动创建，无需清空旧表。记录带版本号，并通过用户行锁串行化同一学生的过程提交和评分。
+默认启动时自动创建缺失的 `step_assessments` 表。关闭自动初始化时，参照[建表与升级](../README.md#建表与升级)核对表和列。记录带版本号，并通过用户行锁串行化同一学生的过程提交和评分。
 
 新增后端测试 `ProcessAssessmentIntegrationTest` 覆盖禁止跳步、提前结束、数据／问答绕过、跨学生／班级权限、重复提交、退回整改、复查通过、证据快照、过期评分、新对话恢复和成绩计算；`ProcessAssessmentServiceTest` 覆盖无需教师检查的步骤与可配置的成绩比例。测试使用独立的临时 MySQL 数据库，按项目 README 设置测试账号后运行：
 

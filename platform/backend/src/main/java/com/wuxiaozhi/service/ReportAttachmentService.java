@@ -49,7 +49,7 @@ public class ReportAttachmentService {
             type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         } else throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请上传 PDF 或 Word（.docx）报告");
         users.lockById(userId);
-        var record = progress.findByUserIdAndExperimentCode(userId, code).orElseGet(() -> {
+        var record = progress.lockByUserAndCode(userId, code).orElseGet(() -> {
             var item = new StudentExperimentProgress(); item.setUserId(userId); item.setExperimentCode(code); return item;
         });
         if (record.getReportFileUrl() != null || Boolean.TRUE.equals(record.getGradingCompleted()))
@@ -60,7 +60,7 @@ public class ReportAttachmentService {
         record.setReportSubmittedAt(LocalDateTime.now()); record.setUpdatedAt(LocalDateTime.now());
         record.setAiReviewScore(null); record.setAiReviewComment(null); record.setAiReviewJson(null);
         record.setTeacherScore(null); record.setTeacherComment(null); record.setGradingCompleted(false); record.setGradingAt(null);
-        progress.saveAndFlush(record);
+        progress.saveAttachment(record);
     }
     public StudentExperimentProgress requireReport(LabSession session) {
         return progress.findByUserIdAndExperimentCode(session.getUserId(), session.getExperimentCode())

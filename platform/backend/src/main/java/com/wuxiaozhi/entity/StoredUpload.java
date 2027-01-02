@@ -1,30 +1,28 @@
 package com.wuxiaozhi.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
 /** Binary uploads travel with the MySQL backup; URLs remain /uploads/{filename}. */
-@Entity
-@Table(name = "stored_uploads")
+@TableName("stored_uploads")
 @Getter
 @Setter
 public class StoredUpload {
-    @Id
-    @Column(length = 255)
+    @TableId(type = IdType.INPUT)
     private String filename;
 
-    @Column(nullable = false, length = 128)
     private String contentType;
 
-    @Column(nullable = false)
     private long sizeBytes;
 
-    @Lob
-    @Column(nullable = false, columnDefinition = "LONGBLOB")
     private byte[] data;
 
-    @Column(nullable = false, updatable = false)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime createdAt = LocalDateTime.now();
 }

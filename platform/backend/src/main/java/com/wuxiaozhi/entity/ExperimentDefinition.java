@@ -1,15 +1,19 @@
 package com.wuxiaozhi.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.Version;
 import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
-@Entity @Table(name = "experiment_definitions") @Getter @Setter
+@TableName("experiment_definitions")
+@Getter @Setter
 public class ExperimentDefinition {
-    @Id @Column(length = 64) private String code;
+    @TableId(type = IdType.INPUT) private String code;
     @Version private Long version;
-    @Column(nullable = false, columnDefinition = "LONGTEXT") private String contentJson;
+    private String contentJson;
     private LocalDateTime updatedAt;
     private Long updatedBy;
 }

@@ -1,39 +1,36 @@
 package com.wuxiaozhi.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "chat_messages")
+@TableName("chat_messages")
 @Getter
 @Setter
 public class ChatMessage {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @TableId(type = IdType.AUTO)
     private Long id;
 
-    @Column(nullable = false)
     private Long sessionId;
 
-    @Column(nullable = false, length = 16)
     private String role;
 
-    @Column(nullable = false)
     private int stepId;
 
-    @Column(columnDefinition = "LONGTEXT")
     private String text;
 
-    @Column(length = 512)
     private String imageUrl;
 
-    @Column(nullable = false, updatable = false)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    @Transient
+    @TableField(exist = false)
     private String feedbackRating;
 }

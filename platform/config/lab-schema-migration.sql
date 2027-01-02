@@ -1,8 +1,8 @@
--- 已有 MySQL 数据库升级前先备份。新数据库由应用建表，无需执行。
+-- 旧版 MySQL 升级前备份并在副本验证，只执行所需语句。新库默认由后端按 db/schema.sql 建表。
 -- 解除旧版“一个实验项目对应一个实验室”的 NOT NULL 限制；保留旧映射和记录。
 ALTER TABLE lab_rooms MODIFY COLUMN experiment_code VARCHAR(64) NULL;
--- 其他新增列由现有 spring.jpa.hibernate.ddl-auto=update 创建。
--- 若部署环境禁止自动更新表结构，应先在备份恢复的数据库上完成升级并审查变更。
+-- 后端默认补齐已知可空或有默认值的缺失列，不自动修改旧列类型或约束。
+-- 设置 spring.sql.init.mode=never 时，需另行对照 db/schema.sql 核对其余表和列。
 -- 当前学生座位标记：与旧课次/实验记录独立，不修改历史数据。
 CREATE TABLE IF NOT EXISTS workstation_bindings (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

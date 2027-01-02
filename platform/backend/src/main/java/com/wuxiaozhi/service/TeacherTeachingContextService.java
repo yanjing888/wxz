@@ -49,7 +49,7 @@ public class TeacherTeachingContextService {
         users.lockById(teacher.getId());
         var context = contexts.findByTeacherIdAndExperimentCode(teacher.getId(), code).orElseGet(TeacherExperimentContext::new);
         context.setTeacherId(teacher.getId()); context.setExperimentCode(code); context.setClassName(name);
-        contexts.saveAndFlush(context);
+        contexts.save(context);
         return get(teacher, code);
     }
 }

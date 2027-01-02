@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest @AutoConfigureMockMvc
-@TestPropertySource(properties={"wuxiaozhi.test.database-id=teaching-workflow","spring.jpa.hibernate.ddl-auto=create-drop","wuxiaozhi.jwt.secret=teaching-workflow-test-secret-long-enough-for-hs256"})
+@TestPropertySource(properties={"wuxiaozhi.test.database-id=teaching-workflow","wuxiaozhi.jwt.secret=teaching-workflow-test-secret-long-enough-for-hs256"})
 class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -142,8 +142,8 @@ class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
 
         // Simulate reaching the planned time with no manual-open call or restart.
         var assignment = assignments.findByUserIdAndExperimentCode(id,"newton_rings").orElseThrow();
-        assignment.setStartAt(java.time.LocalDateTime.now().minusSeconds(1));
-        assignments.saveAndFlush(assignment);
+        assignment.scheduleStart(java.time.LocalDateTime.now().minusSeconds(1));
+        assignments.save(assignment);
         assertThat(call("GET",path + "/progress",studentToken,null,200).get("currentTask").asBoolean()).isTrue();
         call("POST","/api/sessions",studentToken,sessionRequest,200);
     }
@@ -189,7 +189,7 @@ class TeachingWorkflowIntegrationTest extends MySqlIntegrationTestSupport {
         // Multiple memberships with no saved assignment class are ambiguous.
         StudentClassMembership secondClass = new StudentClassMembership();
         secondClass.setUserId(userId);secondClass.setClassName("兼容二班");memberships.save(secondClass);
-        assignments.delete(assignment);
+        assignments.deleteById(assignment.getId());
         rows = call("GET", "/api/teacher/classroom?experimentCode=newton_rings", admin, null, 200).get("students");
         ownRows = java.util.stream.StreamSupport.stream(rows.spliterator(), false).filter(row -> row.get("userId").asLong() == userId).toList();
         assertThat(ownRows.stream().map(row -> row.get("studentClass").asText())).contains("未分班");

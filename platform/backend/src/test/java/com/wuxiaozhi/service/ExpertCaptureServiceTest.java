@@ -3,10 +3,7 @@ package com.wuxiaozhi.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wuxiaozhi.config.AppProperties;
 import com.wuxiaozhi.entity.*;
-import com.wuxiaozhi.repository.WorkstationUseRepository;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
-import jakarta.persistence.TypedQuery;
+import com.wuxiaozhi.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -17,6 +14,8 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
@@ -30,7 +29,11 @@ class ExpertCaptureServiceTest {
     private final LabSessionService labs = mock(LabSessionService.class);
     private final ProcessAssessmentService assessment = mock(ProcessAssessmentService.class);
     private final AcquisitionClient camera = mock(AcquisitionClient.class);
-    private final EntityManager em = mock(EntityManager.class);
+    private final LabSessionRepository sessions = mock(LabSessionRepository.class);
+    private final UserRepository users = mock(UserRepository.class);
+    private final WorkstationBindingRepository bindings = mock(WorkstationBindingRepository.class);
+    private final LabWorkstationRepository workstations = mock(LabWorkstationRepository.class);
+    private final LabRoomRepository rooms = mock(LabRoomRepository.class);
     private final ClassRosterService roster = mock(ClassRosterService.class);
     private final StudentExperimentAccessService assignments = mock(StudentExperimentAccessService.class);
     private final WorkstationUseRepository legacy = mock(WorkstationUseRepository.class);
@@ -39,9 +42,8 @@ class ExpertCaptureServiceTest {
     private final LabWorkstation station = new LabWorkstation();
     private final User student = new User();
     private final ExpertCaptureService service = new ExpertCaptureService(labs, experiments, assessment, camera,
-            new StationCaptureAccess(em, roster, assignments, legacy, properties), properties);
-    @SuppressWarnings("unchecked")
-    private final TypedQuery<Long> query = mock(TypedQuery.class, RETURNS_SELF);
+            new StationCaptureAccess(sessions, users, bindings, workstations, rooms,
+                    roster, assignments, legacy, properties), properties);
 
     @BeforeEach void prepare() throws IOException {
         config.getStationDevices().put(CODE, Map.of(101L, "microscope"));
@@ -55,7 +57,8 @@ class ExpertCaptureServiceTest {
         session.setActiveStep(2);
         when(labs.requireExpertSession(22L, 7L)).thenReturn(session);
         student.setId(7L);
-        when(em.find(User.class, 7L)).thenReturn(student);
+        when(sessions.findByIdForShare(22L)).thenReturn(Optional.of(session));
+        when(users.findById(7L)).thenReturn(Optional.of(student));
         when(roster.member(student, "A")).thenReturn(true);
         when(assignments.assignmentClass(7L, CODE)).thenReturn("A");
         binding.setId(66L);
@@ -65,11 +68,12 @@ class ExpertCaptureServiceTest {
         binding.setClassName("A");
         station.setId(101L);
         station.setRoomId(11L);
-        when(em.createQuery(anyString(), eq(Long.class))).thenReturn(query);
-        when(query.getResultList()).thenReturn(List.of(66L));
-        when(em.find(eq(WorkstationBinding.class), eq(66L), any(LockModeType.class))).thenReturn(binding);
-        when(em.find(eq(LabWorkstation.class), eq(101L), any(LockModeType.class))).thenReturn(station);
-        when(em.find(LabRoom.class, 11L)).thenReturn(new LabRoom());
+        when(bindings.findCandidateIds(7L, Set.of(101L))).thenReturn(List.of(66L));
+        when(bindings.findById(66L)).thenReturn(Optional.of(binding));
+        when(bindings.findByIdForShare(66L)).thenReturn(Optional.of(binding));
+        when(workstations.findById(101L)).thenReturn(Optional.of(station));
+        when(workstations.findByIdForShare(101L)).thenReturn(Optional.of(station));
+        when(rooms.findById(11L)).thenReturn(Optional.of(new LabRoom()));
     }
 
     private ExpertCaptureService.Status status() {
@@ -89,15 +93,18 @@ class ExpertCaptureServiceTest {
         assertThat(caps.requiresStation() && caps.ccdCapture() && caps.autoCapture()).isTrue();
         assertThat(caps.stationRevision()).isEqualTo(status.stationRevision());
         verifyNoInteractions(camera);
-        verify(em, never()).refresh(any(), any(LockModeType.class));
+        verify(sessions, never()).findByIdForShare(anyLong());
+        verify(bindings, never()).findByIdForShare(anyLong());
+        verify(workstations, never()).findByIdForShare(anyLong());
         var id = UUID.randomUUID();
         var image = new byte[]{1, 2, 3};
         when(camera.captureOnce(CODE, 101L, id)).thenReturn(
                 new AcquisitionClient.CapturedImage(image, "photo.jpg", Instant.now(), Map.of()));
         assertThat(capture(id, status.stationRevision()).jpeg()).isEqualTo(image);
         assertThatThrownBy(() -> capture(id, status.stationRevision())).hasMessageContaining("重复");
-        verify(em).refresh(session, LockModeType.PESSIMISTIC_READ);
-        verify(em).find(WorkstationBinding.class, 66L, LockModeType.PESSIMISTIC_READ);
+        verify(sessions).findByIdForShare(22L);
+        verify(bindings).findByIdForShare(66L);
+        verify(workstations).findByIdForShare(101L);
         verify(camera).captureOnce(CODE, 101L, id);
         verifyNoMoreInteractions(camera);
     }
@@ -117,6 +124,20 @@ class ExpertCaptureServiceTest {
         verifyNoInteractions(camera);
     }
 
+    @Test void captureChecksTheStepReturnedByTheLockingRead() {
+        String version = status().stationRevision();
+        var advanced = new LabSession();
+        advanced.setId(session.getId());
+        advanced.setUserId(session.getUserId());
+        advanced.setStudentClass(session.getStudentClass());
+        advanced.setExperimentCode(session.getExperimentCode());
+        advanced.setActiveStep(3);
+        when(sessions.findByIdForShare(22L)).thenReturn(Optional.of(advanced));
+        assertThatThrownBy(() -> capture(UUID.randomUUID(), version))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("步骤");
+        verifyNoInteractions(camera);
+    }
+
     @Test void failedRequestIsConsumedAndPrivateCollectorDetailsAreNeverReturned() {
         var id = UUID.randomUUID();
         var version = status().stationRevision();
@@ -131,7 +152,8 @@ class ExpertCaptureServiceTest {
 
     @Test void noDeviceAccessOnAmbiguousExpiredInconsistentOrMissingBinding() {
         String version = status().stationRevision();
-        when(query.getResultList()).thenReturn(List.of(), List.of(66L, 77L), List.of(66L));
+        when(bindings.findCandidateIds(7L, Set.of(101L)))
+                .thenReturn(List.of()).thenReturn(List.of(66L, 77L)).thenReturn(List.of(66L));
         assertThat(status().available()).isFalse();
         assertThat(status().available()).isFalse();
         binding.setUpdatedAt(LocalDateTime.now().minusMinutes(181));

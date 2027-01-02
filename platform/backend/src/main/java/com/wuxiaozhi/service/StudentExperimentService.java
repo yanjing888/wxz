@@ -112,7 +112,7 @@ public class StudentExperimentService {
                 .orElseGet(() -> newProgress(userId, experimentCode));
         progress.setPreLabCompleted(true);
         progress.setUpdatedAt(LocalDateTime.now());
-        progressRepository.save(progress);
+        progressRepository.savePreLab(progress);
         return getProgress(userId, experimentCode);
     }
 
@@ -134,7 +134,7 @@ public class StudentExperimentService {
                 .orElseGet(() -> newProgress(userId, experimentCode));
         progress.setSimulationCompleted(true);
         progress.setUpdatedAt(LocalDateTime.now());
-        progressRepository.save(progress);
+        progressRepository.saveSimulationCompletion(progress);
         return getProgress(userId, experimentCode);
     }
 
@@ -145,7 +145,7 @@ public class StudentExperimentService {
                 .orElseGet(() -> newProgress(userId, experimentCode));
         progress.setRecapCompleted(true);
         progress.setUpdatedAt(LocalDateTime.now());
-        progressRepository.save(progress);
+        progressRepository.saveRecap(progress);
         return getProgress(userId, experimentCode);
     }
 
@@ -162,7 +162,7 @@ public class StudentExperimentService {
             :sessionRepository.findFirstByUserIdAndExperimentCodeAndStatusOrderByStartTimeDesc(userId,experimentCode,"FINISHED").orElseThrow(()->new ResponseStatusException(HttpStatus.CONFLICT,"请先结束实操，再提交实验报告"));
         if(!experimentCode.equals(reportSession.getExperimentCode())||!"FINISHED".equals(reportSession.getStatus()))throw new ResponseStatusException(HttpStatus.CONFLICT,"只能为已结束的对应实验提交报告");
         if(request==null||request.getSections()==null||!hasReportText(request.getSections()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"请填写实验报告内容后再提交");
-        StudentExperimentProgress progress = progressRepository.findByUserIdAndExperimentCode(userId, experimentCode)
+        StudentExperimentProgress progress = progressRepository.lockByUserAndCode(userId, experimentCode)
                 .orElseGet(() -> newProgress(userId, experimentCode));
         if(progress.isReportCompleted()&&(progress.getReportFileUrl()!=null||hasReportText(readReportSections(progress))))return getProgress(userId,experimentCode);
         if(!progress.isReportCompleted()){
@@ -181,7 +181,7 @@ public class StudentExperimentService {
             writeReportSections(progress, request.getSections());
         }
         progress.setUpdatedAt(LocalDateTime.now());
-        progressRepository.save(progress);
+        progressRepository.submitReport(progress);
         return getProgress(userId, experimentCode);
     }
 
@@ -202,7 +202,7 @@ public class StudentExperimentService {
         }
         writeReportSections(progress, sections);
         progress.setUpdatedAt(LocalDateTime.now());
-        progressRepository.save(progress);
+        progressRepository.saveDraft(progress);
     }
 
     @Transactional
@@ -213,7 +213,7 @@ public class StudentExperimentService {
         if(!code.equals(session.getExperimentCode())||!"FINISHED".equals(session.getStatus()))throw new ResponseStatusException(HttpStatus.CONFLICT,"请先结束对应实验后保存报告");
         var progress=progressRepository.findByUserIdAndExperimentCode(userId,code).orElseGet(()->newProgress(userId,code));
         if(progress.isReportCompleted())throw new ResponseStatusException(HttpStatus.CONFLICT,"报告已提交，不能覆盖已提交正文");
-        progress.setReportSessionId(session.getId());writeReportSections(progress,request.getSections());progress.setUpdatedAt(LocalDateTime.now());progressRepository.save(progress);
+        progress.setReportSessionId(session.getId());writeReportSections(progress,request.getSections());progress.setUpdatedAt(LocalDateTime.now());progressRepository.saveDraft(progress);
         return getProgress(userId,code);
     }
 

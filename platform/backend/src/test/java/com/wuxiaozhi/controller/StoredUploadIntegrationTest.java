@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-        "wuxiaozhi.test.database-id=stored-uploads", "spring.jpa.hibernate.ddl-auto=create-drop",
+        "wuxiaozhi.test.database-id=stored-uploads",
         "wuxiaozhi.auth.demo-users-enabled=false", "wuxiaozhi.lab.bootstrap-enabled=false",
         "wuxiaozhi.acquisition.enabled=true", "wuxiaozhi.acquisition.experiments[newton_rings]=microscope",
         "wuxiaozhi.acquisition.devices.microscope.enabled=true",
@@ -150,7 +150,7 @@ class StoredUploadIntegrationTest extends MySqlIntegrationTestSupport {
 
     @Test void capturingAnImageForTheComposerDoesNotPersistIt() throws Exception {
         String auth = token();
-        var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1));
+        var assignment = new StudentExperimentAssignment(); assignment.scheduleStart(java.time.LocalDateTime.now().minusMinutes(1));
         assignment.setUserId(loggedInUserId);
         assignment.setExperimentCode("newton_rings");
         assignment.setAssignedByUserId(loggedInUserId);

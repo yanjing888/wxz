@@ -35,7 +35,7 @@ public abstract class MySqlIntegrationTestSupport {
             row.setSubmittedAt(java.time.LocalDateTime.now());
             row.setEvidenceJson("{\"images\":[\"/uploads/test-fixture.png\"],\"table\":[[\"Reading\"],[\"1\"]]}");
             row.setScore(config.getAssessmentMaxScore() == null ? 10.0 : config.getAssessmentMaxScore());
-            fixtureAssessments.saveAndFlush(row);
+            fixtureAssessments.save(row);
         });
     }
     public static class DatabaseInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
@@ -49,7 +49,7 @@ public abstract class MySqlIntegrationTestSupport {
                 // Tests must never import real students' disk uploads. A test
                 // that exercises migration supplies its own higher-priority path.
                 var defaults = new org.springframework.core.env.MapPropertySource("test-upload-defaults",
-                        java.util.Map.of("wuxiaozhi.upload.dir", "target/test-legacy-uploads-" + UUID.randomUUID()));
+                        java.util.Map.of("wuxiaozhi.upload.dir", java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "test-legacy-uploads-" + UUID.randomUUID()).toString()));
                 context.getEnvironment().getPropertySources().addBefore("test-defaults", defaults);
             } catch (java.io.IOException error) {
                 throw new IllegalStateException("Missing platform/config/application.yml.example for integration tests", error);
@@ -74,7 +74,7 @@ public abstract class MySqlIntegrationTestSupport {
             registry.registerSingleton(cleanup, new Object());
             registry.registerDisposableBean(cleanup,
                     () -> execute(server + "mysql" + options, user, password, "DROP DATABASE IF EXISTS `" + database + "`"));
-            // Close JPA and its pool before removing the test database.
+            // Close the connection pool before removing the test database.
             registry.registerDependentBean(cleanup, "dataSource");
             TestPropertyValues.of(
                     "spring.datasource.url=" + server + database + options,

@@ -68,7 +68,7 @@ class SimulationResultServiceTest {
         service.save(1L,"newton_rings",input);
         assertNotNull(p.getSimulationResultJson()); assertFalse(p.isSimulationCompleted());
         service.save(1L,"newton_rings",input);
-        verify(progress,times(1)).save(p);
+        verify(progress,times(1)).saveSimulationResult(p);
         input.put("revision",2000); input.set("challenge",submission().get("challenge"));
         service.save(1L,"newton_rings",input);
         assertTrue(p.isSimulationCompleted());
@@ -100,6 +100,7 @@ class SimulationResultServiceTest {
         saved.remove("startedAt");
         p.setSimulationResultJson(saved.toString());
         assertFalse(service.list(teacher, "newton_rings", null).get(0).has("startedAt"));
+        verify(progress, never()).saveSimulationResult(any());
         verify(progress, never()).save(any());
     }
     @Test void multiClassStudentCannotLeakOtherClassResult() throws Exception {

@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest @AutoConfigureMockMvc
-@TestPropertySource(properties = {"wuxiaozhi.test.database-id=teaching-context", "spring.jpa.hibernate.ddl-auto=create-drop",
+@TestPropertySource(properties = {"wuxiaozhi.test.database-id=teaching-context",
         "wuxiaozhi.jwt.secret=teaching-context-test-secret-long-enough-for-hs256"})
 class TeacherTeachingContextIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired MockMvc mvc;
@@ -52,10 +52,10 @@ class TeacherTeachingContextIntegrationTest extends MySqlIntegrationTestSupport 
         User second = user("context-second", "STUDENT", "实验二班");
         user("context-unassigned", "STUDENT", "未分配班级");
         var membership = new StudentClassMembership(); membership.setUserId(first.getId());
-        membership.setClassName("额外教学班"); membership.setAddedByUserId(teacher.getId()); memberships.saveAndFlush(membership);
+        membership.setClassName("额外教学班"); membership.setAddedByUserId(teacher.getId()); memberships.save(membership);
         for (User pupil : new User[] { first, second }) {
-            var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
-            assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName(pupil.getStudentClass()); assignments.saveAndFlush(assignment);
+            var assignment = new StudentExperimentAssignment(); assignment.scheduleStart(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
+            assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName(pupil.getStudentClass()); assignments.save(assignment);
             call("POST", "/api/sessions", token(pupil), Map.of("experimentCode", "newton_rings", "studentName", pupil.getDisplayName()), 200);
         }
         String staff = token(teacher), limited = token(restricted);
@@ -87,7 +87,7 @@ class TeacherTeachingContextIntegrationTest extends MySqlIntegrationTestSupport 
         call("PUT", other, staff, Map.of("className", "实验一班"), 403);
         var otherAssignment = new StudentExperimentAssignment(); otherAssignment.setUserId(first.getId());
         otherAssignment.setExperimentCode("tensile_steel"); otherAssignment.setClassName("实验一班");
-        otherAssignment.setAssignedByUserId(teacher.getId()); assignments.saveAndFlush(otherAssignment);
+        otherAssignment.setAssignedByUserId(teacher.getId()); assignments.save(otherAssignment);
         call("PUT", other, staff, Map.of("className", "实验一班"), 200);
         assertThat(call("GET", other, staff, null, 200).get("classes")).hasSize(1);
         assertThat(call("GET", CONTEXT, staff, null, 200).get("className").asText()).isEqualTo("实验二班");
@@ -101,7 +101,7 @@ class TeacherTeachingContextIntegrationTest extends MySqlIntegrationTestSupport 
         assertThat(call("GET", "/api/teacher/feedback?experimentCode=newton_rings", staff, null, 200)).isEqualTo(feedback);
         call("GET", CONTEXT, token(first), null, 403);
         call("PUT", CONTEXT, staff, Map.of("className", "实验二班"), 200);
-        assignments.delete(assignments.findByUserIdAndExperimentCode(second.getId(), "newton_rings").orElseThrow());
+        assignments.deleteById(assignments.findByUserIdAndExperimentCode(second.getId(), "newton_rings").orElseThrow().getId());
         JsonNode removed = call("GET", CONTEXT, staff, null, 200);
         assertThat(removed.get("classes")).hasSize(1);
         assertThat(removed.get("className").asText()).isEmpty();

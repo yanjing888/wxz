@@ -1,27 +1,45 @@
 package com.wuxiaozhi.repository;
 
 import com.wuxiaozhi.entity.User;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface UserRepository extends JpaRepository<User, Long> {
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-    @org.springframework.data.jpa.repository.Query("select u from User u where u.role = 'ADMIN' order by u.id")
+@Mapper
+public interface UserRepository extends BaseRepository<User, Long> {
+    @Select("SELECT * FROM users WHERE `role` = 'ADMIN' ORDER BY id FOR UPDATE")
     List<User> lockAdmins();
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-    @org.springframework.data.jpa.repository.Query("select u from User u where u.id = :id")
-    java.util.Optional<User> lockById(@org.springframework.data.repository.query.Param("id") Long id);
-    Optional<User> findByUsername(String username);
-    Optional<User> findFirstByDisplayName(String displayName);
-    boolean existsByUsername(String username);
 
-    List<User> findByRoleOrderByDisplayNameAsc(String role);
+    @Select("SELECT * FROM users WHERE id = #{id} FOR UPDATE")
+    Optional<User> lockById(@Param("id") Long id);
 
-    List<User> findByRoleAndStudentClassOrderByDisplayNameAsc(String role, String studentClass);
+    @Select("SELECT * FROM users WHERE username = #{username}")
+    Optional<User> findByUsername(@Param("username") String username);
 
-    long countByRole(String role);
+    @Select("SELECT * FROM users WHERE display_name = #{displayName} LIMIT 1")
+    Optional<User> findFirstByDisplayName(@Param("displayName") String displayName);
 
-    long countByRoleAndStudentClass(String role, String studentClass);
+    @Select("SELECT EXISTS(SELECT 1 FROM users WHERE username = #{username})")
+    boolean existsByUsername(@Param("username") String username);
+
+    @Select("SELECT * FROM users WHERE `role` = #{role} ORDER BY display_name")
+    List<User> findByRoleOrderByDisplayNameAsc(@Param("role") String role);
+
+    @Select("""
+            SELECT * FROM users
+            WHERE `role` = #{role} AND student_class <=> #{studentClass}
+            ORDER BY display_name
+            """)
+    List<User> findByRoleAndStudentClassOrderByDisplayNameAsc(
+            @Param("role") String role,
+            @Param("studentClass") String studentClass);
+
+    @Select("SELECT COUNT(*) FROM users WHERE `role` = #{role}")
+    long countByRole(@Param("role") String role);
+
+    @Select("SELECT COUNT(*) FROM users WHERE `role` = #{role} AND student_class <=> #{studentClass}")
+    long countByRoleAndStudentClass(@Param("role") String role, @Param("studentClass") String studentClass);
 }

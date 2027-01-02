@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest @AutoConfigureMockMvc
-@TestPropertySource(properties = {"wuxiaozhi.test.database-id=experiment-management", "spring.jpa.hibernate.ddl-auto=create-drop", "wuxiaozhi.jwt.secret=experiment-management-isolated-test-secret-long-enough"})
+@TestPropertySource(properties = {"wuxiaozhi.test.database-id=experiment-management", "wuxiaozhi.jwt.secret=experiment-management-isolated-test-secret-long-enough"})
 class ExperimentManagementIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -30,7 +30,7 @@ class ExperimentManagementIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired JwtUtil jwt;
     String token(String role) {
         var u = new User(); u.setUsername("management-" + role); u.setDisplayName(role); u.setRole(role); u.setPasswordHash("unused-test-hash");
-        users.saveAndFlush(u); return "Bearer " + jwt.generateToken(u.getId(), u.getUsername(), role, u.getAuthVersion());
+        users.save(u); return "Bearer " + jwt.generateToken(u.getId(), u.getUsername(), role, u.getAuthVersion());
     }
     @Test void teacherCanPersistTutorialAndUploadMediaButStudentCannotManage() throws Exception {
         String teacher = token("TEACHER"), student = token("STUDENT"), path = "/api/teacher/experiment-management/newton_rings";
@@ -99,7 +99,7 @@ class ExperimentManagementIntegrationTest extends MySqlIntegrationTestSupport {
         row.setUpdatedBy(77L);
         row.setUpdatedAt(java.time.LocalDateTime.now());
         row.setContentJson(content);
-        definitions.saveAndFlush(row);
+        definitions.save(row);
         var loaded = configs.getByCode("relativity");
         assertThat(loaded.getName()).isEqualTo("本校相对论效应");
         assertThat(loaded.getTeachingContent()).isEqualTo("教师补充说明");

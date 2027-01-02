@@ -1,18 +1,27 @@
 package com.wuxiaozhi.repository;
 
 import com.wuxiaozhi.entity.AiConversation;
-import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface AiConversationRepository extends JpaRepository<AiConversation, Long> {
-    List<AiConversation> findByUserIdAndToolCodeOrderByUpdatedAtDesc(Long userId, String toolCode);
+@Mapper
+public interface AiConversationRepository extends BaseRepository<AiConversation, Long> {
+    @Select("""
+            SELECT * FROM ai_conversations
+            WHERE user_id = #{userId} AND tool_code = #{toolCode}
+            ORDER BY updated_at DESC
+            """)
+    List<AiConversation> findByUserIdAndToolCodeOrderByUpdatedAtDesc(
+            @Param("userId") Long userId,
+            @Param("toolCode") String toolCode);
 
-    Optional<AiConversation> findByIdAndUserId(Long id, Long userId);
+    @Select("SELECT * FROM ai_conversations WHERE id = #{id} AND user_id = #{userId}")
+    Optional<AiConversation> findByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<AiConversation> findForUpdateByIdAndUserId(Long id, Long userId);
+    @Select("SELECT * FROM ai_conversations WHERE id = #{id} AND user_id = #{userId} FOR UPDATE")
+    Optional<AiConversation> findForUpdateByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 }
