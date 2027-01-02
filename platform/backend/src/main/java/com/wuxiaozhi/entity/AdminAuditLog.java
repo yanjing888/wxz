@@ -1,14 +1,17 @@
 package com.wuxiaozhi.entity;
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
-@Entity @Table(name="admin_audit_logs") @Getter @Setter
+@TableName("admin_audit_logs")
+@Getter @Setter
 public class AdminAuditLog {
-    @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
+    @TableId(type = IdType.AUTO) private Long id;
     private Long actorId;
-    @Column(length=32) private String action;
+    private String action;
     private Long targetUserId;
-    @Column(length=200) private String summary;
+    private String summary;
     private LocalDateTime createdAt=LocalDateTime.now();
 }

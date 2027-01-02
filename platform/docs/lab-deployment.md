@@ -127,9 +127,13 @@ wuxiaozhi:
 
 ## 升级和历史数据
 
+升级前备份数据库，并在恢复的副本上验证。默认启动时，后端按 [schema.sql](../backend/src/main/resources/db/schema.sql) 创建缺失表，补齐已知可空或有默认值的缺失列，保留已有记录、列类型和约束。学校要求手动管理结构时，设置 `spring.sql.init.mode=never`，在启动前完成[建表与升级](../README.md#建表与升级)。
+
+旧版 MySQL 库若需新增独立实验室，先检查 `lab_rooms.experiment_code`。该列仍有非空限制时，审核并执行 [lab-schema-migration.sql](../config/lab-schema-migration.sql) 中对应的 `ALTER TABLE` 语句。已有工位、课次和入座记录可保留。
+
 ### 仿真预习结果同步（2026-10-29）
 
-此版本需同时更新前端和后端。`student_experiment_progress` 新增可空的 `simulation_result_json LONGTEXT` 字段；默认 `spring.jpa.hibernate.ddl-auto=update` 会在启动时添加。禁用自动建表的环境，检查该列不存在后执行：
+此版本需同时更新前端和后端。默认启动时，后端会为 `student_experiment_progress` 补充可空的 `simulation_result_json LONGTEXT` 列。关闭自动初始化时，确认缺列后执行以下 SQL。
 
 ```sql
 ALTER TABLE student_experiment_progress ADD COLUMN simulation_result_json LONGTEXT NULL;
@@ -139,7 +143,9 @@ ALTER TABLE student_experiment_progress ADD COLUMN simulation_result_json LONGTE
 
 历史记录仅有“仿真已完成”标记时显示“已完成 · 暂无明细”，不会补造分数。学生使用保留旧学习记录的原浏览器重新进入仿真页面后，需最终确认成绩才能补传；原浏览器记录已清除的明细无法恢复。同步失败不会关闭仿真，页面提供重试入口，临时网络或服务故障会自动重试。当前只保存最近一次已提交结果，重新练习未提交时仍显示上一次结果。
 
-更新 JAR 前备份数据库；首次从磁盘存储版本升级时也保留原 uploads。当前简化不删除学生、课次、入座或报告历史记录，也不要求转换已有工位。旧版本 MySQL 库若需新增独立实验室，先按 `config/lab-schema-migration.sql` 解除旧实验项目非空限制；新增字段由现有 `ddl-auto=update` 创建。禁止自动变更结构的部署环境应先在备份恢复的测试库审查变更。
+### 历史文件导入
+
+首次从磁盘存储版本升级时，更新 JAR 前也要备份原 uploads 目录。
 
 图片、采集成像、纠错标注和资料附件统一保存在 MySQL 的 `stored_uploads` 表中（二进制 LONGBLOB），原 `/uploads/文件名` 地址继续有效。新上传不会写入或创建本地 uploads 目录，Dify 直接读取数据库中的图片上传分析。
 

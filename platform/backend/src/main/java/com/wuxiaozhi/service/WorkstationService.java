@@ -227,7 +227,13 @@ public class WorkstationService {
     public void closeLesson(Long teacherId,String code,Long roomId) {
         var teacher=teacher(teacherId);var room=room(code,roomId);lockRoom(room.getId());var lesson=activeLesson(room.getId());
         if(lesson==null)return;lessonAccess(teacher,lesson);
-        for(var s:stations.findByRoomIdOrderByCodeAsc(room.getId())){lockStation(s.getId());s.setInspectionEnabled(false);s.setGroupCodeHash(null);s.setGroupCodeExpiresAt(null);stations.save(s);}
+        for (var candidate : stations.findByRoomIdOrderByCodeAsc(room.getId())) {
+            var station = lockStation(candidate.getId());
+            station.setInspectionEnabled(false);
+            station.setGroupCodeHash(null);
+            station.setGroupCodeExpiresAt(null);
+            stations.save(station);
+        }
         for(var use:uses.findByLessonIdAndEndedAtIsNull(lesson.getId()))end(use,"LESSON_CLOSED");
         lesson.setStatus("CLOSED");lesson.setEndedAt(LocalDateTime.now());lessons.save(lesson);
     }
@@ -280,7 +286,7 @@ public class WorkstationService {
     }
     @Transactional
     public LabRoom renameRoom(Long adminId,String code,Long roomId,String name) {
-        deviceManager(teacher(adminId));var room=room(code,roomId);lockRoom(room.getId());
+        deviceManager(teacher(adminId));var room=lockRoom(room(code,roomId).getId());
         if(name==null||name.isBlank()||name.trim().length()>100)throw fail(HttpStatus.BAD_REQUEST,"请填写有效的实验室名称");
         room.setName(name.trim());return rooms.save(room);
     }

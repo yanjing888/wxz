@@ -14,7 +14,7 @@
 
 教师在「实验评价」主表中查看最近一次得分。点击学生所在行「仿真详情」下的「查看详情」，可在小列表中查看该实验的仿真次数、各次记录时间、通过情况和得分。点击某次的「查看」可预览和下载对应的预习报告，关闭报告后回到小列表。未通过的提交同样保留，重试同一版本不重复计次。预习成绩单独展示，已取得的实操准入保留。已有最新报告自动纳入记录，升级前已被覆盖的内容无法还原。
 
-前后端需一起更新。当前结果仍存于学生进度，下一次正式提交时在同一事务中将旧报告归档到 optics_submissions。默认 Hibernate update 自动建表，关闭自动更新的部署请先备份并执行[建表 SQL](../backend/src/main/resources/db/manual/optics-submissions.sql)。
+前后端需一起更新。当前结果仍存于学生进度，下一次正式提交时在同一事务中将旧报告归档到 `optics_submissions`。默认启动时自动创建缺失表。关闭自动初始化时，按[建表与升级](../README.md#建表与升级)备份并在副本验证[建表 SQL](../backend/src/main/resources/db/manual/optics-submissions.sql)。
 
 ## 教学操作
 
@@ -53,6 +53,6 @@
 
 ## 构建与检查
 
-平台发布包使用 `frontend/public/physics-lab` 中的在线版，沿用现有前后端打包流程。正式入口根据 `/app/` 基址解析，开发模式也支持根路径。部署时同时更新前后端。备份后在测试库验证升级。启用 Hibernate update 时可自动创建 `physics_lab_attempts` 及 `student_experiment_progress.simulation_score`。关闭自动更新的已有 MySQL 库可审阅[手动迁移 SQL](../backend/src/main/resources/db/manual/physics-lab.sql)。
+平台发布包使用 `frontend/public/physics-lab` 中的在线版，沿用现有前后端打包流程。正式入口根据 `/app/` 基址解析，开发模式也支持根路径。部署时同时更新前后端。备份后在测试库验证升级。默认启动时可自动创建 `physics_lab_attempts` 并补充 `student_experiment_progress.simulation_score`。关闭自动初始化的已有 MySQL 库可审阅[手动迁移 SQL](../backend/src/main/resources/db/manual/physics-lab.sql)。
 
 在 `platform/frontend` 运行 `npm run test:physics-lab` 检查消息、历史、班级筛选、Excel 和引擎样本。评分变更时先对照教学规则复核，确认后执行 `node scripts/check-physics-lab-samples.mjs --update` 更新测试样本。按[平台测试配置](../README.md)设置隔离 MySQL 后在 `platform/backend` 运行 `mvn "-Dtest=PhysicsLab*" test`。课堂试点前还需在学校网络和学生终端上检查并发加载、共用机换号、断网恢复、教师核分与导出。

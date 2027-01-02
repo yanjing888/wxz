@@ -1,11 +1,17 @@
 package com.wuxiaozhi.repository;
+
 import com.wuxiaozhi.entity.LabRoom;
-import org.springframework.data.jpa.repository.*;
-import org.springframework.data.repository.query.Param;
-import jakarta.persistence.LockModeType;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
 import java.util.Optional;
-public interface LabRoomRepository extends JpaRepository<LabRoom,Long> {
-    Optional<LabRoom> findByExperimentCode(String code);
-    @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select r from LabRoom r where r.id=:id")
+
+@Mapper
+public interface LabRoomRepository extends BaseRepository<LabRoom, Long> {
+    @Select("SELECT * FROM lab_rooms WHERE experiment_code = #{code}")
+    Optional<LabRoom> findByExperimentCode(@Param("code") String code);
+
+    @Select("SELECT * FROM lab_rooms WHERE id = #{id} FOR UPDATE")
     Optional<LabRoom> lockById(@Param("id") Long id);
 }

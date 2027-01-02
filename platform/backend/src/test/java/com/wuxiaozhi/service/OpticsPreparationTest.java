@@ -47,7 +47,7 @@ class OpticsPreparationTest {
             assertTrue(service.list(teacher,code,null).get(0).get("reportReady").asBoolean());
             assertEquals(result.get("readings"),service.detail(teacher,code,7L).get("readings"));
             assertTrue(service.save(7L,code,input).get("passed").asBoolean());
-            verify(repo,times(1)).save(progress);
+            verify(repo,times(1)).saveSimulationResult(progress);
             service.save(7L,code,input.deepCopy().put("revision",501).put("endedAtStep",3));
             var early=service.list(teacher,code,null).get(0);
             assertEquals(3,early.get("completedSteps").asInt());

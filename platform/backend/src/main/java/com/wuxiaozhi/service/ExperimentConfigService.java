@@ -275,7 +275,7 @@ public class ExperimentConfigService {
         try { entity.setContentJson(objectMapper.writeValueAsString(current)); }
         catch (IOException e) { throw new IllegalStateException(e); }
         entity.setUpdatedAt(java.time.LocalDateTime.now()); entity.setUpdatedBy(userId);
-        definitions.saveAndFlush(entity);
+        definitions.save(entity);
         return managementDetail(code);
     }
 

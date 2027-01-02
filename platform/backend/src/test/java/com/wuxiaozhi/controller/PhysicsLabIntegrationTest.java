@@ -7,6 +7,7 @@ import com.wuxiaozhi.entity.StudentClassMembership;
 import com.wuxiaozhi.entity.StudentExperimentProgress;
 import com.wuxiaozhi.entity.User;
 import com.wuxiaozhi.entity.UserRole;
+import com.wuxiaozhi.repository.PhysicsLabAttemptRepository;
 import com.wuxiaozhi.repository.StudentClassMembershipRepository;
 import com.wuxiaozhi.repository.StudentExperimentProgressRepository;
 import com.wuxiaozhi.repository.UserRepository;
@@ -36,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@TestPropertySource(properties = {"wuxiaozhi.test.database-id=physics-lab", "spring.jpa.hibernate.ddl-auto=create-drop",
+@TestPropertySource(properties = {"wuxiaozhi.test.database-id=physics-lab",
         "wuxiaozhi.jwt.secret=physics-lab-test-secret-long-enough-for-hs256"})
 class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
     static final String ROOT = "/api/student/experiments/";
@@ -50,6 +51,7 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired UserRepository users;
     @Autowired StudentClassMembershipRepository memberships;
     @Autowired StudentExperimentProgressRepository progress;
+    @Autowired PhysicsLabAttemptRepository attempts;
     @Autowired com.wuxiaozhi.service.PhysicsLabService simulationService;
 
     @Autowired PlatformTransactionManager transactions;
@@ -63,7 +65,7 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         record.setExperimentCode("gamma");
         record.setReportCompleted(true);
         record.setReportSectionsJson("{}");
-        Long id = progress.saveAndFlush(record).getId();
+        Long id = progress.save(record).getId();
 
         var tx = new TransactionTemplate(transactions);
         tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -87,11 +89,12 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
             row.setTeacherScore(83.0);
             row.setTeacherScoreMax(100.0);
             row.setGradingCompleted(true);
+            progress.saveGrading(row);
         } else {
             row.setSimulationScore(96);
             row.setSimulationCompleted(true);
+            progress.savePhysicsResult(row);
         }
-        progress.saveAndFlush(row);
     }
 
     @Test
@@ -139,6 +142,7 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         assertThat(first.path("result").isNull()).isTrue();
         assertThat(first.path("totalSteps").asInt()).isEqualTo(8);
         String id = first.get("id").asText();
+        assertThat(java.util.UUID.fromString(id).toString()).isEqualTo(id);
         assertThat(simulationService.mentorProgress(student.getId(), "gamma", id, false)).isEmpty();
         assertThat(simulationService.mentorProgress(student.getId(), "gamma", id, true))
                 .contains("必做项完成 0/8", "记录数 0").doesNotContain(id, "student", "score", "rubric");
@@ -149,6 +153,9 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         call(student, put(path), save(1, draft, true), 409);
         var active = call(student, put(path), save(1, draft, false), 200);
         assertThat(active.path("status").asText()).isEqualTo("ACTIVE");
+        var persisted = attempts.findById(id).orElseThrow();
+        assertThat(persisted.getRevision()).isEqualTo(1L);
+        assertThat(json.readTree(persisted.getResultJson())).isEqualTo(draft);
         assertThat(taskStates(student, "CURRENT", "CURRENT", "CURRENT").at("/0/latestSimulation/status").asText())
                 .isEqualTo("ACTIVE");
         assertThat(call(student, put(path), save(1, draft, false), 200)).isEqualTo(active);
@@ -193,6 +200,10 @@ class PhysicsLabIntegrationTest extends MySqlIntegrationTestSupport {
         assertThat(ready.path("completedSteps").asInt()).isEqualTo(8);
         taskStates(student, "CURRENT", "CURRENT", "CURRENT");
         var submitted = call(student, put(GAMMA + "/" + second), save(2, complete, true), 200);
+        var persistedSubmission = attempts.findById(second).orElseThrow();
+        assertThat(persistedSubmission.getSubmittedAt()).isNotNull();
+        assertThat(persistedSubmission.getRevision()).isEqualTo(2L);
+        assertThat(json.readTree(persistedSubmission.getResultJson())).isEqualTo(complete);
         assertThat(submitted.get("score").asInt()).isEqualTo(100);
         assertThat(submitted.get("passed").asBoolean()).isTrue();
         assertThat(submitted.get("rubric").size()).isEqualTo(8);

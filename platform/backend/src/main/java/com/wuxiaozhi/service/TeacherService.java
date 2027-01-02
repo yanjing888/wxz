@@ -450,7 +450,7 @@ public class TeacherService {
     public Map<String, Object> completeGrade(User teacher, Long sessionId, CompleteGradeRequest request) {
         LabSession session = getSessionForTeacher(teacher, sessionId);
         StudentExperimentProgress progress = progressRepository
-                .findByUserIdAndExperimentCode(session.getUserId(), session.getExperimentCode())
+                .lockByUserAndCode(session.getUserId(), session.getExperimentCode())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "未找到该学生的实验进度"));
         if(!progress.isReportCompleted()||progress.getReportSessionId()!=null&&!sessionId.equals(progress.getReportSessionId()))throw new ResponseStatusException(HttpStatus.CONFLICT,"只能批改当前已正式提交的报告");
         progress.setTeacherScore(request.getScore());
@@ -459,7 +459,7 @@ public class TeacherService {
         progress.setGradingCompleted(true);
         progress.setGradingAt(LocalDateTime.now());
         progress.setUpdatedAt(LocalDateTime.now());
-        progressRepository.save(progress);
+        progressRepository.saveGrading(progress);
         return getReport(teacher, sessionId);
     }
 
@@ -507,7 +507,7 @@ public class TeacherService {
                                 progress.setAiReviewJson(writeJson(resp.getData()));
                             }
                             progress.setUpdatedAt(LocalDateTime.now());
-                            progressRepository.save(progress);
+                            progressRepository.saveAiReview(progress);
                         }));
     }
 
@@ -609,8 +609,8 @@ public class TeacherService {
             try{roster.scope(teacher,cls);}catch(ResponseStatusException e){result.setSkipped(result.getSkipped()+1);result.getErrors().add(username+"：无权导入该教学班");continue;}
             var existing=userRepository.findByUsername(username);User user;
             if(existing.isPresent()){
-                user=existing.get();if(!UserRole.STUDENT.equalsIgnoreCase(user.getRole())||!name.equals(user.getDisplayName())){result.setSkipped(result.getSkipped()+1);result.getErrors().add(username+"：账号已存在，请核对姓名和身份；未覆盖原账号");continue;}
-                if (!codes.isEmpty()) userRepository.lockById(user.getId()).orElseThrow();
+                user = userRepository.lockById(existing.get().getId()).orElseThrow();
+                if(!UserRole.STUDENT.equalsIgnoreCase(user.getRole())||!name.equals(user.getDisplayName())){result.setSkipped(result.getSkipped()+1);result.getErrors().add(username+"：账号已存在，请核对姓名和身份；未覆盖原账号");continue;}
                 if(user.getStudentClass()==null||user.getStudentClass().isBlank()){user.setStudentClass(cls);userRepository.save(user);}
                 result.setUpdated(result.getUpdated()+1);
             }else{
@@ -680,7 +680,8 @@ public class TeacherService {
         int count = 0;
         for (var assignment : selected) {
             if (!assignment.isOpenAt(now)) {
-                assignment.setStartAt(now);
+                assignment.scheduleStart(now);
+                assignmentRepository.save(assignment);
                 count++;
             }
         }
@@ -709,7 +710,7 @@ public class TeacherService {
             if(codes.contains(assignment.getExperimentCode())&&!cls.equals(owner))throw new ResponseStatusException(HttpStatus.CONFLICT,student.getDisplayName()+"已在“"+owner+"”分配此实验，不能跨班重复分配同一实验");
             if(replace&&cls.equals(owner)&&!codes.contains(assignment.getExperimentCode()))requireUnstarted(assignment);
         }
-        if(replace)for(var assignment:existing)if(cls.equals(assignmentClass(assignment,student))&&!codes.contains(assignment.getExperimentCode()))assignmentRepository.delete(assignment);
+        if(replace)for(var assignment:existing)if(cls.equals(assignmentClass(assignment,student))&&!codes.contains(assignment.getExperimentCode()))assignmentRepository.deleteById(assignment.getId());
         for(String code:codes){
             var assignment=existing.stream().filter(x->code.equals(x.getExperimentCode())).findFirst().orElse(null);
             if (assignment == null) {
@@ -743,7 +744,7 @@ public class TeacherService {
             }
         }
         // 旧任务没有 startAt 且已开放。省略开始时间时不能重置其兼容标记。
-        if (start != null) assignment.setStartAt(start);
+        if (start != null) assignment.scheduleStart(start);
         if (due != null) assignment.setReportDueAt(due);
     }
 
@@ -756,7 +757,7 @@ public class TeacherService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void unassignExperiment(User teacher,Long userId,String experimentCode){
         User student=requireStudentForTeacher(teacher,userId);var assignment=assignmentRepository.findByUserIdAndExperimentCode(userId,experimentCode).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"分配不存在"));
-        roster.scope(teacher,assignmentClass(assignment,student));requireUnstarted(assignment);assignmentRepository.delete(assignment);
+        roster.scope(teacher,assignmentClass(assignment,student));requireUnstarted(assignment);assignmentRepository.deleteById(assignment.getId());
     }
 
     public List<EnvCheckLog> getEnvLogsForTeacher(User teacher, Long sessionId) {

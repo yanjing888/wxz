@@ -136,6 +136,7 @@ public class PhysicsLabService {
             row.setSubmittedAt(row.getUpdatedAt());
             updateBest(row, grade);
         }
+        attempts.save(row);
         return summary(row.header());
     }
 
@@ -195,7 +196,7 @@ public class PhysicsLabService {
         p.setSimulationScore(grade.score());
         // 复习不能改写已提交报告的更新时间。
         if (!p.isReportCompleted() && p.getReportSessionId() == null) p.setUpdatedAt(row.getSubmittedAt());
-        progress.save(p);
+        progress.savePhysicsResult(p);
     }
 
     private static boolean sameEndedMeasurements(JsonNode previous, JsonNode next) {

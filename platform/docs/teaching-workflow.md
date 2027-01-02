@@ -48,7 +48,7 @@
 
 ## 兼容与验证
 
-本次为分配表 `student_experiment_assignments` 增加可空的 `start_at` 和 `wait_for_teacher`。旧记录两列均为空，升级后视为已开放，保留历史实操、进度和成绩。未开始的旧任务可重新设置未来的开放时间。新任务由服务器写入开始时间或等待教师标记。默认 Hibernate `update` 自动建列，关闭自动更新时先备份并执行[增量 SQL](../backend/src/main/resources/db/manual/assignment-opening.sql)。前后端需同步更新。旧后端无法保存开始时间，升级前填过的时间需重新核对。
+本次为分配表 `student_experiment_assignments` 增加可空的 `start_at` 和 `wait_for_teacher`。旧记录两列均为空，升级后视为已开放，保留历史实操、进度和成绩。未开始的旧任务可重新设置未来的开放时间。新任务由服务器写入开始时间或等待教师标记。默认启动时自动补齐这两列。关闭自动初始化时，按[建表与升级](../README.md#建表与升级)备份并在副本验证[增量 SQL](../backend/src/main/resources/db/manual/assignment-opening.sql)。前后端需同步更新。旧后端无法保存开始时间，升级前填过的时间需重新核对。
 
 学生进度中的 `currentTask` 表示该项已开放且尚未完成，可以同时有多个。未开放时返回 `SCHEDULED`，其余保留报告和仿真完成状态。学生端等待时使用 `GET /api/student/experiments/availability` 只查询本人任务的开放时间及状态。页面计时器触发重新核对，不能替代后端权限检查。
 

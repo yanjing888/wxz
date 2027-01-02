@@ -76,7 +76,7 @@ public class StudentFileService {
     public void delete(Long userId, Long fileId) {
         StudentFile file = fileRepository.findByIdAndUserId(fileId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "资料不存在"));
-        fileRepository.delete(file);
+        fileRepository.deleteById(file.getId());
         // The same image may also appear in chat/report history. Removing a
         // library entry must not remove the shared binary from those records.
     }

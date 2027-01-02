@@ -61,6 +61,14 @@ MySQL 是唯一数据库，无需额外启用 profile。程序不再读取 `mysq
 CREATE DATABASE wuxiaozhi DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+### 建表与升级
+
+后端使用 Spring Boot 3.2.5 和 MyBatis-Plus 3.5.7。沿用外部 `config/application.yml` 的 `spring.datasource`，旧版 `spring.jpa` 配置可移除。
+
+默认启动时，后端按 [schema.sql](backend/src/main/resources/db/schema.sql) 创建缺失的表，再按 [TeachingSchema 的兼容清单](backend/src/main/java/com/wuxiaozhi/config/TeachingSchema.java) 为旧表补齐已知的可空列或有默认值的列。自动初始化需要建表权限，补列时还需要 `ALTER` 权限。该过程不会删除表或字段、覆盖已有数据，也不会调整已有字段类型或约束。
+
+升级前备份数据库，先在恢复的副本上核对结构，验证提交、评分和历史记录。禁止应用修改表结构时，在外部配置中设置 `spring.sql.init.mode=never`，由数据库管理员在启动前对照脚本完成建表和增量变更。仅执行脚本中的 `CREATE TABLE IF NOT EXISTS` 无法给旧表补列。旧版实验室约束的处理见[升级和历史数据](docs/lab-deployment.md#升级和历史数据)。
+
 ### 后端自动化测试
 
 集成测试也使用 MySQL，每个测试上下文创建独立的 `wxz_test_...` 随机数据库，结束后自动删除，不连接教学数据库。测试账号需拥有创建、删除测试库及库内建表读写权限。PowerShell 中设置仅供测试进程使用的连接信息后执行：
@@ -74,6 +82,8 @@ mvn test
 ```
 
 测试连接未配置或 MySQL 不可用时测试会失败，不使用运行环境的教学数据库或其他数据库替代。
+
+**MyBatis-Plus 迁移验证记录**（基于 `beihua` 分支 `30236ba67692` 的迁移工作区，后端 1.0.0）。在 Windows、JDK 21.0.11（编译目标 Java 17）、Maven 3.9.16、隔离 MySQL 8.0.46 下，`mvn clean verify` 通过 227 项测试，含 63 项集成测试，无跳过。覆盖牛顿环任务分配、报告提交与重试、并发更新、评分冲突、成绩导出和模拟旧库补列。打包 JAR 已核对包含 MyBatis-Plus 3.5.7，未包含旧版持久化依赖。此结果限本地测试环境，未接入学校数据库或真实课堂。
 
 ### 一键启动
 

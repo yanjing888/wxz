@@ -18,7 +18,7 @@ class ExperimentManagementTest {
         var repository = mock(ExperimentDefinitionRepository.class);
         var db = new HashMap<String, ExperimentDefinition>();
         when(repository.findById(anyString())).thenAnswer(i -> Optional.ofNullable(db.get(i.getArgument(0))));
-        when(repository.saveAndFlush(any())).thenAnswer(i -> { ExperimentDefinition e = i.getArgument(0); e.setVersion(e.getVersion() == null ? 0L : e.getVersion() + 1); db.put(e.getCode(), e); return e; });
+        when(repository.save(any())).thenAnswer(i -> { ExperimentDefinition e = i.getArgument(0); e.setVersion(e.getVersion() == null ? 0L : e.getVersion() + 1); db.put(e.getCode(), e); return e; });
         ReflectionTestUtils.setField(service, "definitions", repository);
         var config = service.getByCode("newton_rings");
         String device = mapper.writeValueAsString(config.getSteps().get("3").getDataFields());
@@ -50,7 +50,7 @@ class ExperimentManagementTest {
         var repository = mock(ExperimentDefinitionRepository.class); var db = new HashMap<String, ExperimentDefinition>();
         when(repository.findById(anyString())).thenAnswer(i -> Optional.ofNullable(db.get(i.getArgument(0))));
         when(repository.findAll()).thenAnswer(i -> new ArrayList<>(db.values()));
-        when(repository.saveAndFlush(any())).thenAnswer(i -> { ExperimentDefinition e = i.getArgument(0); e.setVersion(e.getVersion() == null ? 0L : e.getVersion() + 1); db.put(e.getCode(), e); return e; });
+        when(repository.save(any())).thenAnswer(i -> { ExperimentDefinition e = i.getArgument(0); e.setVersion(e.getVersion() == null ? 0L : e.getVersion() + 1); db.put(e.getCode(), e); return e; });
         ReflectionTestUtils.setField(service, "definitions", repository);
         var input = new com.wuxiaozhi.dto.experiment.ExperimentConfig(); input.setName("光学创新实验"); input.setCategory("optics"); input.setTeachingContent("实验目的：观察成像");
         var first = new com.wuxiaozhi.dto.experiment.StepConfig(); first.setTitle("搭建光路");

@@ -1,18 +1,21 @@
 package com.wuxiaozhi.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
-@Entity @Table(name="lab_lessons") @Getter @Setter
+@TableName("lab_lessons")
+@Getter @Setter
 public class LabLesson {
-    @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
-    @Column(nullable=false) private Long roomId;
-    @Column(nullable=false) private Long teacherId;
-    @Column(length=64) private String experimentCode;
-    @Column(nullable=false,length=64) private String className;
-    @Column(nullable=false,length=16) private String status="ACTIVE";
+    @TableId(type = IdType.AUTO) private Long id;
+    private Long roomId;
+    private Long teacherId;
+    private String experimentCode;
+    private String className;
+    private String status="ACTIVE";
     private LocalDateTime startedAt=LocalDateTime.now();
     private LocalDateTime endedAt;
 }

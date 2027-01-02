@@ -91,7 +91,7 @@ public class ExpertCaptureService {
         var session = labs.requireExpertSession(sessionId, userId);
         String code = session.getExperimentCode();
         boolean scoped = AcquisitionClient.requiresStation(config, code);
-        if (capture && scoped) stations.lockSession(session);
+        if (capture && scoped) session = stations.lockSession(sessionId);
         requireStep(session, userId, code, stepId);
         var experiment = experiments.getByCode(code);
         var step = experiment.getSteps() == null ? null : experiment.getSteps().get(String.valueOf(stepId));

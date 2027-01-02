@@ -71,7 +71,7 @@ public class ExpertHistoryService {
             ExpertConversation c = ownedThread(id, userId, expertId, labSessionId);
             if ((c.getArchivedAt() != null) != archived) {
                 c.setArchivedAt(archived ? LocalDateTime.now() : null);
-                repository.saveAndFlush(c);
+                repository.save(c);
             }
             return summary(c);
         }
@@ -138,7 +138,7 @@ public class ExpertHistoryService {
             if (!Objects.equals(studyScope, c.getStudyScope()))
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "会话与当前课程或仿真轮次不符");
             c.setThreadId(writableThread(new Scope(id, userId, labSessionId), expertId, c));
-            c.setMode(mode); c.setUpdatedAt(LocalDateTime.now()); repository.saveAndFlush(c);
+            c.setMode(mode); c.setUpdatedAt(LocalDateTime.now()); repository.save(c);
             return c.getThreadId();
         }
     }

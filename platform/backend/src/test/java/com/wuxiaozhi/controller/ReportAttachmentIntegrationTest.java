@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest @AutoConfigureMockMvc
-@TestPropertySource(properties = {"wuxiaozhi.test.database-id=report-attachment", "spring.jpa.hibernate.ddl-auto=create-drop",
+@TestPropertySource(properties = {"wuxiaozhi.test.database-id=report-attachment",
         "wuxiaozhi.jwt.secret=report-attachment-test-secret-long-enough-for-hs256"})
 class ReportAttachmentIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired MockMvc mvc;
@@ -56,12 +56,12 @@ class ReportAttachmentIntegrationTest extends MySqlIntegrationTestSupport {
         return result.isBlank() ? json.nullNode() : json.readTree(result);
     }
     LabSession session(User pupil, User teacher, String state) {
-        var assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
-        assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName(pupil.getStudentClass()); assignments.saveAndFlush(assignment);
+        var assignment = new StudentExperimentAssignment(); assignment.scheduleStart(java.time.LocalDateTime.now().minusMinutes(1)); assignment.setUserId(pupil.getId()); assignment.setExperimentCode("newton_rings");
+        assignment.setAssignedByUserId(teacher.getId()); assignment.setClassName(pupil.getStudentClass()); assignments.save(assignment);
         var s = new LabSession(); s.setUserId(pupil.getId()); s.setStudentName(pupil.getDisplayName()); s.setStudentClass(pupil.getStudentClass());
         s.setExperimentCode("newton_rings"); s.setExperimentName("牛顿环实验"); s.setStatus(state);
         s.setStartTime(LocalDateTime.now().minusDays(2)); if (state.equals("FINISHED")) s.setEndTime(LocalDateTime.now().minusDays(1));
-        return sessions.saveAndFlush(s);
+        return sessions.save(s);
     }
     JsonNode upload(String token, long sessionId, String filename, byte[] bytes, int expected) throws Exception {
         var request = multipart("/api/student/experiments/newton_rings/report-file")
@@ -108,7 +108,7 @@ class ReportAttachmentIntegrationTest extends MySqlIntegrationTestSupport {
         for (int step = 1; step <= 5; step++) {
             var record = new StepAssessment(); record.setUserId(pupil.getId()); record.setSessionId(finished.getId()); record.setExperimentCode("newton_rings"); record.setStepId(step);
             record.setStatus("PASSED"); record.setSubmittedAt(LocalDateTime.now()); record.setScore((double) scores[step - 1]);
-            record.setEvidenceJson("{\"images\":[\"/uploads/evidence.png\"],\"table\":[[\"读数\"],[\"12.35\"]]}"); assessments.saveAndFlush(record);
+            record.setEvidenceJson("{\"images\":[\"/uploads/evidence.png\"],\"table\":[[\"读数\"],[\"12.35\"]]}"); assessments.save(record);
         }
         list = call("GET", "/api/teacher/reports?experimentCode=newton_rings", staff, null, 200);
         assertThat(list.get(0).get("processScore").asDouble()).isEqualTo(100);
@@ -138,7 +138,7 @@ class ReportAttachmentIntegrationTest extends MySqlIntegrationTestSupport {
         assertThat(detail.at("/assessment/steps")).hasSize(5);
         assertThat(detail.at("/assessment/steps/0/record/evidenceJson").asText()).contains("evidence.png", "12.35");
         call("GET", detailPath, otherStaff, null, 403); call("GET", detailPath, student, null, 403);
-        assignments.delete(assignments.findByUserIdAndExperimentCode(pupil.getId(), "newton_rings").orElseThrow());
+        assignments.deleteById(assignments.findByUserIdAndExperimentCode(pupil.getId(), "newton_rings").orElseThrow().getId());
         byte[] unassignedExcel = mvc.perform(get(gradesPath).header("Authorization", "Bearer " + staff)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(unassignedExcel))) {
             assertThat(workbook.getSheetAt(0).getLastRowNum()).isZero();
@@ -148,11 +148,33 @@ class ReportAttachmentIntegrationTest extends MySqlIntegrationTestSupport {
     @Test void wordReportIsStoredWithoutConvertingOrAutoGeneratingContent() throws Exception {
         var teacher = user("word-teacher", "TEACHER", ""); var pupil = user("word-pupil", "STUDENT", "Word班");
         var finished = session(pupil, teacher, "FINISHED");
+        var previous = new StudentExperimentProgress();
+        previous.setUserId(pupil.getId());
+        previous.setExperimentCode("newton_rings");
+        previous.setSimulationScore(95);
+        previous.setSimulationCompleted(true);
+        previous.setAiReviewScore(7.5);
+        previous.setAiReviewComment("旧预评");
+        previous.setAiReviewJson("{}");
+        previous.setTeacherComment("旧评语");
+        previous.setTeacherScore(8.0);
+        previous.setGradingAt(LocalDateTime.now().minusDays(2));
+        progress.save(previous);
         byte[] bytes;
         try (var doc = new XWPFDocument(); var output = new ByteArrayOutputStream()) { doc.createParagraph().createRun().setText("学生独立撰写的报告"); doc.write(output); bytes = output.toByteArray(); }
         String student = token(pupil);
         var result = upload(student, finished.getId(), "报告.docx", bytes, 200);
         assertThat(result.get("reportSections")).isEmpty();
+        var stored = progress.findById(previous.getId()).orElseThrow();
+        assertThat(stored.getReportFileName()).isEqualTo("报告.docx");
+        assertThat(stored.getAiReviewScore()).isNull();
+        assertThat(stored.getAiReviewComment()).isNull();
+        assertThat(stored.getAiReviewJson()).isNull();
+        assertThat(stored.getTeacherComment()).isNull();
+        assertThat(stored.getTeacherScore()).isNull();
+        assertThat(stored.getGradingAt()).isNull();
+        assertThat(stored.getSimulationScore()).isEqualTo(95);
+        assertThat(stored.isSimulationCompleted()).isTrue();
         mvc.perform(get("/api/student/experiments/newton_rings/report-file").param("sessionId", finished.getId().toString()).header("Authorization", "Bearer " + student)).andExpect(status().isOk()).andExpect(content().bytes(bytes));
         var second = user("word-pdf-pupil", "STUDENT", "PDF班"); var secondSession = session(second, teacher, "FINISHED");
         byte[] pdf = "%PDF-1.4\n%%EOF".getBytes();

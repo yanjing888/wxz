@@ -1,48 +1,44 @@
 package com.wuxiaozhi.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "lab_sessions")
+@TableName("lab_sessions")
 @Getter
 @Setter
 public class LabSession {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @TableId(type = IdType.AUTO)
     private Long id;
 
-    @Column(nullable = false)
     private Long userId;
 
-    @Column(nullable = false, length = 64)
     private String experimentCode;
 
-    @Column(nullable = false, length = 128)
     private String experimentName;
 
-    @Column(length = 64)
     private String studentClass;
 
-    @Column(nullable = false, length = 64)
     private String studentName;
 
-    @Column(nullable = false)
     private int activeStep = 1;
 
     private int helpCount = 0;
     private int errorPointCount = 0;
     private int tutViewCount = 0;
+    @TableField("labl3count")
     private int labL3Count = 0;
 
-    @Column(nullable = false, length = 32)
     private String status = "ACTIVE";
 
-    @Column(nullable = false, updatable = false)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime startTime = LocalDateTime.now();
 
     private LocalDateTime endTime;
@@ -53,13 +49,11 @@ public class LabSession {
     private LocalDateTime cameraActiveAt;
 
     /** 是否开启自动安全巡检（教师端/学生端均可控制，持久化到会话） */
-    @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean envCheckEnabled = false;
 
     /** 从实验台「最近对话」列表归档隐藏，数据仍保留 */
-    @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean historyArchived = false;
 
-    @Transient
+    @TableField(exist = false)
     private String historyTitle;
 }
