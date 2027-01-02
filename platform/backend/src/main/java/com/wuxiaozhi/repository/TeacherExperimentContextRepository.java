@@ -1,9 +1,19 @@
 package com.wuxiaozhi.repository;
 
 import com.wuxiaozhi.entity.TeacherExperimentContext;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
 import java.util.Optional;
 
-public interface TeacherExperimentContextRepository extends JpaRepository<TeacherExperimentContext, Long> {
-    Optional<TeacherExperimentContext> findByTeacherIdAndExperimentCode(Long teacherId, String experimentCode);
+@Mapper
+public interface TeacherExperimentContextRepository extends BaseRepository<TeacherExperimentContext, Long> {
+    @Select("""
+            SELECT * FROM teacher_experiment_contexts
+            WHERE teacher_id = #{teacherId} AND experiment_code = #{experimentCode}
+            """)
+    Optional<TeacherExperimentContext> findByTeacherIdAndExperimentCode(
+            @Param("teacherId") Long teacherId,
+            @Param("experimentCode") String experimentCode);
 }

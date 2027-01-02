@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
-        "wuxiaozhi.test.database-id=expert-history", "spring.jpa.hibernate.ddl-auto=create-drop",
+        "wuxiaozhi.test.database-id=expert-history",
         "wuxiaozhi.jwt.secret=expert-history-isolated-test-secret-long-enough",
         "wuxiaozhi.workstations.scheduling-enabled=false", "wuxiaozhi.lab.bootstrap-enabled=false",
         "octop.preview.enabled=true", "octop.preview.expert-id=physics", "octop.preview.gateway-key=test-only",
@@ -60,7 +60,9 @@ class ExpertHistoryIntegrationTest extends MySqlIntegrationTestSupport {
         String api = "/api/ai/octop-preview/conversations";
         String id = link(7L, null, "physics", 1, false);
         String attempt = UUID.randomUUID().toString();
-        links.findById(id).orElseThrow().setStudyScope("gamma/" + attempt);
+        var conversation = links.findById(id).orElseThrow();
+        conversation.setStudyScope("gamma/" + attempt);
+        links.save(conversation);
         mvc.perform(get(api).principal(auth)).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get(api).principal(auth).param("experimentCode", "gamma"))
                 .andExpect(jsonPath("$.length()").value(0));

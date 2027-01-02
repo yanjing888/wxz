@@ -1,31 +1,34 @@
 package com.wuxiaozhi.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.Version;
 import lombok.Getter;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
 /** Progress belongs to an experiment, so opening another conversation cannot reset it. */
-@Entity
-@Table(name = "step_assessments", uniqueConstraints = @UniqueConstraint(columnNames = {"userId", "experimentCode", "stepId"}))
-@Getter @Setter
+@TableName("step_assessments")
+@Getter
+@Setter
 public class StepAssessment {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @TableId(type = IdType.AUTO)
     private Long id;
     @Version private Long version;
-    @Column(nullable = false) private Long userId;
-    @Column(nullable = false, length = 64) private String experimentCode;
-    @Column(nullable = false) private int stepId;
-    @Column(nullable = false) private Long sessionId;
-    @Column(nullable = false, length = 24) private String status = "PENDING";
+    private Long userId;
+    private String experimentCode;
+    private int stepId;
+    private Long sessionId;
+    private String status = "PENDING";
     private Double score;
-    @Column(length = 2000) private String comment;
-    @Column(length = 2000) private String studentNote;
+    private String comment;
+    private String studentNote;
     private Long teacherId;
     private String teacherName;
     private LocalDateTime submittedAt;
     private LocalDateTime reviewedAt;
-    @Column(columnDefinition = "LONGTEXT") private String evidenceJson;
-    @Column(columnDefinition = "LONGTEXT") private String historyJson = "[]";
-    @Column(columnDefinition = "TEXT") private String checkedCriteriaJson;
+    private String evidenceJson;
+    private String historyJson = "[]";
+    private String checkedCriteriaJson;
 }

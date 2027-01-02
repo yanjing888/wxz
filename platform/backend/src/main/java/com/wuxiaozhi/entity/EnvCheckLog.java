@@ -1,43 +1,39 @@
 package com.wuxiaozhi.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "env_check_logs")
+@TableName("env_check_logs")
 @Getter
 @Setter
 public class EnvCheckLog {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @TableId(type = IdType.AUTO)
     private Long id;
 
-    @Column(nullable = false)
     private Long sessionId;
 
-    @Column(nullable = false, length = 8)
     private String level;
 
-    @Column(columnDefinition = "TEXT")
     private String summary;
 
-    @Column(columnDefinition = "TEXT")
     private String suggestion;
 
-    @Column(length = 512)
     private String snapshotUrl;
 
     private Long workstationUseId;
     private Long workstationId;
     private Long lessonId;
-    @Column(length = 64)
     private String cameraCode;
     private LocalDateTime capturedAt;
 
-    @Column(nullable = false, updatable = false)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime createdAt = LocalDateTime.now();
 }

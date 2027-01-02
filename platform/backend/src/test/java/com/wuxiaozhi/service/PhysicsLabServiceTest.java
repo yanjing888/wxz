@@ -64,6 +64,7 @@ class PhysicsLabServiceTest {
         var body = mapper.createObjectNode().put("revision", 2).put("submit", true);
         body.set("result", result);
         var submitted = service.save(1L, "gamma", id, body);
+        verify(attempts).save(row);
         assertThat(submitted.passed()).isTrue();
         assertThat(submitted.score()).isEqualTo(100);
         assertThat(submitted.rubric().get(7).label()).isEqualTo("整理仪器并关机");

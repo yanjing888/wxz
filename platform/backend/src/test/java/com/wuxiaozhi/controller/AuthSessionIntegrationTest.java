@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
         "wuxiaozhi.test.database-id=auth-session-test",
-        "spring.jpa.hibernate.ddl-auto=create-drop","wuxiaozhi.auth.demo-users-enabled=true",
+        "wuxiaozhi.auth.demo-users-enabled=true",
         "wuxiaozhi.auth.self-registration-enabled=true",
         "wuxiaozhi.jwt.secret=auth-session-test-secret-must-be-at-least-32-bytes",
         "wuxiaozhi.jwt.expiration-ms=86400000"
@@ -370,7 +370,7 @@ class AuthSessionIntegrationTest extends MySqlIntegrationTestSupport {
 
     private void assignExperiments(Long userId, String... experimentCodes) {
         for (String code : experimentCodes) {
-            StudentExperimentAssignment assignment = new StudentExperimentAssignment(); assignment.setStartAt(java.time.LocalDateTime.now().minusMinutes(1));
+            StudentExperimentAssignment assignment = new StudentExperimentAssignment(); assignment.scheduleStart(java.time.LocalDateTime.now().minusMinutes(1));
             assignment.setUserId(userId);
             assignment.setExperimentCode(code);
             assignment.setAssignedByUserId(userId);

@@ -169,7 +169,7 @@ public class ProcessAssessmentService {
         row.setSubmittedAt(LocalDateTime.now());
         row.setEvidenceJson(snapshot(session, stepId, imageUrls, submittedTable));
         append(row, supplement ? "SUPPLEMENTED" : "SUBMITTED", note);
-        assessments.saveAndFlush(row);
+        assessments.save(row);
         return summary(session);
     }
     public double processWeight(String code) {
@@ -206,7 +206,7 @@ public class ProcessAssessmentService {
         row.setStatus(request.getPassed() ? "PASSED" : "REVISION");
         row.setTeacherId(teacher.getId()); row.setTeacherName(teacher.getDisplayName()); row.setReviewedAt(LocalDateTime.now());
         append(row, "REVIEWED", request.getComment());
-        assessments.saveAndFlush(row);
+        assessments.save(row);
         return summary(session);
     }
     private void append(StepAssessment row, String action, String note) {

@@ -3,6 +3,7 @@ package com.wuxiaozhi.service;
 import com.wuxiaozhi.entity.*;
 import com.wuxiaozhi.repository.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import java.util.*;
@@ -48,10 +49,14 @@ public class WorkstationBindingService {
         }
         return result;
     }
-    @Transactional
+    // 等待实验室行锁后，必须读取上一位教师刚刚提交的绑定。
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void save(Long teacherId,Long stationId,String className,List<Long> studentIds) {
-        var teacher=workstations.teacher(teacherId);var station=workstations.station(stationId);
-        rooms.lockById(station.getRoomId()).orElseThrow(()->fail(HttpStatus.NOT_FOUND,"实验室不存在"));
+        var teacher=workstations.teacher(teacherId);
+        var roomId = workstations.station(stationId).getRoomId();
+        rooms.lockById(roomId).orElseThrow(()->fail(HttpStatus.NOT_FOUND,"实验室不存在"));
+        var station = workstations.station(stationId);
+        if (!roomId.equals(station.getRoomId())) throw fail(HttpStatus.CONFLICT,"工位已变化，请刷新后重试");
         var current=bindings.findByStationId(stationId);
         if(current.stream().anyMatch(b->!accessible(teacher,b)))throw fail(HttpStatus.FORBIDDEN,"该工位绑定了其他教学班，请由对应教师清空后再绑定");
         var ids=new LinkedHashSet<>(studentIds);
@@ -63,15 +68,15 @@ public class WorkstationBindingService {
             if(!allowed.containsAll(ids))throw fail(HttpStatus.BAD_REQUEST,"请选择当前教学班中启用的学生");
             if(bindings.findByRoomId(station.getRoomId()).stream().anyMatch(b->ids.contains(b.getUserId())&&!b.getStationId().equals(stationId)))throw fail(HttpStatus.CONFLICT,"所选学生已绑定其他工位，请先在原工位解除绑定");
         }
-        bindings.deleteAll(current);bindings.flush();
+        for (var binding : current) bindings.deleteById(binding.getId());
         for(var id:ids){var binding=new WorkstationBinding();binding.setRoomId(station.getRoomId());binding.setStationId(stationId);binding.setUserId(id);binding.setClassName(className);binding.setTeacherId(teacherId);bindings.save(binding);}
     }
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void clearRoom(Long teacherId,Long roomId) {
         var teacher=workstations.teacher(teacherId);
         rooms.lockById(roomId).orElseThrow(()->fail(HttpStatus.NOT_FOUND,"实验室不存在"));
         var current=bindings.findByRoomId(roomId);
         if(current.stream().anyMatch(b->!accessible(teacher,b)))throw fail(HttpStatus.FORBIDDEN,"实验室含其他教学班的绑定，请由对应教师解除，或逐个管理本班工位");
-        bindings.deleteAll(current);
+        for (var binding : current) bindings.deleteById(binding.getId());
     }
 }

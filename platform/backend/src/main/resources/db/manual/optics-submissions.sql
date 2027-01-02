@@ -1,4 +1,5 @@
--- For installations without Hibernate schema updates. Existing scores stay on progress.
+-- For spring.sql.init.mode=never. Back up and verify on a copy before upgrading.
+-- Existing scores stay on student_experiment_progress.
 CREATE TABLE IF NOT EXISTS optics_submissions (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NOT NULL,

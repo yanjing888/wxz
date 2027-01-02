@@ -47,7 +47,7 @@ public class AdminService {
         if(id!=null)u.setAuthVersion(u.getAuthVersion()+1);
         users.save(u);
         var desired=new LinkedHashSet<String>();if(UserRole.STUDENT.equals(req.role())){if(!cls.isBlank())desired.add(cls);if(req.classes()!=null)req.classes().forEach(c->desired.add(c.trim()));}
-        for(var member:memberships.findByUserId(u.getId()))if(!desired.contains(member.getClassName()))memberships.delete(member);
+        for(var member:memberships.findByUserId(u.getId()))if(!desired.contains(member.getClassName()))memberships.deleteById(member.getId());
         for(var name:desired)if(!memberships.existsByUserIdAndClassName(u.getId(),name)){var m=new StudentClassMembership();m.setUserId(u.getId());m.setClassName(name);m.setAddedByUserId(actor);memberships.save(m);}
         if(!u.isEnabled())for(var use:uses.findByUserIdAndEndedAtIsNull(u.getId())){use.setEndedAt(LocalDateTime.now());use.setEndReason("ACCOUNT_DISABLED");uses.save(use);}
         record(actor,id==null?"CREATE_USER":"UPDATE_USER",u.getId(),u.getUsername()+" · "+u.getRole()+" · "+(u.isEnabled()?"启用":"停用"));return view(u);

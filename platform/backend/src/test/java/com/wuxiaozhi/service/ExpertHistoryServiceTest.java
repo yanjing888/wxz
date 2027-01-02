@@ -69,7 +69,7 @@ class ExpertHistoryServiceTest {
         assertEquals(true, service.setArchived(id, 7L, "physics", 88L, true).get("archived"));
         var firstArchive = link.getArchivedAt();
         service.setArchived(id, 7L, "physics", 88L, true);
-        verify(repo, times(1)).saveAndFlush(link);
+        verify(repo, times(1)).save(link);
         assertEquals(firstArchive, link.getArchivedAt());
         assertTrue(service.list(7L, "physics", 88L).isEmpty());
         assertEquals(true, service.list(7L, "physics", 88L, true).get(0).get("archived"));
@@ -81,7 +81,7 @@ class ExpertHistoryServiceTest {
         assertEquals(lastQuestion, link.getUpdatedAt());
         assertEquals("牛顿环", service.list(7L, "physics", 88L).get(0).get("title"));
         assertEquals("thr_original", service.begin(id, 7L, "physics", "复测", "ask", 88L));
-        verify(repo, never()).delete(any());
+        verify(repo, never()).deleteById(anyString());
     }
     @Test void labConversationCannotBeRestoredReusedOrUploadedIntoFromAnotherScope() {
         var repository = mock(ExpertConversationRepository.class);
@@ -157,7 +157,7 @@ class ExpertHistoryServiceTest {
             assertEquals(409, assertThrows(ResponseStatusException.class,
                     () -> service.checkAttachmentTarget(id, 1L, "expert", null)).getStatusCode().value());
             assertEquals(List.of("context-usage", "history", "threads", "threads"), requests);
-            verify(repository, never()).saveAndFlush(any());
+            verify(repository, never()).save(any());
             assertEquals("ask", link.getMode());
             assertEquals("thr_test", link.getThreadId());
         } finally { server.stop(0); }
@@ -168,7 +168,7 @@ class ExpertHistoryServiceTest {
         var repository = mock(ExpertConversationRepository.class);
         var stored = new java.util.concurrent.atomic.AtomicReference<ExpertConversation>();
         when(repository.findById(id)).thenAnswer(call -> Optional.ofNullable(stored.get()));
-        when(repository.saveAndFlush(any())).thenAnswer(call -> {
+        when(repository.save(any())).thenAnswer(call -> {
             stored.set(call.getArgument(0));
             return stored.get();
         });
@@ -207,7 +207,7 @@ class ExpertHistoryServiceTest {
         ExpertConversationRepository repository = mock(ExpertConversationRepository.class);
         Map<String, ExpertConversation> records = new HashMap<>();
         when(repository.findById(anyString())).thenAnswer(c -> Optional.ofNullable(records.get(c.getArgument(0))));
-        when(repository.saveAndFlush(any())).thenAnswer(c -> {
+        when(repository.save(any())).thenAnswer(c -> {
             ExpertConversation link = c.getArgument(0); records.put(link.getId(), link); return link;
         });
         var service = new ExpertHistoryService(repository, connectionWithWritableBindings());

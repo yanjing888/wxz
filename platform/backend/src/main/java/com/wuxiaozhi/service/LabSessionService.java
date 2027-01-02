@@ -596,7 +596,7 @@ public class LabSessionService {
         if (!Objects.equals(log.getSessionId(), session.getId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "数据记录不存在");
         }
-        sessionDataLogRepository.delete(log);
+        sessionDataLogRepository.deleteById(log.getId());
     }
 
     private SessionDataSubmitResponse submitSessionData(LabSession session, SubmitSessionDataRequest req) {

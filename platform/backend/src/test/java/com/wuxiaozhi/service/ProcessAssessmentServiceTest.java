@@ -21,7 +21,7 @@ class ProcessAssessmentServiceTest {
         var rows = new ArrayList<StepAssessment>();
         when(repository.findByUserIdAndExperimentCodeOrderByStepIdAsc(1L, "test")).thenAnswer(i -> rows);
         when(repository.findByUserIdAndExperimentCodeAndStepId(1L, "test", 1)).thenAnswer(i -> rows.stream().findFirst());
-        when(repository.saveAndFlush(any())).thenAnswer(i -> { StepAssessment row = i.getArgument(0); row.setId(1L); rows.add(row); return row; });
+        when(repository.save(any())).thenAnswer(i -> { StepAssessment row = i.getArgument(0); row.setId(1L); rows.add(row); return row; });
         var service = new ProcessAssessmentService(repository, configs, mock(SessionDataLogRepository.class), new ObjectMapper().findAndRegisterModules(), mock(UserRepository.class), mock(LabSessionRepository.class), mock(FileStorageService.class));
         var session = new LabSession(); session.setId(1L); session.setUserId(1L); session.setExperimentCode("test");
         assertThatThrownBy(() -> service.complete(session, 1, "", List.of(), List.of())).hasMessageContaining("必填的实验数据表格");
@@ -69,7 +69,7 @@ class ProcessAssessmentServiceTest {
         List<StepAssessment> rows = new ArrayList<>();
         when(repository.findByUserIdAndExperimentCodeOrderByStepIdAsc(1L, "test")).thenAnswer(i -> rows);
         when(repository.findByUserIdAndExperimentCodeAndStepId(1L, "test", 1)).thenAnswer(i -> rows.stream().filter(r -> r.getStepId() == 1).findFirst());
-        when(repository.saveAndFlush(any())).thenAnswer(i -> { StepAssessment row = i.getArgument(0); row.setId(1L); if (!rows.contains(row)) rows.add(row); return row; });
+        when(repository.save(any())).thenAnswer(i -> { StepAssessment row = i.getArgument(0); row.setId(1L); if (!rows.contains(row)) rows.add(row); return row; });
         var service = new ProcessAssessmentService(repository, config, data, new ObjectMapper().findAndRegisterModules(), mock(UserRepository.class), mock(LabSessionRepository.class), mock(FileStorageService.class));
         var session = new LabSession(); session.setId(1L); session.setUserId(1L); session.setExperimentCode("test");
         assertThatThrownBy(() -> service.requireAccessible(session, 2)).hasMessageContaining("请先提交");
@@ -82,7 +82,7 @@ class ProcessAssessmentServiceTest {
         assertThat(result.get("maxScore")).isEqualTo(30.0);
         service.requireAccessible(session, 2);
         service.complete(session, 1, "重复点击");
-        verify(repository, times(1)).saveAndFlush(any());
+        verify(repository, times(1)).save(any());
         var graded = new StepAssessment(); graded.setStepId(2); graded.setStatus("PASSED"); graded.setScore(24.0); graded.setSubmittedAt(LocalDateTime.now()); rows.add(graded);
         assertThat(service.summary(session).get("score")).isEqualTo(80.0);
         experiment.setProcessScoreWeight(25.0);

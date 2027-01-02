@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest @AutoConfigureMockMvc @Transactional
-@TestPropertySource(properties={"wuxiaozhi.test.database-id=learning","spring.jpa.hibernate.ddl-auto=create-drop","wuxiaozhi.jwt.secret=learning-test-secret-long-enough-for-hs256","wuxiaozhi.workstations.scheduling-enabled=false","wuxiaozhi.lab.bootstrap-enabled=false","logging.level.root=WARN","logging.level.org.springframework=WARN","logging.level.org.hibernate=WARN"})
+@TestPropertySource(properties={"wuxiaozhi.test.database-id=learning","wuxiaozhi.jwt.secret=learning-test-secret-long-enough-for-hs256","wuxiaozhi.workstations.scheduling-enabled=false","wuxiaozhi.lab.bootstrap-enabled=false","logging.level.root=WARN","logging.level.org.springframework=WARN"})
 class LearningIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -67,7 +67,7 @@ class LearningIntegrationTest extends MySqlIntegrationTestSupport {
         call("PUT","/api/student/learning/"+code+"/reflection",studentToken,request,200);
         var updated=call("GET","/api/student/learning",studentToken,null,200).get("summary");assertThat(updated.get("totalPoints").asInt()).isEqualTo(96);assertThat(updated.get("records").get(0).get("reflectionCurrent").asBoolean()).isTrue();
         var detail=call("GET","/api/teacher/learning/students/"+pupil.getId()+"?className="+cls,teacherToken,null,200);assertThat(detail.get("records").get(0).get("reflection").asText()).contains("误差分析");
-        p.setTeacherScore(7.0);p.setTeacherComment("请重新检查数据");p.setGradingAt(LocalDateTime.now());progress.saveAndFlush(p);
+        p.setTeacherScore(7.0);p.setTeacherComment("请重新检查数据");p.setGradingAt(LocalDateTime.now());progress.save(p);
         call("PUT","/api/student/learning/"+code+"/reflection",studentToken,request,409);
         var changed=call("GET","/api/student/learning",studentToken,null,200).get("summary");assertThat(changed.get("totalPoints").asInt()).isEqualTo(81);assertThat(changed.get("records").get(0).get("reflectionCurrent").asBoolean()).isFalse();
     }
@@ -78,6 +78,10 @@ class LearningIntegrationTest extends MySqlIntegrationTestSupport {
         call("PUT","/api/student/learning/"+code+"/reflection",studentToken,Map.of("content","订正","feedbackRevision","missing"),409);
         var summary=call("GET","/api/student/learning",studentToken,null,200).get("summary");assertThat(summary.get("totalPoints").asInt()).isZero();assertThat(summary.get("averageScore").isNull()).isTrue();assertThat(summary.get("dimensions").get(2).get("value").isNull()).isTrue();
         var p=new StudentExperimentProgress();p.setUserId(pupil.getId());p.setExperimentCode(code);p.setTeacherScore(99.0);p.setAiReviewScore(100.0);p.setTeacherComment("未发布评语");progress.save(p);
+        assertThat(assignments.findByUserIdIn(List.of())).isEmpty();
+        assertThat(progress.findByUserIdIn(List.of())).isEmpty();
+        assertThat(progress.findByUserIdAndExperimentCodeIn(pupil.getId(), List.of())).isEmpty();
+        assertThat(progress.findByExperimentCodeAndUserIdIn(code, List.of())).isEmpty();
         var empty=call("GET","/api/student/learning",studentToken,null,200);assertThat(empty.toString()).doesNotContain("未发布评语");assertThat(empty.get("summary").get("averageScore").isNull()).isTrue();assertThat(empty.get("selfRank").asInt()).isZero();
         var noAssignments=user("empty-"+UUID.randomUUID(),cls,UserRole.STUDENT);var emptyDashboard=call("GET","/api/student/learning",token(noAssignments),null,200);assertThat(emptyDashboard.get("summary").get("records")).isEmpty();assertThat(emptyDashboard.get("summary").get("dimensions").get(0).get("value").isNull()).isTrue();
     }

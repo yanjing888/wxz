@@ -1,4 +1,7 @@
 package com.wuxiaozhi.repository;
+
 import com.wuxiaozhi.entity.ExperimentDefinition;
-import org.springframework.data.jpa.repository.JpaRepository;
-public interface ExperimentDefinitionRepository extends JpaRepository<ExperimentDefinition, String> {}
+import org.apache.ibatis.annotations.Mapper;
+
+@Mapper
+public interface ExperimentDefinitionRepository extends BaseRepository<ExperimentDefinition, String> {}

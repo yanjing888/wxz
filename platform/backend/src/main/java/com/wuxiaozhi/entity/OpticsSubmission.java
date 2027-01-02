@@ -1,29 +1,24 @@
 package com.wuxiaozhi.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
 
 /** Immutable previous submissions. The current one stays on StudentExperimentProgress. */
-@Entity
+@TableName("optics_submissions")
 @Getter
 @Setter
-@Table(name="optics_submissions", uniqueConstraints=@UniqueConstraint(
-        columnNames={"user_id","experiment_code","revision"}))
 public class OpticsSubmission {
-    @Id @GeneratedValue(strategy=GenerationType.IDENTITY)
+    @TableId(type = IdType.AUTO)
     private Long id;
-    @Column(name="user_id", nullable=false)
     private Long userId;
-    @Column(name="experiment_code", nullable=false, length=64)
     private String experimentCode;
-    @Column(nullable=false)
     private long revision;
-    @Column(nullable=false)
     private String studentClass;
     private Integer totalScore;
     private boolean passed;
     private String syncedAt;
-    @Column(nullable=false, columnDefinition="LONGTEXT")
     private String reportJson;
 }

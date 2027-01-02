@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest @AutoConfigureMockMvc
-@TestPropertySource(properties={"wuxiaozhi.test.database-id=admin","spring.jpa.hibernate.ddl-auto=create-drop","wuxiaozhi.auth.demo-users-enabled=true","wuxiaozhi.jwt.secret=admin-integration-test-secret-32-bytes-long","WXZ_ADMIN_USERNAME=admin","WXZ_ADMIN_PASSWORD=admin","wuxiaozhi.workstations.scheduling-enabled=false"})
+@TestPropertySource(properties={"wuxiaozhi.test.database-id=admin","wuxiaozhi.auth.demo-users-enabled=true","wuxiaozhi.jwt.secret=admin-integration-test-secret-32-bytes-long","WXZ_ADMIN_USERNAME=admin","WXZ_ADMIN_PASSWORD=admin","wuxiaozhi.workstations.scheduling-enabled=false"})
 class AdminIntegrationTest extends MySqlIntegrationTestSupport {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;

@@ -1,23 +1,59 @@
 package com.wuxiaozhi.repository;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.wuxiaozhi.entity.StudentExperimentAssignment;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
-public interface StudentExperimentAssignmentRepository extends JpaRepository<StudentExperimentAssignment, Long> {
-    List<StudentExperimentAssignment> findByUserIdOrderByExperimentCodeAsc(Long userId);
-    List<StudentExperimentAssignment> findByUserIdOrderByAssignedAtAscIdAsc(Long userId);
-    java.util.Optional<StudentExperimentAssignment> findByUserIdAndExperimentCode(Long userId,String experimentCode);
+@Mapper
+public interface StudentExperimentAssignmentRepository extends BaseRepository<StudentExperimentAssignment, Long> {
+    @Select("SELECT * FROM student_experiment_assignments WHERE user_id = #{userId} ORDER BY experiment_code")
+    List<StudentExperimentAssignment> findByUserIdOrderByExperimentCodeAsc(@Param("userId") Long userId);
 
-    List<StudentExperimentAssignment> findByUserIdIn(Collection<Long> userIds);
+    @Select("SELECT * FROM student_experiment_assignments WHERE user_id = #{userId} ORDER BY assigned_at, id")
+    List<StudentExperimentAssignment> findByUserIdOrderByAssignedAtAscIdAsc(@Param("userId") Long userId);
 
-    List<StudentExperimentAssignment> findByExperimentCode(String experimentCode);
+    @Select("""
+            SELECT * FROM student_experiment_assignments
+            WHERE user_id = #{userId} AND experiment_code = #{experimentCode}
+            """)
+    Optional<StudentExperimentAssignment> findByUserIdAndExperimentCode(
+            @Param("userId") Long userId,
+            @Param("experimentCode") String experimentCode);
 
-    boolean existsByUserIdAndExperimentCode(Long userId, String experimentCode);
+    default List<StudentExperimentAssignment> findByUserIdIn(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) return List.of();
+        return selectList(Wrappers.<StudentExperimentAssignment>lambdaQuery()
+                .in(StudentExperimentAssignment::getUserId, userIds));
+    }
 
-    void deleteByUserId(Long userId);
+    @Select("SELECT * FROM student_experiment_assignments WHERE experiment_code = #{experimentCode}")
+    List<StudentExperimentAssignment> findByExperimentCode(@Param("experimentCode") String experimentCode);
 
-    void deleteByUserIdAndExperimentCode(Long userId, String experimentCode);
+    @Select("""
+            SELECT EXISTS(
+                SELECT 1 FROM student_experiment_assignments
+                WHERE user_id = #{userId} AND experiment_code = #{experimentCode}
+            )
+            """)
+    boolean existsByUserIdAndExperimentCode(
+            @Param("userId") Long userId,
+            @Param("experimentCode") String experimentCode);
+
+    @Delete("DELETE FROM student_experiment_assignments WHERE user_id = #{userId}")
+    void deleteByUserId(@Param("userId") Long userId);
+
+    @Delete("""
+            DELETE FROM student_experiment_assignments
+            WHERE user_id = #{userId} AND experiment_code = #{experimentCode}
+            """)
+    void deleteByUserIdAndExperimentCode(
+            @Param("userId") Long userId,
+            @Param("experimentCode") String experimentCode);
 }

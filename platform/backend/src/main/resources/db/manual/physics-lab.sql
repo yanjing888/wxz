@@ -1,5 +1,5 @@
--- 仅供已建库且关闭 Hibernate 自动更新的 MySQL 环境手动执行。
--- 先确认当前数据库为目标物小智教学库。保留已有预习成绩及全部实操记录。
+-- 仅供已建库且关闭自动初始化（spring.sql.init.mode=never）的 MySQL 环境手动执行。
+-- 先备份并在副本验证，再核对目标库。保留已有预习成绩及全部实操记录。
 CREATE TABLE IF NOT EXISTS physics_lab_attempts (
     id              VARCHAR(36) NOT NULL,
     assignment_id   BIGINT NOT NULL,

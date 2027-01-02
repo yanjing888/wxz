@@ -50,7 +50,7 @@
 
 仅新增 `learning_reflections` 表，按学生和实验唯一保存订正、教师反馈版本与提交时间。任务、成绩和积分来源继续使用现有表；没有修改历史成绩或批量创建演示数据。
 
-当前 `spring.jpa.hibernate.ddl-auto=update` 会在后端启动时创建新表。禁止自动建表的环境请备份后审查并执行 `config/lab-schema-migration.sql` 中对应建表语句。本功能不需要新增环境变量、IP或外部服务配置。
+默认启动时，后端会创建缺失的 `learning_reflections` 表。关闭自动初始化时，按[建表与升级](../README.md#建表与升级)备份并在副本验证 [schema.sql](../backend/src/main/resources/db/schema.sql) 中对应的建表语句。本功能无需新增环境变量、IP 或外部服务配置。
 
 学生页面 `/learning` 支持直接访问和刷新，正式包继续通过同一JAR部署。接口：`GET /api/student/learning`、`PUT /api/student/learning/{code}/reflection`、`GET /api/teacher/learning`、`GET /api/teacher/learning/students/{id}`。所有接口校验启用状态与角色，学生不能提交其他学生ID，教师明细强制校验教学班范围。
 
